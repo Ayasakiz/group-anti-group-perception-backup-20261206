@@ -1,0 +1,31 @@
+限制说明
+
+本包不是通用包。如果机器型号、L4T 版本、内核版本或设备树基础文件不同，请不要直接安装。
+
+只适用于以下环境：
+- Jetson Orin NX（固定达妙底板）
+- 底板组合：p3768-0000 + p3767-0000
+- JetPack 5.1.4
+- L4T R35.6.4
+- 内核版本：5.10.216-tegra
+- 板端 `/boot/dtb/` 下能找到匹配这套底板的标准 base dtb
+  常见为 `/boot/dtb/kernel_tegra234-p3767-0000-p3768-0000-a0.dtb`
+
+
+安装命令
+
+sudo dpkg -i /home/ubuntu/jetson-sbzx-orinnx-dual_0.1.0_arm64.deb
+
+sudo reboot
+
+
+卸载命令
+
+sudo dpkg -r jetson-sbzx-orinnx-dual
+
+看图命令
+gst-launch-1.0 v4l2src device=/dev/video0 ! 'video/x-raw,format=UYVY,width=1920,height=1080,framerate=60/1' ! videoconvert ! xvimagesink sync=false
+gst-launch-1.0 v4l2src device=/dev/video1 ! 'video/x-raw,format=UYVY,width=1920,height=1080,framerate=60/1' ! videoconvert ! xvimagesink sync=false
+
+切换回IMX477：
+用jetson-io工具重新选择imx477

@@ -1,0 +1,1 @@
+python cocoval.py --annotations ../datasets/AI-TOD/annotations/aitod_val_v1.json --predictions runs/val/exp/best_predictions.json -v

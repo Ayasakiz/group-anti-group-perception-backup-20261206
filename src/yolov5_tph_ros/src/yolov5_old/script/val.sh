@@ -1,0 +1,1 @@
+python val.py --data data/VisDrone.yaml --weights runs/train/tphv5l_visdrone2/weights/best.pt --img 800 --save-json --device '0,1,2,3,4' --batch 60

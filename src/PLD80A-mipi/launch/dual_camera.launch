@@ -1,0 +1,59 @@
+<launch>
+  <!-- Arguments -->
+  <arg name="width" default="640" />
+  <arg name="height" default="640" />
+  <arg name="capture_width" default="1920" />
+  <arg name="capture_height" default="1080" />
+  <arg name="fps" default="60" />
+  <arg name="pixel_format" default="UYVY" />
+  <arg name="source_backend" default="nvv4l2" />
+  <arg name="v4l2_io_mode" default="auto" />
+  <arg name="cap_buffers" default="8" />
+  <arg name="video_device0" default="/dev/video0" />
+  <arg name="video_device1" default="/dev/video1" />
+  <arg name="serial_port" default="/dev/ttyTHS1" />
+  <arg name="baudrate" default="115200" />
+  <!-- 相机启动开关，不是运行时长短焦切换参数。
+       约定 camera0 为短焦图像源，camera1 为长焦图像源；camera_manager 只通过 tracker/detector
+       enable 话题切换使用哪一路，不会关闭这里已经启动的相机节点。
+       enable_camera0/1 只在 roslaunch 启动时生效：false 表示对应相机节点不启动。 -->
+  <arg name="enable_camera0" default="true" />
+  <arg name="enable_camera1" default="true" />
+
+  <!-- Camera 0 -->
+  <group ns="camera0" if="$(arg enable_camera0)">
+    <node pkg="dual_camera_driver" type="dual_camera_node" name="camera_node" output="screen">
+      <param name="sensor_id" value="0" />
+      <param name="width" value="$(arg width)" />
+      <param name="height" value="$(arg height)" />
+      <param name="capture_width" value="$(arg capture_width)" />
+      <param name="capture_height" value="$(arg capture_height)" />
+      <param name="fps" value="$(arg fps)" />
+      <param name="video_device" value="$(arg video_device0)" />
+      <param name="pixel_format" value="$(arg pixel_format)" />
+      <param name="source_backend" value="$(arg source_backend)" />
+      <param name="v4l2_io_mode" value="$(arg v4l2_io_mode)" />
+      <param name="cap_buffers" value="$(arg cap_buffers)" />
+      <param name="enable_gimbal_telemetry" value="true" />
+      <param name="serial_port" value="$(arg serial_port)" />
+      <param name="baudrate" value="$(arg baudrate)" />
+    </node>
+  </group>
+
+  <!-- Camera 1 -->
+  <group ns="camera1" if="$(arg enable_camera1)">
+    <node pkg="dual_camera_driver" type="dual_camera_node" name="camera_node" output="screen">
+      <param name="sensor_id" value="1" />
+      <param name="width" value="$(arg width)" />
+      <param name="height" value="$(arg height)" />
+      <param name="capture_width" value="$(arg capture_width)" />
+      <param name="capture_height" value="$(arg capture_height)" />
+      <param name="fps" value="$(arg fps)" />
+      <param name="video_device" value="$(arg video_device1)" />
+      <param name="pixel_format" value="$(arg pixel_format)" />
+      <param name="source_backend" value="$(arg source_backend)" />
+      <param name="v4l2_io_mode" value="$(arg v4l2_io_mode)" />
+      <param name="cap_buffers" value="$(arg cap_buffers)" />
+    </node>
+  </group>
+</launch>

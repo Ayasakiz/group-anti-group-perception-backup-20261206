@@ -1,0 +1,17 @@
+roslaunch src/PLD80A-mipi/launch/dual_camera.launch
+python3 dimianzhan_gimbal_control.py
+固定短焦：
+roslaunch kcf_csrt_track_dual dual_tracker_640.launch \
+  use_manager:=true \
+  initial_camera:=short \
+  area_thresh_to_long:=0
+固定长焦：
+roslaunch kcf_csrt_track_dual dual_tracker_640.launch \
+  use_manager:=true \
+  initial_camera:=long \
+  area_thresh_to_short:=2000 \
+  long_lost_fallback_sec:=2000
+
+roslaunch kcf_csrt_track_dual dual_tracker.launch
+roslaunch gimbal_control gimbal_tracking.launch
+rosbag record /camera0/camera_node/image_raw/compressed /camera1/camera_node/image_raw/compressed /flight/dframe_angles /flight/frame_angles

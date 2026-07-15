@@ -1,0 +1,37 @@
+# ==================== 现场主要配置 ====================
+# true: 双模型分块系统；false: 单模型全图系统
+Enable_tile: true
+# true: 启用 ByteTrack；false: 完全不创建或调用 ByteTrack
+Enable_ByteTrack: true
+# true: 在所有模型推理前启用暗通道去雾
+Enable_dehaze: false
+
+# 三个模型名直接从当前 infra/UAV_models 中选择。
+# 可填写完整文件名，也可填写不带 .pt/.engine 的完整名称。
+Global_model: M2_woattn_Antiuav_Mergeuav_woINT8
+Local_model: M1_woattn_Antiuav_Mergeuav_INT8_bs1_crcali
+Cali_model: M2_woattn_Antiuav_Mergeuav_woINT8
+
+# 三个模型共用的有效检测置信度阈值
+Model_conf: 0.25
+# 跳过的帧数。0=每帧推理，1=两帧一推理，2=三帧一推理
+Skip_num: 1
+# 过渡区先用 Local_model 连续检测的帧数
+Patience_num: 2
+# 随后用 Cali_model 连续检测的帧数
+Cali_num: 2
+
+# ByteTrack 创建轨迹阈值与延续轨迹阈值
+BT_high: 0.25
+BT_low: 0.12
+
+# 模型目录。部署时通常无需修改；新增模型只需放入此目录。
+model_dir: UAV_models
+
+# 常用运行参数。现场一般保持不变。
+inference:
+  imgsz: [704, 1280]
+  device: "0"
+  iou: 0.45
+  max_det: 50
+  roi_interpolation: linear

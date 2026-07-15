@@ -1,0 +1,643 @@
+<launch>
+    <!--
+         Fused dual-camera association tracker.
+
+         Each route subscribes to the camera image once and runs YOLO inference
+         plus AssocTracker.step() in the same process:
+
+           camera{0,1} -> fused_assoc_tracker_node.py -> camera_manager.py
+
+         This avoids extra detector nodes and intermediate BoundingBoxes ROS topics.
+    -->
+
+    <!-- 全局开关：
+         use_manager=true 时启动 camera_manager，由 manager 统一转发 /gimbal/target_error 并控制长短焦切换；
+         双路模式下 tracker 始终只发布各自内部 target_error_internal，避免两路同时写 /gimbal/target_error。
+         initial_tracking_enable 是 manager 的总跟踪初始开关。
+         initial_detection_enable 是两路 fused tracker 的 YOLO 检测总开关，单路是否运行还会受 route_enable 控制。 -->
+    <arg name="use_manager" default="true" />
+    <arg name="initial_tracking_enable" default="true" />
+    <arg name="initial_detection_enable" default="true" />
+
+    <!-- 外部控制/状态话题：
+         tracking_enable_topic：总跟踪开关输入。
+         tracking_state_topic：总跟踪开关状态输出。
+         active_route_topic：当前有效路由输出，0=短焦，1=长焦。
+         camera_mode_topic：相机模式输入，short/long/auto。
+         camera_mode_state_topic：当前相机模式状态输出。
+         area_thresh_to_short_topic：运行时修改长焦切短焦阈值的输入。
+         area_thresh_to_short_state_topic：长焦切短焦阈值状态输出。
+         target_state_topic：整体目标状态输出，0=丢失，1=发现，2=跟踪中，3=锁定。
+         detection_enable_topic：YOLO 检测总开关输入。
+         detection_state_topic：YOLO 检测总开关状态输出；双路模式只由短焦节点发布，避免多发布者。
+         video_recording_enable_topic：结果视频录制开关输入。
+         video_recording_state_topic：结果视频录制状态输出。
+         servo_stop_topic：manager 判定停止/保护时给云台控制侧的停止话题。
+         gimbal_control_mode_topic：外部请求给 manager 的 target/keyboard/heading 模式话题。
+         gimbal_control_mode_command_topic：manager 转发给伺服控制侧的内部模式命令。
+         gimbal_control_mode_state_topic：云台控制侧回传当前模式，manager 用它避免覆盖 keyboard 手动模式。
+         gimbal_auto_switch_topic：地面端请求 manager 自动在 target/heading 间切换。
+         gimbal_auto_switch_state_topic：manager 回传自动切换开关状态。 -->
+    <arg name="tracking_enable_topic" default="/control/tracking_enable" />
+    <arg name="tracking_state_topic" default="/control/tracking_enabled_state" />
+    <arg name="active_route_topic" default="/control/active_camera_type" />
+    <arg name="camera_mode_topic" default="/control/camera_mode" />
+    <arg name="camera_mode_state_topic" default="/control/camera_mode_state" />
+    <arg name="area_thresh_to_short_topic" default="/control/area_thresh_to_short" />
+    <arg name="area_thresh_to_short_state_topic" default="/control/area_thresh_to_short_state" />
+    <arg name="target_state_topic" default="/control/target_state" />
+    <arg name="detection_enable_topic" default="/control/detection_enable" />
+    <arg name="detection_state_topic" default="/control/detection_enabled_state" />
+    <arg name="video_recording_enable_topic" default="/control/video_recording_enable" />
+    <arg name="video_recording_state_topic" default="/control/video_recording_enabled_state" />
+    <arg name="servo_stop_topic" default="/control/servo_stop" />
+    <arg name="uav_distance_topic" default="/control/uav_distance" />
+    <arg name="gimbal_control_mode_topic" default="/control/gimbal_control_mode" />
+    <arg name="gimbal_control_mode_command_topic" default="/control/gimbal_control_mode_cmd" />
+    <arg name="gimbal_control_mode_state_topic" default="/control/gimbal_control_mode_state" />
+    <arg name="gimbal_auto_switch_topic" default="/control/gimbal_auto_switch" />
+    <arg name="gimbal_auto_switch_state_topic" default="/control/gimbal_auto_switch_state" />
+    <arg name="initial_gimbal_control_mode" default="target" />
+    <arg name="initial_gimbal_auto_switch" default="false" />
+    <arg name="target_state_lost_value" default="0" />
+    <arg name="target_state_target_min_value" default="2" />
+    <arg name="servo_stop_on_target_lost" default="true" />
+
+    <!-- 初始路由和模式：
+         initial_camera 决定启动时先启用哪一路，short=短焦，long=长焦。
+         initial_camera_mode 决定 manager 的工作模式；auto 才自动长短焦切换，short/long 会固定单路。
+         enable_short/enable_long 根据 initial_camera 自动推导，通常不用手动改。 -->
+    <arg name="initial_camera" default="short" />
+    <arg name="initial_camera_mode" default="short" />
+    <arg name="enable_short" default="$(eval arg('initial_camera') != 'long')" />
+    <arg name="enable_long"  default="$(eval arg('initial_camera') == 'long')" />
+
+    <!-- 单路检测路由控制话题：
+         manager 通过 detector_enable_topic_short/long 打开或关闭对应路的 YOLO+tracker。
+         detector_state_topic_short/long 是对应路的 route enable 状态输出。 -->
+    <arg name="detector_enable_topic_short" default="/tracker_short/detector_enable" />
+    <arg name="detector_enable_topic_long"  default="/tracker_long/detector_enable" />
+    <arg name="detector_state_topic_short"  default="/tracker_short/detection_enabled_state" />
+    <arg name="detector_state_topic_long"   default="/tracker_long/detection_enabled_state" />
+
+    <!-- 脱靶量输出：
+         tracker 只发布到各自命名空间下的 target_error_internal，由 manager 汇总。
+         target_error_width/height 是脱靶量映射的虚拟分辨率，不一定等于输入图像尺寸。 -->
+    <arg name="target_error_topic" default="target_error_internal" />
+    <arg name="target_error_width"  default="1920" />
+    <arg name="target_error_height" default="1080" />
+
+    <!-- manager 统一目标状态判定：
+         target_tracking_confirm_frames：当前路由连续 TRACKING 多少帧后从“发现”进入“跟踪中”。
+         target_lock_error_thresh_px：锁定阈值，单位是 target_error_width/height 坐标里的像素误差。
+         target_lock_confirm_frames：脱靶量连续多少帧小于阈值后进入“锁定”。
+         target_lost_confirm_frames：连续多少帧非 TRACKING 后才发布“丢失”。 -->
+    <arg name="target_tracking_confirm_frames" default="3" />
+    <arg name="target_lock_error_thresh_px" default="1000" />
+    <arg name="target_lock_confirm_frames" default="5" />
+    <arg name="target_lost_confirm_frames" default="10" />
+
+    <!-- 最终脱靶量锁帧：
+         enable=false 时保持原始输出。
+         frames=N 表示当前路由有效脱靶量计数 > N 后锁定该帧 x/y 并持续发布。
+         prelock_mode 可选 raw/interpolate/filter/previous_scaled。
+         interpolate_alpha：插值模式中越大越贴近当前原始值。
+         filter_alpha：低通滤波模式中越大响应越快。
+         prev_scale：previous_scaled 模式中上一帧输出的缩放倍率。
+         use_manager=true 时锁帧由 manager 做，tracker 内部锁帧会自动关闭，避免重复处理。 -->
+    <arg name="target_error_frame_lock_enable" default="false" />
+    <arg name="target_error_frame_lock_frames" default="0" />
+    <arg name="target_error_frame_lock_prelock_mode" default="raw" />
+    <arg name="target_error_frame_lock_interpolate_alpha" default="0.5" />
+    <arg name="target_error_frame_lock_filter_alpha" default="0.35" />
+    <arg name="target_error_frame_lock_prev_scale" default="1.0" />
+
+    <!-- YOLO 推理参数：
+         yolo_pkg 可选 yolov5_ros / yolov5_tph_ros / yolov6_ros / yolov10_ros；
+         不同包使用不同默认模型、data、conf/iou/max_det。
+         yolo_device 通常 0 表示第一块 GPU；留空可让 YOLO 自选设备。
+         yolo_half=true 使用 FP16，通常只适合 CUDA。
+         yolo_dnn=true 使用 OpenCV DNN 后端。
+         yolo_infer_w/h 是 letterbox 推理输入尺寸。
+         agnostic_nms=true 表示不同类别之间也互相做 NMS。 -->
+    <arg name="yolo_pkg" default="yolov10_ros" />
+    <arg name="yolo_weights"
+         default="$(find yolov5_tph_ros)/src/yolov5/best.engine"
+         if="$(eval arg('yolo_pkg') == 'yolov5_tph_ros')" />
+    <arg name="yolo_weights"
+         default="$(find yolov6_ros)/weights/yolov6_best_1280_6.5w.pt"
+         if="$(eval arg('yolo_pkg') == 'yolov6_ros')" />
+    <arg name="yolo_weights"
+         default="$(find yolov10_ros)/weights/yolov10s_int8_raw.engine"
+         if="$(eval arg('yolo_pkg') == 'yolov10_ros')" />
+    <arg name="uav_model_dir" default="$(find assoc_tracker_dual)/infra/UAV_models" />
+    <arg name="uav_yolo_weights" default="$(arg uav_model_dir)/M2_woattn_Antiuav_Mergeuav_woINT8.pt" />
+    <arg name="yolo_weights"
+         default="$(arg uav_yolo_weights)"
+         if="$(eval arg('yolo_pkg') == 'yolov5_ros')" />
+    <arg name="yolo_data"
+         default="$(find yolov5_tph_ros)/src/yolov5/data/anti-uav.yaml"
+         if="$(eval arg('yolo_pkg') == 'yolov5_tph_ros')" />
+    <arg name="yolo_data"
+         default="$(find yolov6_ros)/src/YOLOv6/data/coco.yaml"
+         if="$(eval arg('yolo_pkg') == 'yolov6_ros')" />
+    <arg name="yolo_data"
+         default="$(find yolov10_ros)/src/ultralytics/ultralytics/cfg/datasets/coco.yaml"
+         if="$(eval arg('yolo_pkg') == 'yolov10_ros')" />
+    <arg name="uav_yolo_data" default="$(arg uav_model_dir)/anti_uav.yaml" />
+    <arg name="yolo_data"
+         default="$(arg uav_yolo_data)"
+         if="$(eval arg('yolo_pkg') == 'yolov5_ros')" />
+    <arg name="yolo_conf" default="$(eval '0.25' if arg('yolo_pkg') == 'yolov5_tph_ros' else '0.3')" />
+    <arg name="yolo_iou" default="$(eval '0.5' if arg('yolo_pkg') == 'yolov5_tph_ros' else '0.45')" />
+    <arg name="yolo_max_det" default="$(eval '1000' if arg('yolo_pkg') == 'yolov5_tph_ros' else '100')" />
+    <arg name="yolo_agnostic_nms" default="true" />
+    <arg name="yolo_device" default="0" />
+    <arg name="yolo_half" default="false" />
+    <arg name="yolo_dnn" default="false" />
+    <arg name="yolo_infer_w"
+         default="$(eval '1280' if arg('yolo_pkg') == 'yolov5_ros' else '640')" />
+    <arg name="yolo_infer_h"
+         default="$(eval '704' if arg('yolo_pkg') == 'yolov5_ros' else '640')" />
+
+    <!-- 输入图像：image_topic_short/long 分别是短焦/长焦原始图像输入。 -->
+    <arg name="image_topic_short" default="/camera0/camera_node/image_raw" />
+    <arg name="image_topic_long"  default="/camera1/camera_node/image_raw" />
+
+    <!-- 结果图、RTP 推流和录像：
+         publish_result_image：发布叠框后的 ROS Image。
+         result_image_async：结果图发布/推流是否放到异步线程，建议保持 true。
+         result_image_width/height：结果图缩放尺寸，0 表示保持原尺寸。
+         stream_result_h264：是否把结果图编码成 H264 RTP 发出。
+         result_stream_host：RTP 目标主机。
+         result_stream_port_short/long：短焦/长焦 RTP 端口。
+         result_stream_fps/bitrate/keyframe_interval：RTP 帧率、码率、关键帧间隔。
+         result_stream_use_hw_encoder：优先硬件编码。
+         result_stream_auto_fallback_software：硬编失败时是否自动回退软编。
+         result_fps_topic：结果输出 FPS 状态话题名，位于各 tracker 命名空间内。
+         publish_lost_box：LOST 状态是否继续发布最后跟踪框用于可视化。
+         lost_box_keep_frames：LOST 后旧框最多显示多少帧；-1 表示整个 LOST 阶段都显示，0 表示立刻隐藏。
+         enable_video_recording：启动时是否默认录制结果视频。 -->
+    <arg name="publish_result_image" default="false" />
+    <arg name="result_image_async" default="true" />
+    <arg name="result_image_width" default="640" />
+    <arg name="result_image_height" default="640" />
+    <arg name="stream_result_h264" default="true" />
+    <arg name="result_stream_host" default="192.168.2.2" />
+    <arg name="result_stream_port_short" default="5600" />
+    <arg name="result_stream_port_long" default="5601" />
+    <arg name="result_stream_fps" default="15.0" />
+    <arg name="result_stream_bitrate_kbps" default="4000" />
+    <arg name="result_stream_keyframe_interval" default="30" />
+    <arg name="result_stream_use_hw_encoder" default="true" />
+    <arg name="result_stream_auto_fallback_software" default="true" />
+    <arg name="result_fps_topic" default="result_fps" />
+    <arg name="publish_lost_box" default="true" />
+    <arg name="lost_box_keep_frames" default="6" />
+    <arg name="enable_video_recording" default="false" />
+
+    <!-- 目标外观直方图：
+         hist_h_bins/hist_s_bins：H/S 通道直方图 bin 数。
+         hist_inner_ratio：只取目标框中心区域做模板，减少边缘背景污染。
+         hist_s_min/hist_v_min/hist_v_max：过滤低饱和、过暗、过亮像素。 -->
+    <arg name="hist_h_bins"         default="16" />
+    <arg name="hist_s_bins"         default="16" />
+    <arg name="hist_inner_ratio"    default="0.7" />
+    <arg name="hist_s_min"          default="20" />
+    <arg name="hist_v_min"          default="20" />
+    <arg name="hist_v_max"          default="240" />
+
+    <!-- 关联硬门限：
+         gate_dist_ratio：距离门 = 目标对角线 * 该倍数。
+         gate_area_ratio_min/max：新框面积相对旧框允许的最小/最大比例。
+         gate_iou_min：检测框与预测框的最小 IoU；用于防止小目标多候选时跳到完全不重叠的框。
+         gate_hist_dist：Bhattacharyya 直方图距离上限，0 最像，1 最不像。 -->
+    <arg name="gate_dist_ratio"     default="2.5" />
+    <arg name="gate_dist_abs_min"   default="60.0" />
+    <arg name="gate_area_ratio_min" default="0.3" />
+    <arg name="gate_area_ratio_max" default="3.5" />
+    <arg name="gate_iou_min"        default="0.0" />
+    <arg name="gate_hist_dist"      default="0.85" />
+
+    <!-- 关联代价权重：
+         w_dist/w_area/w_hist/w_iou 分别控制中心距离、面积变化、外观直方图、IoU 在总成本里的权重。
+         三项不要求严格相加为 1，主要看相对大小。 -->
+    <arg name="w_dist"              default="0.5" />
+    <arg name="w_area"              default="0.2" />
+    <arg name="w_hist"              default="0.3" />
+    <arg name="w_iou"               default="0.25" />
+
+    <!-- 模板更新：
+         box_blend_alpha：目标框 EMA 融合系数，越大越跟随检测框，抖动也可能更大。
+         hist_blend_beta：外观直方图 EMA 学习率。
+         hist_update_cost_th：只有关联成本低于该阈值时才更新外观模板，防止模板被污染。 -->
+    <arg name="box_blend_alpha"     default="0.65" />
+    <arg name="hist_blend_beta"     default="0.08" />
+    <arg name="hist_update_cost_th" default="0.35" />
+
+    <!-- tracker 状态机和初始化：
+         init_confirm_frames：关闭滑窗初始化时，INIT->TRACKING 需要连续命中帧数。
+         init_window_size/init_required_hits：滑窗初始化，过去 window 帧内累计 hits 次命中即可进入 TRACKING；
+             init_required_hits=0 时关闭滑窗，回退到 init_confirm_frames 连续命中逻辑。
+         max_missed_tracking：TRACKING 状态连续丢几帧后转 LOST。
+         max_lost_frames：LOST 状态持续多少帧后重置回 INIT。
+         lost_gate_inflate：LOST 状态下关联门限放宽倍率。
+         lost_gate_iou_min：LOST 回钩时的最小 IoU，0 表示不限制。
+         lost_reacquire_confirm_frames：LOST 回钩候选需要连续稳定命中多少帧才恢复 TRACKING。
+         lost_reacquire_iou_min：LOST 回钩候选之间的最小稳定 IoU。
+         miss_retry_inflate：TRACKING 下严格门限全拒时的重试放宽倍率。
+         tracking_switch_confirm_frames：TRACKING 中疑似跨目标远跳需连续稳定多少帧才接受。
+         tracking_switch_dist_abs_min / tracking_switch_dist_ratio：疑似远跳距离阈值。
+         init_strategy：INIT 初选策略，confidence=最高置信度，center=离图像中心最近。
+         init_conf_threshold：INIT 阶段额外置信度阈值，0 表示关闭。
+         init_candidate_max_missed：INIT 候选最多允许连续丢几帧，0 表示一丢就清。
+         use_velocity/velocity_lr：是否使用常速度外推，以及速度 EMA 学习率。 -->
+    <arg name="init_confirm_frames" default="3" />
+    <arg name="init_window_size"    default="12" />
+    <arg name="init_required_hits"  default="6" />
+    <arg name="max_missed_tracking" default="18" />
+    <arg name="max_lost_frames"     default="40" />
+    <arg name="lost_gate_inflate"   default="1.25" />
+    <arg name="lost_gate_iou_min"   default="0.0" />
+    <arg name="lost_reacquire_confirm_frames" default="8" />
+    <arg name="lost_reacquire_iou_min" default="0.05" />
+    <arg name="miss_retry_inflate"  default="1.25" />
+    <arg name="tracking_switch_confirm_frames" default="15" />
+    <arg name="tracking_switch_dist_ratio" default="1.2" />
+    <arg name="tracking_switch_dist_abs_min" default="30.0" />
+    <arg name="tracking_switch_iou_min" default="0.03" />
+    <arg name="tracking_switch_candidate_iou_min" default="0.02" />
+    <arg name="init_strategy"       default="confidence" />
+    <arg name="init_conf_threshold" default="0.3" />
+    <arg name="init_candidate_max_missed" default="2" />
+    <arg name="use_velocity"        default="false" />
+    <arg name="velocity_lr"         default="0.3" />
+
+    <group ns="tracker_short">
+        <node pkg="assoc_tracker_dual" name="node" type="fused_assoc_tracker_node.py" output="log">
+            <!-- 短焦 fused tracker 基础输入/控制：
+                 input_image_topic 是短焦图像输入；camera_type=0 表示短焦。
+                 enable_topic 是 tracker 自身开关，位于 /tracker_short/enable。
+                 detection_enable_topic 是全局检测开关，route_enable_topic 是 manager 控制的单路检测开关。
+                 initial_detection_enable 只按总检测开关初始化；initial_route_enable 决定启动时短焦是否为活动路。 -->
+            <param name="input_image_topic"      value="$(arg image_topic_short)" />
+            <param name="error_topic"            value="$(arg target_error_topic)" />
+            <param name="enable_topic"           value="enable" />
+            <param name="initial_enable"         value="$(arg enable_short)" />
+            <param name="camera_type"            value="0" />
+            <param name="detection_enable_topic" value="$(arg detection_enable_topic)" />
+            <param name="detection_state_topic"  value="$(arg detection_state_topic)" />
+            <param name="route_enable_topic"     value="$(arg detector_enable_topic_short)" />
+            <param name="route_state_topic"      value="$(arg detector_state_topic_short)" />
+            <param name="initial_detection_enable" value="$(arg initial_detection_enable)" />
+            <param name="initial_route_enable"   value="$(arg enable_short)" />
+
+            <!-- 短焦 YOLO 参数，来自上面的 yolo_* 启动参数。 -->
+            <param name="yolo_pkg"               value="$(arg yolo_pkg)" />
+            <param name="weights"                value="$(arg yolo_weights)" />
+            <param name="data"                   value="$(arg yolo_data)" />
+            <param name="confidence_threshold"   value="$(arg yolo_conf)" />
+            <param name="iou_threshold"          value="$(arg yolo_iou)" />
+            <param name="maximum_detections"     value="$(arg yolo_max_det)" />
+            <param name="device"                 value="$(arg yolo_device)" />
+            <param name="agnostic_nms"           value="$(arg yolo_agnostic_nms)" />
+            <param name="dnn"                    value="$(arg yolo_dnn)" />
+            <param name="half"                   value="$(arg yolo_half)" />
+            <param name="inference_size_h"       value="$(arg yolo_infer_h)" />
+            <param name="inference_size_w"       value="$(arg yolo_infer_w)" />
+
+            <!-- 短焦结果输出、推流、录像和脱靶量后处理。 -->
+            <param name="publish_result_image"   value="$(arg publish_result_image)" />
+            <param name="result_image_async"     value="$(arg result_image_async)" />
+            <param name="result_image_width"     value="$(arg result_image_width)" />
+            <param name="result_image_height"    value="$(arg result_image_height)" />
+            <param name="stream_result_h264"     value="$(arg stream_result_h264)" />
+            <param name="result_stream_host"     value="$(arg result_stream_host)" />
+            <param name="result_stream_port"     value="$(arg result_stream_port_short)" />
+            <param name="result_stream_fps"      value="$(arg result_stream_fps)" />
+            <param name="result_stream_bitrate_kbps" value="$(arg result_stream_bitrate_kbps)" />
+            <param name="result_stream_keyframe_interval" value="$(arg result_stream_keyframe_interval)" />
+            <param name="result_stream_use_hw_encoder" value="$(arg result_stream_use_hw_encoder)" />
+            <param name="result_stream_auto_fallback_software" value="$(arg result_stream_auto_fallback_software)" />
+            <param name="result_fps_topic" value="$(arg result_fps_topic)" />
+            <param name="publish_lost_box"       value="$(arg publish_lost_box)" />
+            <param name="lost_box_keep_frames"   value="$(arg lost_box_keep_frames)" />
+            <param name="result_image_topic"     value="result_image" />
+            <param name="video_recording_enable_topic" value="$(arg video_recording_enable_topic)" />
+            <param name="video_recording_state_topic"  value="$(arg video_recording_state_topic)" />
+            <param name="enable_video_recording" value="$(arg enable_video_recording)" />
+            <param name="target_error_width"     value="$(arg target_error_width)" />
+            <param name="target_error_height"    value="$(arg target_error_height)" />
+            <param name="target_error_frame_lock_enable" value="false" />
+            <param name="target_error_frame_lock_frames" value="$(arg target_error_frame_lock_frames)" />
+            <param name="target_error_frame_lock_prelock_mode" value="$(arg target_error_frame_lock_prelock_mode)" />
+            <param name="target_error_frame_lock_interpolate_alpha" value="$(arg target_error_frame_lock_interpolate_alpha)" />
+            <param name="target_error_frame_lock_filter_alpha" value="$(arg target_error_frame_lock_filter_alpha)" />
+            <param name="target_error_frame_lock_prev_scale" value="$(arg target_error_frame_lock_prev_scale)" />
+
+            <!-- 短焦 AssocTracker 关联、模板更新、状态机和运动模型参数。 -->
+            <param name="hist_h_bins"         value="$(arg hist_h_bins)" />
+            <param name="hist_s_bins"         value="$(arg hist_s_bins)" />
+            <param name="hist_inner_ratio"    value="$(arg hist_inner_ratio)" />
+            <param name="hist_s_min"          value="$(arg hist_s_min)" />
+            <param name="hist_v_min"          value="$(arg hist_v_min)" />
+            <param name="hist_v_max"          value="$(arg hist_v_max)" />
+            <param name="gate_dist_ratio"     value="$(arg gate_dist_ratio)" />
+            <param name="gate_dist_abs_min"   value="$(arg gate_dist_abs_min)" />
+            <param name="gate_area_ratio_min" value="$(arg gate_area_ratio_min)" />
+            <param name="gate_area_ratio_max" value="$(arg gate_area_ratio_max)" />
+            <param name="gate_iou_min"        value="$(arg gate_iou_min)" />
+            <param name="gate_hist_dist"      value="$(arg gate_hist_dist)" />
+            <param name="w_dist"              value="$(arg w_dist)" />
+            <param name="w_area"              value="$(arg w_area)" />
+            <param name="w_hist"              value="$(arg w_hist)" />
+            <param name="w_iou"               value="$(arg w_iou)" />
+            <param name="box_blend_alpha"     value="$(arg box_blend_alpha)" />
+            <param name="hist_blend_beta"     value="$(arg hist_blend_beta)" />
+            <param name="hist_update_cost_th" value="$(arg hist_update_cost_th)" />
+            <param name="init_confirm_frames" value="$(arg init_confirm_frames)" />
+            <param name="init_window_size"    value="$(arg init_window_size)" />
+            <param name="init_required_hits"  value="$(arg init_required_hits)" />
+            <param name="max_missed_tracking" value="$(arg max_missed_tracking)" />
+            <param name="max_lost_frames"     value="$(arg max_lost_frames)" />
+            <param name="lost_gate_inflate"   value="$(arg lost_gate_inflate)" />
+            <param name="lost_gate_iou_min"   value="$(arg lost_gate_iou_min)" />
+            <param name="lost_reacquire_confirm_frames" value="$(arg lost_reacquire_confirm_frames)" />
+            <param name="lost_reacquire_iou_min" value="$(arg lost_reacquire_iou_min)" />
+            <param name="miss_retry_inflate"  value="$(arg miss_retry_inflate)" />
+            <param name="tracking_switch_confirm_frames" value="$(arg tracking_switch_confirm_frames)" />
+            <param name="tracking_switch_dist_ratio" value="$(arg tracking_switch_dist_ratio)" />
+            <param name="tracking_switch_dist_abs_min" value="$(arg tracking_switch_dist_abs_min)" />
+            <param name="tracking_switch_iou_min" value="$(arg tracking_switch_iou_min)" />
+            <param name="tracking_switch_candidate_iou_min" value="$(arg tracking_switch_candidate_iou_min)" />
+            <param name="init_strategy"       value="$(arg init_strategy)" />
+            <param name="init_conf_threshold" value="$(arg init_conf_threshold)" />
+            <param name="init_candidate_max_missed" value="$(arg init_candidate_max_missed)" />
+            <param name="use_velocity"        value="$(arg use_velocity)" />
+            <param name="velocity_lr"         value="$(arg velocity_lr)" />
+        </node>
+    </group>
+
+    <group ns="tracker_long">
+        <node pkg="assoc_tracker_dual" name="node" type="fused_assoc_tracker_node.py" output="log">
+            <!-- 长焦 fused tracker 基础输入/控制：
+                 input_image_topic 是长焦图像输入；camera_type=1 表示长焦。
+                 其它控制语义与短焦节点相同，但使用 /tracker_long 命名空间和长焦路由话题。 -->
+            <param name="input_image_topic"      value="$(arg image_topic_long)" />
+            <param name="error_topic"            value="$(arg target_error_topic)" />
+            <param name="enable_topic"           value="enable" />
+            <param name="initial_enable"         value="$(arg enable_long)" />
+            <param name="camera_type"            value="1" />
+            <param name="detection_enable_topic" value="$(arg detection_enable_topic)" />
+            <!-- 全局检测状态只由短焦节点发布；长焦只发布 route_state_topic。 -->
+            <param name="detection_state_topic"  value="" />
+            <param name="route_enable_topic"     value="$(arg detector_enable_topic_long)" />
+            <param name="route_state_topic"      value="$(arg detector_state_topic_long)" />
+            <param name="initial_detection_enable" value="$(arg initial_detection_enable)" />
+            <param name="initial_route_enable"   value="$(arg enable_long)" />
+
+            <!-- 长焦 YOLO 参数，来自上面的 yolo_* 启动参数。 -->
+            <param name="yolo_pkg"               value="$(arg yolo_pkg)" />
+            <param name="weights"                value="$(arg yolo_weights)" />
+            <param name="data"                   value="$(arg yolo_data)" />
+            <param name="confidence_threshold"   value="$(arg yolo_conf)" />
+            <param name="iou_threshold"          value="$(arg yolo_iou)" />
+            <param name="maximum_detections"     value="$(arg yolo_max_det)" />
+            <param name="device"                 value="$(arg yolo_device)" />
+            <param name="agnostic_nms"           value="$(arg yolo_agnostic_nms)" />
+            <param name="dnn"                    value="$(arg yolo_dnn)" />
+            <param name="half"                   value="$(arg yolo_half)" />
+            <param name="inference_size_h"       value="$(arg yolo_infer_h)" />
+            <param name="inference_size_w"       value="$(arg yolo_infer_w)" />
+
+            <!-- 长焦结果输出、推流、录像和脱靶量后处理。 -->
+            <param name="publish_result_image"   value="$(arg publish_result_image)" />
+            <param name="result_image_async"     value="$(arg result_image_async)" />
+            <param name="result_image_width"     value="$(arg result_image_width)" />
+            <param name="result_image_height"    value="$(arg result_image_height)" />
+            <param name="stream_result_h264"     value="$(arg stream_result_h264)" />
+            <param name="result_stream_host"     value="$(arg result_stream_host)" />
+            <param name="result_stream_port"     value="$(arg result_stream_port_long)" />
+            <param name="result_stream_fps"      value="$(arg result_stream_fps)" />
+            <param name="result_stream_bitrate_kbps" value="$(arg result_stream_bitrate_kbps)" />
+            <param name="result_stream_keyframe_interval" value="$(arg result_stream_keyframe_interval)" />
+            <param name="result_stream_use_hw_encoder" value="$(arg result_stream_use_hw_encoder)" />
+            <param name="result_stream_auto_fallback_software" value="$(arg result_stream_auto_fallback_software)" />
+            <param name="result_fps_topic" value="$(arg result_fps_topic)" />
+            <param name="publish_lost_box"       value="$(arg publish_lost_box)" />
+            <param name="lost_box_keep_frames"   value="$(arg lost_box_keep_frames)" />
+            <param name="result_image_topic"     value="result_image" />
+            <param name="video_recording_enable_topic" value="$(arg video_recording_enable_topic)" />
+            <param name="video_recording_state_topic"  value="$(arg video_recording_state_topic)" />
+            <param name="enable_video_recording" value="$(arg enable_video_recording)" />
+            <param name="target_error_width"     value="$(arg target_error_width)" />
+            <param name="target_error_height"    value="$(arg target_error_height)" />
+            <param name="target_error_frame_lock_enable" value="false" />
+            <param name="target_error_frame_lock_frames" value="$(arg target_error_frame_lock_frames)" />
+            <param name="target_error_frame_lock_prelock_mode" value="$(arg target_error_frame_lock_prelock_mode)" />
+            <param name="target_error_frame_lock_interpolate_alpha" value="$(arg target_error_frame_lock_interpolate_alpha)" />
+            <param name="target_error_frame_lock_filter_alpha" value="$(arg target_error_frame_lock_filter_alpha)" />
+            <param name="target_error_frame_lock_prev_scale" value="$(arg target_error_frame_lock_prev_scale)" />
+
+            <!-- 长焦 AssocTracker 关联、模板更新、状态机和运动模型参数。 -->
+            <param name="hist_h_bins"         value="$(arg hist_h_bins)" />
+            <param name="hist_s_bins"         value="$(arg hist_s_bins)" />
+            <param name="hist_inner_ratio"    value="$(arg hist_inner_ratio)" />
+            <param name="hist_s_min"          value="$(arg hist_s_min)" />
+            <param name="hist_v_min"          value="$(arg hist_v_min)" />
+            <param name="hist_v_max"          value="$(arg hist_v_max)" />
+            <param name="gate_dist_ratio"     value="$(arg gate_dist_ratio)" />
+            <param name="gate_dist_abs_min"   value="$(arg gate_dist_abs_min)" />
+            <param name="gate_area_ratio_min" value="$(arg gate_area_ratio_min)" />
+            <param name="gate_area_ratio_max" value="$(arg gate_area_ratio_max)" />
+            <param name="gate_iou_min"        value="$(arg gate_iou_min)" />
+            <param name="gate_hist_dist"      value="$(arg gate_hist_dist)" />
+            <param name="w_dist"              value="$(arg w_dist)" />
+            <param name="w_area"              value="$(arg w_area)" />
+            <param name="w_hist"              value="$(arg w_hist)" />
+            <param name="w_iou"               value="$(arg w_iou)" />
+            <param name="box_blend_alpha"     value="$(arg box_blend_alpha)" />
+            <param name="hist_blend_beta"     value="$(arg hist_blend_beta)" />
+            <param name="hist_update_cost_th" value="$(arg hist_update_cost_th)" />
+            <param name="init_confirm_frames" value="$(arg init_confirm_frames)" />
+            <param name="init_window_size"    value="$(arg init_window_size)" />
+            <param name="init_required_hits"  value="$(arg init_required_hits)" />
+            <param name="max_missed_tracking" value="$(arg max_missed_tracking)" />
+            <param name="max_lost_frames"     value="$(arg max_lost_frames)" />
+            <param name="lost_gate_inflate"   value="$(arg lost_gate_inflate)" />
+            <param name="lost_gate_iou_min"   value="$(arg lost_gate_iou_min)" />
+            <param name="lost_reacquire_confirm_frames" value="$(arg lost_reacquire_confirm_frames)" />
+            <param name="lost_reacquire_iou_min" value="$(arg lost_reacquire_iou_min)" />
+            <param name="miss_retry_inflate"  value="$(arg miss_retry_inflate)" />
+            <param name="tracking_switch_confirm_frames" value="$(arg tracking_switch_confirm_frames)" />
+            <param name="tracking_switch_dist_ratio" value="$(arg tracking_switch_dist_ratio)" />
+            <param name="tracking_switch_dist_abs_min" value="$(arg tracking_switch_dist_abs_min)" />
+            <param name="tracking_switch_iou_min" value="$(arg tracking_switch_iou_min)" />
+            <param name="tracking_switch_candidate_iou_min" value="$(arg tracking_switch_candidate_iou_min)" />
+            <param name="init_strategy"       value="$(arg init_strategy)" />
+            <param name="init_conf_threshold" value="$(arg init_conf_threshold)" />
+            <param name="init_candidate_max_missed" value="$(arg init_candidate_max_missed)" />
+            <param name="use_velocity"        value="$(arg use_velocity)" />
+            <param name="velocity_lr"         value="$(arg velocity_lr)" />
+        </node>
+    </group>
+
+    <!-- Camera Manager 长短焦自动切换参数：
+         生效前提：
+           1. use_manager=true，camera_manager 节点才会启动。
+           2. initial_camera_mode/camera_mode 必须是 auto；short 或 long 会固定单路。
+           3. initial_tracking_enable 或运行时 tracking_enable 必须为 true。
+         注意：
+           area_thresh_to_long / area_thresh_to_short 名字沿用历史命名，但当前触发条件实际使用边长：
+           S->L 看短焦框短边 min(w,h)，L->S 看长焦框长边 max(w,h)，不是 w*h 面积。
+           zoom_ratio/match_tolerance 在 handover 确认阶段才使用真正的 w*h 面积匹配。 -->
+
+    <!-- 长焦相对短焦的倍率。用于确认同一目标时检查 long_area ~= short_area * zoom_ratio^2。
+         调大：要求长焦框更大才确认，倍率填大容易导致切长焦确认困难。
+         调小：确认更容易，但倍率偏小会增加误确认风险。 -->
+    <arg name="manager_zoom_ratio" default="3.5" />
+
+    <!-- 面积匹配相对容差。0.6 表示允许理论面积上下约 60% 偏差。
+         调大：匹配更宽松，切换更容易，但更容易把不同目标当成同一目标。
+         调小：匹配更严格，更防误切，但抖动或倍率不准时可能一直确认失败。 -->
+    <arg name="manager_match_tolerance" default="0.6" />
+
+    <!-- 新相机连续多少帧通过 handover 匹配后才真正切换。
+         调大：更稳，切换延迟更长。调小：切换更快，抗抖和抗误匹配能力下降。 -->
+    <arg name="manager_switch_frames" default="2" />
+
+    <!-- 触发切换前，短边/长边阈值条件需要连续满足多少帧。
+         调大：不容易被单帧框抖动触发，但切换更慢。调小：触发更快，但可能频繁误触发。 -->
+    <arg name="manager_switch_area_confirm_frames" default="2" />
+
+    <!-- 短焦到长焦前，短焦框短边需要连续变小多少帧。
+         调大：更确认目标确实远离后才切长焦，但切换更慢。调小：更灵敏。 -->
+    <arg name="s2l_shrink_confirm_frames" default="20" />
+
+    <!-- 短焦到长焦趋势判断的最小短边减小量。0 表示只要当前短边小于上一帧就计数。
+         调大可过滤跟踪框像素抖动，但目标远离很慢时可能更难触发。 -->
+    <arg name="s2l_shrink_min_delta_px" default="0.0" />
+
+    <!-- tracking_rect 超过多久没更新就认为该路不活跃。
+         调大：容忍低帧率或偶发卡顿，但失联发现更慢。调小：失联反应更快，但低帧率时可能误判 INIT。 -->
+    <arg name="manager_active_timeout" default="1.5" />
+
+    <!-- 短焦到长焦触发阈值：short_box 的短边 min(w,h) < 此值。
+         调大：目标短边稍大也会更早切长焦。调小：目标更小/更远才切长焦。 -->
+    <arg name="area_thresh_to_long" default="10" />
+
+    <!-- 长焦到短焦触发阈值：long_box 的长边 max(w,h) > 此值。
+         调大：目标必须更大才切短焦，长焦保持更久。调小：更早回短焦，视野恢复更快但可能过早放弃长焦。 -->
+    <arg name="area_thresh_to_short" default="20" />
+
+    <!-- handover 总超时时间。超过后放弃本次切换并回退。
+         调大：给新路更多初始化/确认时间，但卡在 handover 的时间更长。调小：失败回退更快。 -->
+    <arg name="handover_short_timeout_sec" default="5.0" />
+
+    <!-- handover 失败后的冷却时间。
+         调大：更能抑制长短焦来回振荡，但重新尝试更慢。调小：恢复尝试更快。 -->
+    <arg name="cooldown_sec" default="1.0" />
+
+    <!-- handover 中新相机持续非 TRACKING 的容忍时间。
+         调大：给新 tracker 更多找目标时间，但失败反馈更慢。调小：新路找不到时更快回退。 -->
+    <arg name="handover_lost_timeout_sec" default="10.0" />
+
+    <!-- LONG_ONLY 下长焦 LOST/INIT 后，先只让长焦重检的时间。
+         调大：更坚持长焦自行找回，短焦后备搜索更晚启动。调小：更快打开短焦后备搜索。 -->
+    <arg name="long_lost_fallback_sec" default="1000.0" />
+
+    <!-- 基于当前活动路由目标框的无人机距离估算：
+         manager 会选择当前活动相机的 tracking_rect，按 pinhole 模型估算斜线距离并发布 Float32。
+         uav_real_size 是无人机用于估距的真实尺寸，单位米；算法会用目标框较长的像素边和对应方向焦距。
+         short_fov_* 是短焦镜头水平/垂直 FOV，long_fov_* 是长焦镜头水平/垂直 FOV，单位度。
+         tracker 会在 tracking_rect 后两项追加本帧图像宽高，manager 自动用它做中心归一化和距离计算。
+         FOV 要与 tracking_rect 坐标系对应的实际镜头视场一致。
+         uav_distance_invalid_value 是无有效 TRACKING 目标时发布的值。 -->
+    <arg name="uav_real_size" default="0.45" />
+    <arg name="short_fov_x_deg" default="42.2" />
+    <arg name="short_fov_y_deg" default="24.5" />
+    <arg name="long_fov_x_deg" default="12.7" />
+    <arg name="long_fov_y_deg" default="7.1" />
+    <arg name="uav_distance_invalid_value" default="-1.0" />
+    <arg name="uav_distance_round_digits" default="2" />
+
+    <!-- handover 时目标中心靠近画面中心的归一化容差。
+         调大：位置检查更宽松，切换更容易，但误匹配风险更高。调小：更严格。 -->
+    <arg name="manager_position_tolerance" default="0.6" />
+
+    <!-- 长焦到短焦时专用的位置容差。
+         调大：长焦回短焦更容易，适合非共轴偏差较大。调小：更严格。 -->
+    <arg name="manager_l2s_position_tolerance" default="0.80" />
+
+    <!-- 短焦到长焦时，允许用短焦框中心和长焦框中心的像素距离替代严格居中判断。
+         调大：非共轴时更容易切长焦，但误匹配风险更高。调小：更严格；设为 0 可关闭该附加判定。 -->
+    <arg name="s2l_center_dist_thresh_px" default="400" />
+
+    <group if="$(arg use_manager)">
+        <node pkg="assoc_tracker_dual" name="camera_manager" type="camera_manager.py" output="log">
+            <!-- manager 控制话题、目标状态、脱靶量锁帧和路由控制参数。 -->
+            <param name="initial_camera"             value="$(arg initial_camera)" />
+            <param name="initial_tracking_enable"    value="$(arg initial_tracking_enable)" />
+            <param name="tracking_enable_topic"      value="$(arg tracking_enable_topic)" />
+            <param name="tracking_state_topic"       value="$(arg tracking_state_topic)" />
+            <param name="active_route_topic"         value="$(arg active_route_topic)" />
+            <param name="camera_mode_topic"          value="$(arg camera_mode_topic)" />
+            <param name="camera_mode_state_topic"    value="$(arg camera_mode_state_topic)" />
+            <param name="area_thresh_to_short_topic" value="$(arg area_thresh_to_short_topic)" />
+            <param name="area_thresh_to_short_state_topic" value="$(arg area_thresh_to_short_state_topic)" />
+            <param name="target_state_topic"         value="$(arg target_state_topic)" />
+            <param name="target_state_lost_value"    value="$(arg target_state_lost_value)" />
+            <param name="target_state_target_min_value" value="$(arg target_state_target_min_value)" />
+            <param name="target_tracking_confirm_frames" value="$(arg target_tracking_confirm_frames)" />
+            <param name="target_lock_error_thresh_px"     value="$(arg target_lock_error_thresh_px)" />
+            <param name="target_lock_confirm_frames"      value="$(arg target_lock_confirm_frames)" />
+            <param name="target_lost_confirm_frames"      value="$(arg target_lost_confirm_frames)" />
+            <param name="target_error_width"         value="$(arg target_error_width)" />
+            <param name="target_error_height"        value="$(arg target_error_height)" />
+            <param name="target_error_frame_lock_enable" value="$(arg target_error_frame_lock_enable)" />
+            <param name="target_error_frame_lock_frames" value="$(arg target_error_frame_lock_frames)" />
+            <param name="target_error_frame_lock_prelock_mode" value="$(arg target_error_frame_lock_prelock_mode)" />
+            <param name="target_error_frame_lock_interpolate_alpha" value="$(arg target_error_frame_lock_interpolate_alpha)" />
+            <param name="target_error_frame_lock_filter_alpha" value="$(arg target_error_frame_lock_filter_alpha)" />
+            <param name="target_error_frame_lock_prev_scale" value="$(arg target_error_frame_lock_prev_scale)" />
+            <param name="servo_stop_topic"           value="$(arg servo_stop_topic)" />
+            <param name="servo_stop_on_target_lost"  value="$(arg servo_stop_on_target_lost)" />
+            <param name="gimbal_control_mode_topic"  value="$(arg gimbal_control_mode_topic)" />
+            <param name="gimbal_control_mode_command_topic" value="$(arg gimbal_control_mode_command_topic)" />
+            <param name="gimbal_control_mode_state_topic" value="$(arg gimbal_control_mode_state_topic)" />
+            <param name="gimbal_auto_switch_topic"   value="$(arg gimbal_auto_switch_topic)" />
+            <param name="gimbal_auto_switch_state_topic" value="$(arg gimbal_auto_switch_state_topic)" />
+            <param name="initial_gimbal_control_mode" value="$(arg initial_gimbal_control_mode)" />
+            <param name="initial_gimbal_auto_switch" value="$(arg initial_gimbal_auto_switch)" />
+            <param name="uav_distance_topic"         value="$(arg uav_distance_topic)" />
+            <param name="initial_camera_mode"        value="$(arg initial_camera_mode)" />
+            <param name="detector_enable_topic_short" value="$(arg detector_enable_topic_short)" />
+            <param name="detector_enable_topic_long"  value="$(arg detector_enable_topic_long)" />
+
+            <!-- manager 长短焦切换策略参数。 -->
+            <param name="zoom_ratio"                 value="$(arg manager_zoom_ratio)" />
+            <param name="match_tolerance"            value="$(arg manager_match_tolerance)" />
+            <param name="switch_frames"              value="$(arg manager_switch_frames)" />
+            <param name="switch_area_confirm_frames" value="$(arg manager_switch_area_confirm_frames)" />
+            <param name="s2l_shrink_confirm_frames"  value="$(arg s2l_shrink_confirm_frames)" />
+            <param name="s2l_shrink_min_delta_px"    value="$(arg s2l_shrink_min_delta_px)" />
+            <param name="active_timeout"             value="$(arg manager_active_timeout)" />
+            <param name="area_thresh_to_long"        value="$(arg area_thresh_to_long)" />
+            <param name="area_thresh_to_short"       value="$(arg area_thresh_to_short)" />
+            <param name="handover_short_timeout_sec" value="$(arg handover_short_timeout_sec)" />
+            <param name="cooldown_sec"               value="$(arg cooldown_sec)" />
+            <param name="handover_lost_timeout_sec"  value="$(arg handover_lost_timeout_sec)" />
+            <param name="long_lost_fallback_sec"     value="$(arg long_lost_fallback_sec)" />
+            <param name="uav_real_size"              value="$(arg uav_real_size)" />
+            <param name="short_fov_x_deg"            value="$(arg short_fov_x_deg)" />
+            <param name="short_fov_y_deg"            value="$(arg short_fov_y_deg)" />
+            <param name="long_fov_x_deg"             value="$(arg long_fov_x_deg)" />
+            <param name="long_fov_y_deg"             value="$(arg long_fov_y_deg)" />
+            <param name="uav_distance_invalid_value" value="$(arg uav_distance_invalid_value)" />
+            <param name="uav_distance_round_digits"  value="$(arg uav_distance_round_digits)" />
+            <param name="position_tolerance"         value="$(arg manager_position_tolerance)" />
+            <param name="l2s_position_tolerance"     value="$(arg manager_l2s_position_tolerance)" />
+            <param name="s2l_center_dist_thresh_px"  value="$(arg s2l_center_dist_thresh_px)" />
+        </node>
+    </group>
+</launch>

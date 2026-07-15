@@ -1,0 +1,25 @@
+<launch>
+    <arg name="input_image_topic" default="/camera0/camera_node/image_raw" />
+    <arg name="detections_topic" default="/yolov5/detections" />
+    <arg name="output_image_topic" default="/yolov5/result_image" />
+    <arg name="line_thickness" default="2" />
+    <arg name="show_labels" default="true" />
+    <arg name="max_box_age_sec" default="0.25" />
+    <arg name="max_publish_rate" default="15.0" />
+    <arg name="output_width" default="960" />
+    <arg name="output_height" default="544" />
+    <arg name="view_image" default="false" />
+
+    <node pkg="yolov5_ros" name="yolov5_visualizer" type="yolov5_visualizer.py" output="screen">
+        <param name="input_image_topic" value="$(arg input_image_topic)" />
+        <param name="detections_topic" value="$(arg detections_topic)" />
+        <param name="output_image_topic" value="$(arg output_image_topic)" />
+        <param name="line_thickness" value="$(arg line_thickness)" />
+        <param name="show_labels" value="$(arg show_labels)" />
+        <param name="max_box_age_sec" value="$(arg max_box_age_sec)" />
+        <param name="max_publish_rate" value="$(arg max_publish_rate)" />
+        <param name="output_width" value="$(arg output_width)" />
+        <param name="output_height" value="$(arg output_height)" />
+        <param name="view_image" value="$(arg view_image)" />
+    </node>
+</launch>

@@ -1,0 +1,539 @@
+TRT-8502-EntropyCalibration2
+images: 3c010a14
+/model.0/conv/Conv_output_0: 3dfe897e
+/model.0/act/Sigmoid_output_0: 3c010a14
+/model.0/act/Mul_output_0: 3dbff799
+/model.1/conv/Conv_output_0: 3e8aa9d8
+/model.1/act/Sigmoid_output_0: 3c010a14
+/model.1/act/Mul_output_0: 3e30896f
+/model.2/cv1/conv/Conv_output_0: 3df82cc9
+/model.2/cv1/act/Sigmoid_output_0: 3c04348d
+/model.2/cv1/act/Mul_output_0: 3d0eb5b5
+/model.2/m/m.0/cv1/conv/Conv_output_0: 3dc714e6
+/model.2/m/m.0/cv1/act/Sigmoid_output_0: 3c00efe6
+/model.2/m/m.0/cv1/act/Mul_output_0: 3d2370ee
+/model.2/m/m.0/cv2/conv/Conv_output_0: 3de54c32
+/model.2/m/m.0/cv2/act/Sigmoid_output_0: 3c010a14
+/model.2/m/m.0/cv2/act/Mul_output_0: 3d9257f9
+/model.2/m/m.0/Add_output_0: 3d8c92b7
+/model.2/cv2/conv/Conv_output_0: 3e22e023
+/model.2/cv2/act/Sigmoid_output_0: 3c010a14
+/model.2/cv2/act/Mul_output_0: 3dbc08c3
+/model.2/Concat_output_0: 3d8cb998
+/model.2/cv3/conv/Conv_output_0: 3dc8424b
+/model.2/cv3/act/Sigmoid_output_0: 3c015250
+/model.2/cv3/act/Mul_output_0: 3d4067f1
+/model.3/conv/Conv_output_0: 3d709872
+/model.3/act/Sigmoid_output_0: 3c0443ab
+/model.3/act/Mul_output_0: 3ce7bcad
+/model.4/cv1/conv/Conv_output_0: 3ce91391
+/model.4/cv1/act/Sigmoid_output_0: 3bf1f2f1
+/model.4/cv1/act/Mul_output_0: 3c8f70a2
+/model.4/m/m.0/cv1/conv/Conv_output_0: 3d369ffa
+/model.4/m/m.0/cv1/act/Sigmoid_output_0: 3c00f02b
+/model.4/m/m.0/cv1/act/Mul_output_0: 3cff92ac
+/model.4/m/m.0/cv2/conv/Conv_output_0: 3d0bf4c4
+/model.4/m/m.0/cv2/act/Sigmoid_output_0: 3c019716
+/model.4/m/m.0/cv2/act/Mul_output_0: 3ca4e201
+/model.4/m/m.0/Add_output_0: 3cdbb005
+/model.4/m/m.1/cv1/conv/Conv_output_0: 3d49c5e4
+/model.4/m/m.1/cv1/act/Sigmoid_output_0: 3c021645
+/model.4/m/m.1/cv1/act/Mul_output_0: 3ca552ff
+/model.4/m/m.1/cv2/conv/Conv_output_0: 3d5521ba
+/model.4/m/m.1/cv2/act/Sigmoid_output_0: 3c002e59
+/model.4/m/m.1/cv2/act/Mul_output_0: 3d10cd7b
+/model.4/m/m.1/Add_output_0: 3d5d4419
+/model.4/cv2/conv/Conv_output_0: 3d50b114
+/model.4/cv2/act/Sigmoid_output_0: 3c01d4ab
+/model.4/cv2/act/Mul_output_0: 3cff80d6
+/model.4/Concat_output_0: 3d42e36c
+/model.4/cv3/conv/Conv_output_0: 3d6d9557
+/model.4/cv3/act/Sigmoid_output_0: 3c01f5fd
+/model.4/cv3/act/Mul_output_0: 3c524536
+/model.5/conv/Conv_output_0: 3d2f449c
+/model.5/act/Sigmoid_output_0: 3c04a3f8
+/model.5/act/Mul_output_0: 3c9a2cea
+/model.6/cv1/conv/Conv_output_0: 3d0fec4e
+/model.6/cv1/act/Sigmoid_output_0: 3bed93b0
+/model.6/cv1/act/Mul_output_0: 3c898f43
+/model.6/m/m.0/cv1/conv/Conv_output_0: 3d4ba408
+/model.6/m/m.0/cv1/act/Sigmoid_output_0: 3bff4681
+/model.6/m/m.0/cv1/act/Mul_output_0: 3d15f94e
+/model.6/m/m.0/cv2/conv/Conv_output_0: 3d32c97c
+/model.6/m/m.0/cv2/act/Sigmoid_output_0: 3bfca6fd
+/model.6/m/m.0/cv2/act/Mul_output_0: 3c688ab4
+/model.6/m/m.0/Add_output_0: 3cda936d
+/model.6/m/m.1/cv1/conv/Conv_output_0: 3d6cc6d3
+/model.6/m/m.1/cv1/act/Sigmoid_output_0: 3bfffc8c
+/model.6/m/m.1/cv1/act/Mul_output_0: 3cd4a756
+/model.6/m/m.1/cv2/conv/Conv_output_0: 3d811d02
+/model.6/m/m.1/cv2/act/Sigmoid_output_0: 3c0495a8
+/model.6/m/m.1/cv2/act/Mul_output_0: 3cbfc0ff
+/model.6/m/m.1/Add_output_0: 3d33a417
+/model.6/m/m.2/cv1/conv/Conv_output_0: 3d95fa8a
+/model.6/m/m.2/cv1/act/Sigmoid_output_0: 3bfdc3e5
+/model.6/m/m.2/cv1/act/Mul_output_0: 3cebde63
+/model.6/m/m.2/cv2/conv/Conv_output_0: 3da20150
+/model.6/m/m.2/cv2/act/Sigmoid_output_0: 3c05339f
+/model.6/m/m.2/cv2/act/Mul_output_0: 3d265a93
+/model.6/m/m.2/Add_output_0: 3da1e523
+/model.6/cv2/conv/Conv_output_0: 3d90ed0f
+/model.6/cv2/act/Sigmoid_output_0: 3c0f8d0b
+/model.6/cv2/act/Mul_output_0: 3d13e78f
+/model.6/Concat_output_0: 3d24d13e
+/model.6/cv3/conv/Conv_output_0: 3d7109e4
+/model.6/cv3/act/Sigmoid_output_0: 3c0400af
+/model.6/cv3/act/Mul_output_0: 3c83406f
+/model.7/conv/Conv_output_0: 3d0392f8
+/model.7/act/Sigmoid_output_0: 3bf3fd91
+/model.7/act/Mul_output_0: 3cc68f08
+/model.8/cv1/conv/Conv_output_0: 3c2598c4
+/model.8/cv1/act/Sigmoid_output_0: 3ae22dae
+/model.8/cv1/act/Mul_output_0: 3c530a63
+/model.8/m/m.0/cv1/conv/Conv_output_0: 3d375320
+/model.8/m/m.0/cv1/act/Sigmoid_output_0: 3b81a2c9
+/model.8/m/m.0/cv1/act/Mul_output_0: 3d267f3d
+/model.8/m/m.0/cv2/conv/Conv_output_0: 3d2cbc41
+/model.8/m/m.0/cv2/act/Sigmoid_output_0: 3c011f66
+/model.8/m/m.0/cv2/act/Mul_output_0: 3d2bb257
+/model.8/m/m.0/Add_output_0: 3ceab093
+/model.8/cv2/conv/Conv_output_0: 3c2699a4
+/model.8/cv2/act/Sigmoid_output_0: 3ae1400b
+/model.8/cv2/act/Mul_output_0: 3c9cc659
+/model.8/Concat_output_0: 3c9345f6
+/model.8/cv3/conv/Conv_output_0: 3ccc5164
+/model.8/cv3/act/Sigmoid_output_0: 3ae1ee69
+/model.8/cv3/act/Mul_output_0: 3cc00725
+/model.9/cv1/conv/Conv_output_0: 3d4f7a5c
+/model.9/cv1/act/Sigmoid_output_0: 3c01e6a8
+/model.9/cv1/act/Mul_output_0: 3d429458
+/model.9/m/MaxPool_output_0: 3d429458
+/model.9/m_1/MaxPool_output_0: 3d429458
+/model.9/m_2/MaxPool_output_0: 3d429458
+/model.9/Concat_output_0: 3d69851f
+/model.9/cv2/conv/Conv_output_0: 3cdd8fff
+/model.9/cv2/act/Sigmoid_output_0: 3ae1cace
+/model.9/cv2/act/Mul_output_0: 3c16a3e7
+/model.10/conv/Conv_output_0: 3ce65d34
+/model.10/act/Sigmoid_output_0: 3bfb6115
+/model.10/act/Mul_output_0: 3c92aa6a
+/model.11/Resize_output_0: 3c92aa6a
+/model.12/Concat_output_0: 3c92aa6a
+/model.13/cv1/conv/Conv_output_0: 3d02ddab
+/model.13/cv1/act/Sigmoid_output_0: 3c075929
+/model.13/cv1/act/Mul_output_0: 3cb13069
+/model.13/m/m.0/cv1/conv/Conv_output_0: 3d2bb159
+/model.13/m/m.0/cv1/act/Sigmoid_output_0: 3bfee71f
+/model.13/m/m.0/cv1/act/Mul_output_0: 3d0328d2
+/model.13/m/m.0/cv2/conv/Conv_output_0: 3d6beea3
+/model.13/m/m.0/cv2/act/Sigmoid_output_0: 3bfcb056
+/model.13/m/m.0/cv2/act/Mul_output_0: 3db97b7d
+/model.13/cv2/conv/Conv_output_0: 3d1c6f15
+/model.13/cv2/act/Sigmoid_output_0: 3bfe2577
+/model.13/cv2/act/Mul_output_0: 3d16351f
+/model.13/Concat_output_0: 3db6a94f
+/model.13/cv3/conv/Conv_output_0: 3d898aa1
+/model.13/cv3/act/Sigmoid_output_0: 3bfa1b7b
+/model.13/cv3/act/Mul_output_0: 3d85e298
+/model.14/conv/Conv_output_0: 3dafd0e6
+/model.14/act/Sigmoid_output_0: 3bfc6770
+/model.14/act/Mul_output_0: 3dcdd287
+/model.15/Resize_output_0: 3dcdd287
+/model.16/Concat_output_0: 3db1aa0d
+/model.17/cv1/conv/Conv_output_0: 3dad70b3
+/model.17/cv1/act/Sigmoid_output_0: 3bfed219
+/model.17/cv1/act/Mul_output_0: 3d14d9e0
+/model.17/m/m.0/cv1/conv/Conv_output_0: 3d808fcc
+/model.17/m/m.0/cv1/act/Sigmoid_output_0: 3c012f92
+/model.17/m/m.0/cv1/act/Mul_output_0: 3cd2bf94
+/model.17/m/m.0/cv2/conv/Conv_output_0: 3dcc77db
+/model.17/m/m.0/cv2/act/Sigmoid_output_0: 3c011264
+/model.17/m/m.0/cv2/act/Mul_output_0: 3d43de19
+/model.17/cv2/conv/Conv_output_0: 3d8bf77a
+/model.17/cv2/act/Sigmoid_output_0: 3c0a7221
+/model.17/cv2/act/Mul_output_0: 3dcf503b
+/model.17/Concat_output_0: 3d861276
+/model.17/cv3/conv/Conv_output_0: 3ee69384
+/model.17/cv3/act/Sigmoid_output_0: 3c021413
+/model.17/cv3/act/Mul_output_0: 3e1b9969
+/model.18/proj_1/Conv_output_0: 3cd73ab4
+(Unnamed Layer* 158) [Shuffle]_output: 3c367d3d
+/model.18/activation/Div_output_0: 3c9830ab
+/model.18/activation/Erf_output_0: 3c05d9b8
+(Unnamed Layer* 162) [Shuffle]_output: 3c010a14
+/model.18/activation/Add_output_0: 3c01dd24
+/model.18/activation/Mul_output_0: 3d4aea78
+(Unnamed Layer* 166) [Shuffle]_output: 3b810a14
+/model.18/activation/Mul_1_output_0: 3ccaea78
+/model.18/spatial_gating_unit/conv0/Conv_output_0: 3c8602b9
+/model.18/spatial_gating_unit/conv_spatial/Conv_output_0: 3c85ba75
+/model.18/spatial_gating_unit/conv1/Conv_output_0: 3cd64be0
+/model.18/spatial_gating_unit/conv2/Conv_output_0: 3ce4eada
+/model.18/spatial_gating_unit/Concat_output_0: 3d0cdcd4
+/model.18/spatial_gating_unit/ReduceMean_output_0: 3b42ce0e
+/model.18/spatial_gating_unit/ReduceMax_output_0: 3d13a9d3
+/model.18/spatial_gating_unit/Concat_1_output_0: 3d156656
+/model.18/spatial_gating_unit/conv_squeeze/Conv_output_0: 3d2f407c
+/model.18/spatial_gating_unit/Sigmoid_output_0: 3c0c782f
+/model.18/spatial_gating_unit/Gather_output_0: 3c2f0189
+/model.18/spatial_gating_unit/Unsqueeze_output_0: 3c2f0189
+/model.18/spatial_gating_unit/Mul_output_0: 3ca28f56
+/model.18/spatial_gating_unit/Gather_1_output_0: 3c08e882
+/model.18/spatial_gating_unit/Unsqueeze_1_output_0: 3c08e882
+/model.18/spatial_gating_unit/Mul_1_output_0: 3cdcecdd
+/model.18/spatial_gating_unit/Add_output_0: 3c535bf8
+/model.18/spatial_gating_unit/conv/Conv_output_0: 3d96b188
+/model.18/spatial_gating_unit/Mul_2_output_0: 3e515074
+/model.18/proj_2/Conv_output_0: 3da1062f
+/model.18/Add_output_0: 3e22d424
+/model.19/conv_block/conv_block.0/Conv_output_0: 3d91609b
+/model.19/conv_block/conv_block.1/Relu_output_0: 3e2316cb
+/model.19/conv_block/conv_block.2/Conv_output_0: 3d91779e
+/model.19/Add_output_0: 3e08680e
+/model.20/conv/Conv_output_0: 3d83eaf5
+/model.20/act/Sigmoid_output_0: 3c37c068
+/model.20/act/Mul_output_0: 3d5c4242
+/model.21/Concat_output_0: 3d75319b
+/model.22/cv1/conv/Conv_output_0: 3dc6f9c1
+/model.22/cv1/act/Sigmoid_output_0: 3c038862
+/model.22/cv1/act/Mul_output_0: 3dc8077b
+/model.22/m/m.0/cv1/conv/Conv_output_0: 3d982719
+/model.22/m/m.0/cv1/act/Sigmoid_output_0: 3c0119ad
+/model.22/m/m.0/cv1/act/Mul_output_0: 3d68e2fc
+/model.22/m/m.0/cv2/conv/Conv_output_0: 3d4ce116
+/model.22/m/m.0/cv2/act/Sigmoid_output_0: 3bfdf2b2
+/model.22/m/m.0/cv2/act/Mul_output_0: 3d57d37c
+/model.22/cv2/conv/Conv_output_0: 3ddc6d4e
+/model.22/cv2/act/Sigmoid_output_0: 3c01c577
+/model.22/cv2/act/Mul_output_0: 3dd78030
+/model.22/Concat_output_0: 3dcedd4f
+/model.22/cv3/conv/Conv_output_0: 3d6f9441
+/model.22/cv3/act/Sigmoid_output_0: 3bfa057e
+/model.22/cv3/act/Mul_output_0: 3d67ab14
+/model.23/proj_1/Conv_output_0: 3ccd3741
+(Unnamed Layer* 216) [Shuffle]_output: 3c367d3d
+/model.23/activation/Div_output_0: 3c911c09
+/model.23/activation/Erf_output_0: 3c0a3b9f
+(Unnamed Layer* 219) [Shuffle]_output: 3c010a14
+/model.23/activation/Add_output_0: 3c01895c
+/model.23/activation/Mul_output_0: 3c93d972
+(Unnamed Layer* 222) [Shuffle]_output: 3b810a14
+/model.23/activation/Mul_1_output_0: 3c13d972
+/model.23/spatial_gating_unit/conv0/Conv_output_0: 3c137004
+/model.23/spatial_gating_unit/conv_spatial/Conv_output_0: 3bd639bb
+/model.23/spatial_gating_unit/conv1/Conv_output_0: 3c3aadb2
+/model.23/spatial_gating_unit/conv2/Conv_output_0: 3c33f077
+/model.23/spatial_gating_unit/Concat_output_0: 3c334c0a
+/model.23/spatial_gating_unit/ReduceMean_output_0: 3a0eb893
+/model.23/spatial_gating_unit/ReduceMax_output_0: 3c3aadb2
+/model.23/spatial_gating_unit/Concat_1_output_0: 3c3aadb2
+/model.23/spatial_gating_unit/conv_squeeze/Conv_output_0: 3c2eefc2
+/model.23/spatial_gating_unit/Sigmoid_output_0: 3bd7197f
+/model.23/spatial_gating_unit/Gather_output_0: 3bccdb57
+/model.23/spatial_gating_unit/Unsqueeze_output_0: 3bccdb57
+/model.23/spatial_gating_unit/Mul_output_0: 3bd42997
+/model.23/spatial_gating_unit/Gather_1_output_0: 3bd7197f
+/model.23/spatial_gating_unit/Unsqueeze_1_output_0: 3bd7197f
+/model.23/spatial_gating_unit/Mul_1_output_0: 3c06f6ff
+/model.23/spatial_gating_unit/Add_output_0: 3c715559
+/model.23/spatial_gating_unit/conv/Conv_output_0: 3b822ea9
+/model.23/spatial_gating_unit/Mul_2_output_0: 3e14ab1b
+/model.23/proj_2/Conv_output_0: 3c9bf73b
+/model.23/Add_output_0: 3d45d6d3
+/model.24/conv_block/conv_block.0/Conv_output_0: 3caa7f96
+/model.24/conv_block/conv_block.1/Relu_output_0: 3d35fa6d
+/model.24/conv_block/conv_block.2/Conv_output_0: 3c057534
+/model.24/Add_output_0: 3d51af57
+/model.25/conv/Conv_output_0: 3d83a7a3
+/model.25/act/Sigmoid_output_0: 3ade271c
+/model.25/act/Mul_output_0: 3d839afb
+/model.26/Concat_output_0: 3d8f863d
+/model.27/cv1/conv/Conv_output_0: 3d2792e2
+/model.27/cv1/act/Sigmoid_output_0: 3c00855e
+/model.27/cv1/act/Mul_output_0: 3d223415
+/model.27/m/tr/tr.0/Transpose_output_0: 3d223415
+/model.27/m/tr/tr.0/norm1/ReduceMean_output_0: 3bab67b2
+/model.27/m/tr/tr.0/norm1/Sub_output_0: 3d17bde8
+(Unnamed Layer* 260) [Shuffle]_output: 3c810a14
+/model.27/m/tr/tr.0/norm1/Pow_output_0: 40371c95
+/model.27/m/tr/tr.0/norm1/ReduceMean_1_output_0: 3d703d7c
+(Unnamed Layer* 264) [Shuffle]_output: 33a9226d
+/model.27/m/tr/tr.0/norm1/Add_output_0: 3d703e25
+/model.27/m/tr/tr.0/norm1/Sqrt_output_0: 3c9a1721
+/model.27/m/tr/tr.0/norm1/Div_output_0: 3d2178f6
+(Unnamed Layer* 268) [Constant]_output: 35879a34
+(Unnamed Layer* 269) [Shuffle]_output: 35879a34
+/model.27/m/tr/tr.0/norm1/Mul_output_0: 36cde770
+(Unnamed Layer* 271) [Constant]_output: 3c8b9fe8
+(Unnamed Layer* 272) [Shuffle]_output: 3c8b9fe8
+/model.27/m/tr/tr.0/norm1/Add_1_output_0: 3c8ba8f9
+/model.27/m/tr/tr.0/Pad_output_0: 3c8ba8f9
+/model.27/m/tr/tr.0/Reshape_2_output_0: 3c8ba8f9
+/model.27/m/tr/tr.0/Transpose_2_output_0: 3c8ba8f9
+/model.27/m/tr/tr.0/Reshape_4_output_0: 3c8ba8f9
+(Unnamed Layer* 282) [Constant]_output: 39497f7d
+(Unnamed Layer* 283) [Shuffle]_output: 39497f7d
+/model.27/m/tr/tr.0/attn/qkv/MatMul_output_0: 3bd05894
+/model.27/m/tr/tr.0/attn/Reshape_output_0: 3bd05894
+/model.27/m/tr/tr.0/attn/Transpose_output_0: 3bd05894
+/model.27/m/tr/tr.0/attn/Split_output_0: 34161f82
+/model.27/m/tr/tr.0/attn/Split_output_1: 341551b1
+/model.27/m/tr/tr.0/attn/Split_output_2: 3bd05894
+/model.27/m/tr/tr.0/attn/Squeeze_output_0: 34161f82
+/model.27/m/tr/tr.0/attn/Squeeze_1_output_0: 341551b1
+/model.27/m/tr/tr.0/attn/Squeeze_2_output_0: 3bd05894
+(Unnamed Layer* 294) [Shuffle]_output: 3ab67d3d
+/model.27/m/tr/tr.0/attn/Mul_output_0: 32d44e5c
+/model.27/m/tr/tr.0/attn/Transpose_1_output_0: 341551b1
+/model.27/m/tr/tr.0/attn/MatMul_output_0: 2adb72f1
+(Unnamed Layer* 298) [Constant]_output: 39f129a3
+/model.27/m/tr/tr.0/attn/Add_output_0: 39f129a3
+(Unnamed Layer* 300) [Softmax]_output: 3907f1fe
+/model.27/m/tr/tr.0/attn/MatMul_1_output_0: 3a4fe28f
+/model.27/m/tr/tr.0/attn/Transpose_2_output_0: 3a4fe28f
+/model.27/m/tr/tr.0/attn/Reshape_1_output_0: 3a4fe28f
+(Unnamed Layer* 305) [Constant]_output: 374a0dfc
+(Unnamed Layer* 306) [Shuffle]_output: 374a0dfc
+/model.27/m/tr/tr.0/attn/proj/MatMul_output_0: 3808923d
+(Unnamed Layer* 308) [Constant]_output: 3c1c97bb
+(Unnamed Layer* 309) [Shuffle]_output: 3c1c97bb
+/model.27/m/tr/tr.0/attn/proj/Add_output_0: 3c1c8a2c
+/model.27/m/tr/tr.0/Reshape_6_output_0: 3c1c8a2c
+/model.27/m/tr/tr.0/Transpose_3_output_0: 3c1c8a2c
+/model.27/m/tr/tr.0/Reshape_7_output_0: 3c1c8a2c
+_v_771: 3c1c8a13
+/model.27/m/tr/tr.0/Add_output_0: 3d1d0878
+/model.27/m/tr/tr.0/norm2/ReduceMean_output_0: 3bc8d50f
+/model.27/m/tr/tr.0/norm2/Sub_output_0: 3d171313
+(Unnamed Layer* 318) [Shuffle]_output: 3c810a14
+/model.27/m/tr/tr.0/norm2/Pow_output_0: 404178d5
+/model.27/m/tr/tr.0/norm2/ReduceMean_1_output_0: 3d8c91bb
+(Unnamed Layer* 321) [Shuffle]_output: 33a9226d
+/model.27/m/tr/tr.0/norm2/Add_output_0: 3d8c9216
+/model.27/m/tr/tr.0/norm2/Sqrt_output_0: 3c8436bc
+/model.27/m/tr/tr.0/norm2/Div_output_0: 3d527b19
+(Unnamed Layer* 325) [Constant]_output: 329d4449
+(Unnamed Layer* 326) [Shuffle]_output: 329d4449
+/model.27/m/tr/tr.0/norm2/Mul_output_0: 33391f35
+(Unnamed Layer* 328) [Constant]_output: 3bdf9614
+(Unnamed Layer* 329) [Shuffle]_output: 3bdf9614
+/model.27/m/tr/tr.0/norm2/Add_1_output_0: 3c2f0807
+(Unnamed Layer* 331) [Constant]_output: 32b5762c
+(Unnamed Layer* 332) [Shuffle]_output: 32b5762c
+/model.27/m/tr/tr.0/mlp/fc1/MatMul_output_0: 34605153
+(Unnamed Layer* 334) [Constant]_output: 3c55b408
+(Unnamed Layer* 335) [Shuffle]_output: 3c55b408
+/model.27/m/tr/tr.0/mlp/fc1/Add_output_0: 3c55b408
+(Unnamed Layer* 337) [Shuffle]_output: 3c367d3d
+/model.27/m/tr/tr.0/mlp/act/Div_output_0: 3c171c6c
+/model.27/m/tr/tr.0/mlp/act/Erf_output_0: 3bf7be5a
+(Unnamed Layer* 340) [Shuffle]_output: 3c010a14
+/model.27/m/tr/tr.0/mlp/act/Add_output_0: 3c6fed0c
+/model.27/m/tr/tr.0/mlp/act/Mul_output_0: 3cb08d12
+(Unnamed Layer* 343) [Shuffle]_output: 3b810a14
+/model.27/m/tr/tr.0/mlp/act/Mul_1_output_0: 3c308d12
+(Unnamed Layer* 345) [Constant]_output: 33e720b1
+(Unnamed Layer* 346) [Shuffle]_output: 33e720b1
+/model.27/m/tr/tr.0/mlp/fc2/MatMul_output_0: 38288dbc
+(Unnamed Layer* 348) [Constant]_output: 3c883c9b
+(Unnamed Layer* 349) [Shuffle]_output: 3c883c9b
+/model.27/m/tr/tr.0/mlp/fc2/Add_output_0: 3c883c4d
+/model.27/m/tr/tr.0/Add_1_output_0: 3d2e8e39
+/model.27/m/tr/tr.0/Transpose_4_output_0: 3d2e8e39
+/model.27/cv2/conv/Conv_output_0: 3d108018
+/model.27/cv2/act/Sigmoid_output_0: 3c007565
+/model.27/cv2/act/Mul_output_0: 3d33e0c5
+/model.27/Concat_output_0: 3d33e0c5
+/model.27/cv3/conv/Conv_output_0: 3d1696af
+/model.27/cv3/act/Sigmoid_output_0: 3bf64165
+/model.27/cv3/act/Mul_output_0: 3d2e7a53
+/model.28/proj_1/Conv_output_0: 3bb5ba7d
+(Unnamed Layer* 361) [Shuffle]_output: 3c367d3d
+/model.28/activation/Div_output_0: 3b80805e
+/model.28/activation/Erf_output_0: 3ad42850
+(Unnamed Layer* 364) [Shuffle]_output: 3c010a14
+/model.28/activation/Add_output_0: 3c143871
+/model.28/activation/Mul_output_0: 3c40c8c2
+(Unnamed Layer* 367) [Shuffle]_output: 3b810a14
+/model.28/activation/Mul_1_output_0: 3bc0c8c2
+/model.28/spatial_gating_unit/conv0/Conv_output_0: 3c21cf44
+/model.28/spatial_gating_unit/conv_spatial/Conv_output_0: 37cce681
+/model.28/spatial_gating_unit/conv1/Conv_output_0: 3c3fecb2
+/model.28/spatial_gating_unit/conv2/Conv_output_0: 3c289bab
+/model.28/spatial_gating_unit/Concat_output_0: 3c3fecb2
+/model.28/spatial_gating_unit/ReduceMean_output_0: 36a5d83f
+/model.28/spatial_gating_unit/ReduceMax_output_0: 3bdbe8f7
+/model.28/spatial_gating_unit/Concat_1_output_0: 3bdbe8f7
+/model.28/spatial_gating_unit/conv_squeeze/Conv_output_0: 3c678019
+/model.28/spatial_gating_unit/Sigmoid_output_0: 3b375974
+/model.28/spatial_gating_unit/Gather_output_0: 3ad9b326
+/model.28/spatial_gating_unit/Unsqueeze_output_0: 3ad9b326
+/model.28/spatial_gating_unit/Mul_output_0: 3b1ae221
+/model.28/spatial_gating_unit/Gather_1_output_0: 3b29304a
+/model.28/spatial_gating_unit/Unsqueeze_1_output_0: 3b29304a
+/model.28/spatial_gating_unit/Mul_1_output_0: 3b6575ac
+/model.28/spatial_gating_unit/Add_output_0: 3bbb5e47
+/model.28/spatial_gating_unit/conv/Conv_output_0: 3d0eeb68
+/model.28/spatial_gating_unit/Mul_2_output_0: 3e95e12e
+/model.28/proj_2/Conv_output_0: 3cd2d193
+/model.28/Add_output_0: 3d16319d
+/model.29/conv_block/conv_block.0/Conv_output_0: 3bb17112
+/model.29/conv_block/conv_block.1/Relu_output_0: 0
+/model.29/conv_block/conv_block.2/Conv_output_0: 3aa2c6bd
+/model.29/Add_output_0: 3df46c9f
+/model.30/proj_1/Conv_output_0: 3c637504
+(Unnamed Layer* 395) [Shuffle]_output: 3c367d3d
+/model.30/activation/Div_output_0: 3c20d622
+/model.30/activation/Erf_output_0: 3bedf605
+(Unnamed Layer* 398) [Shuffle]_output: 3c010a14
+/model.30/activation/Add_output_0: 3c8beb26
+/model.30/activation/Mul_output_0: 3bd18362
+(Unnamed Layer* 401) [Shuffle]_output: 3b810a14
+/model.30/activation/Mul_1_output_0: 3b518362
+/model.30/spatial_gating_unit/conv0/Conv_output_0: 3c869583
+/model.30/spatial_gating_unit/conv_spatial/Conv_output_0: 3c8b9fe8
+/model.30/spatial_gating_unit/conv1/Conv_output_0: 3c7355c2
+/model.30/spatial_gating_unit/conv2/Conv_output_0: 3c5eab24
+/model.30/spatial_gating_unit/Concat_output_0: 3c7355c2
+/model.30/spatial_gating_unit/ReduceMean_output_0: 39b89a67
+/model.30/spatial_gating_unit/ReduceMax_output_0: 3c7355c2
+/model.30/spatial_gating_unit/Concat_1_output_0: 3c7355c2
+/model.30/spatial_gating_unit/conv_squeeze/Conv_output_0: 3beecc67
+/model.30/spatial_gating_unit/Sigmoid_output_0: 3bb8d0b4
+/model.30/spatial_gating_unit/Gather_output_0: 3ba6c044
+/model.30/spatial_gating_unit/Unsqueeze_output_0: 3ba6c044
+/model.30/spatial_gating_unit/Mul_output_0: 3c1d3987
+/model.30/spatial_gating_unit/Gather_1_output_0: 3bb8d0b4
+/model.30/spatial_gating_unit/Unsqueeze_1_output_0: 3bb8d0b4
+/model.30/spatial_gating_unit/Mul_1_output_0: 3c1f7512
+/model.30/spatial_gating_unit/Add_output_0: 3c9e574d
+/model.30/spatial_gating_unit/conv/Conv_output_0: 3c8dc443
+/model.30/spatial_gating_unit/Mul_2_output_0: 37b11cee
+/model.30/proj_2/Conv_output_0: 3b912b57
+/model.30/Add_output_0: 3d2d8ce8
+/model.31/conv_block/conv_block.0/Conv_output_0: 3c80a94d
+/model.31/conv_block/conv_block.1/Relu_output_0: 0
+/model.31/conv_block/conv_block.2/Conv_output_0: 3b5da910
+/model.31/Add_output_0: 3d64339f
+/model.32/det/conv1/Conv_output_0: 3afc5bf5
+/model.32/det/conv2/Conv_output_0: 3e7530f2
+/model.32/det/att/Transpose_output_0: 3e7530f2
+/model.32/det/att/Unsqueeze_output_0: 3e7530f2
+_v_2451: 3af31db4
+_v_2456: 3af31db4
+/model.32/det/att/Unsqueeze_1_output_0: 3af31db4
+_v_2461: 3a8f7de9
+_v_2466: 3a8f7de9
+/model.32/det/att/Unsqueeze_2_output_0: 3a8f7de9
+_v_2471: 3a8fcc10
+_v_2476: 3a8fcc10
+/model.32/det/att/Unsqueeze_3_output_0: 3a8fcc10
+_v_2481: 3a8f6d8e
+_v_2486: 3a8f6d8e
+/model.32/det/att/Unsqueeze_4_output_0: 3a8f6d8e
+/model.32/det/att/Concat_1_output_0: 3afc5bf5
+/model.32/det/att/Transpose_2_output_0: 3afc5bf5
+(Unnamed Layer* 446) [Constant]_output: 34f18522
+(Unnamed Layer* 447) [Shuffle]_output: 34f18522
+/model.32/det/att/q/MatMul_output_0: 38dd36f7
+(Unnamed Layer* 449) [Constant]_output: 3c820c28
+(Unnamed Layer* 450) [Shuffle]_output: 3c820c28
+/model.32/det/att/q/Add_output_0: 3b028ba2
+(Unnamed Layer* 452) [Constant]_output: 36be3faf
+(Unnamed Layer* 453) [Shuffle]_output: 36be3faf
+/model.32/det/att/k/MatMul_output_0: 370ce461
+(Unnamed Layer* 455) [Constant]_output: 3d1fa938
+(Unnamed Layer* 456) [Shuffle]_output: 3d1fa938
+/model.32/det/att/k/Add_output_0: 3cbb3b52
+(Unnamed Layer* 458) [Constant]_output: 38c1c377
+(Unnamed Layer* 459) [Shuffle]_output: 38c1c377
+/model.32/det/att/v/MatMul_output_0: 38ec408b
+(Unnamed Layer* 461) [Constant]_output: 3b861479
+(Unnamed Layer* 462) [Shuffle]_output: 3b861479
+/model.32/det/att/v/Add_output_0: 3b87fecf
+/model.32/det/att/Mul_output_0: 3b561839
+(Unnamed Layer* 465) [Shuffle]_output: 3c810a14
+/model.32/det/att/Div_output_0: 3ad61839
+/model.32/det/att/ReduceSum_output_0: 3c2351d3
+/model.32/det/att/ReduceMean_output_0: 3c23501e
+(Unnamed Layer* 469) [Shuffle]_output: 3c810a14
+/model.32/det/att/Mul_1_output_0: 3ca3501e
+/model.32/det/att/Sub_output_0: 3c235200
+(Unnamed Layer* 472) [Softmax]_output: 3affb242
+/model.32/det/att/Unsqueeze_6_output_0: 3affb242
+/model.32/det/att/Mul_2_output_0: 3a883557
+/model.32/det/att/ReduceSum_1_output_0: 3b600347
+/model.32/det/att/Transpose_3_output_0: 3b600347
+/model.32/det/att/Add_output_0: 3e922d39
+(Unnamed Layer* 479) [Shuffle]_output: 3c810a14
+/model.32/det/att/Div_1_output_0: 3e122d39
+/model.32/det/det/Conv_output_0: 3e05a23a
+/model.32/Reshape_output_0: 3e05a23a
+onnx::Sigmoid_1072: 3e05a23a
+/model.32/Sigmoid_output_0: 3c02f5df
+/model.32/Slice_output_0: 3c01ed65
+(Unnamed Layer* 486) [Shuffle]_output: 3c810a14
+/model.32/Mul_output_0: 3c81ed65
+(Unnamed Layer* 488) [Shuffle]_output: 3b810a14
+/model.32/Sub_output_0: 3c42ce7b
+(Unnamed Layer* 490) [Constant]_output: 3f1f4871
+/model.32/Add_output_0: 3f2bdb27
+(Unnamed Layer* 493) [Shuffle]_output: 3d810a14
+/model.32/Mul_1_output_0: 40abdb27
+/model.32/ScatterND_output_0: 409fc9a9
+/model.32/Slice_4_output_0: 3c003d3e
+(Unnamed Layer* 498) [Shuffle]_output: 3c810a14
+/model.32/Mul_7_output_0: 3c803d3e
+(Unnamed Layer* 500) [Shuffle]_output: 3c810a14
+/model.32/Pow_output_0: 3cff4664
+(Unnamed Layer* 502) [Constant]_output: 3f0d2306
+/model.32/Mul_8_output_0: 40007f6e
+/model.32/ScatterND_1_output_0: 409fc9a9
+/model.32/Reshape_3_output_0: 409fc9a9
+/model.32/m.0/Conv_output_0: 3dd73883
+/model.32/Reshape_4_output_0: 3dd73883
+onnx::Sigmoid_1376: 3dd73883
+/model.32/Sigmoid_1_output_0: 3c010a07
+/model.32/Slice_8_output_0: 3c007e49
+(Unnamed Layer* 512) [Shuffle]_output: 3c810a14
+/model.32/Mul_14_output_0: 3c807e49
+(Unnamed Layer* 514) [Shuffle]_output: 3b810a14
+/model.32/Sub_1_output_0: 3c40eaf8
+(Unnamed Layer* 516) [Constant]_output: 3e9d4449
+/model.32/Add_9_output_0: 3eac0493
+(Unnamed Layer* 519) [Shuffle]_output: 3e010a14
+/model.32/Mul_15_output_0: 40ac0493
+/model.32/ScatterND_2_output_0: 409e6619
+/model.32/Slice_11_output_0: 3bf8538c
+(Unnamed Layer* 524) [Shuffle]_output: 3c810a14
+/model.32/Mul_21_output_0: 3c78538c
+(Unnamed Layer* 526) [Shuffle]_output: 3c810a14
+/model.32/Pow_1_output_0: 3cf5760d
+(Unnamed Layer* 528) [Constant]_output: 40147218
+/model.32/Mul_22_output_0: 40a83cd9
+/model.32/ScatterND_3_output_0: 409e7cb1
+/model.32/Reshape_7_output_0: 409e7cb1
+/model.32/m.1/Conv_output_0: 3dd7b60c
+/model.32/Reshape_8_output_0: 3dd7b60c
+onnx::Sigmoid_1594: 3dd7b60c
+/model.32/Sigmoid_2_output_0: 3c010a06
+/model.32/Slice_14_output_0: 3c017a26
+(Unnamed Layer* 538) [Shuffle]_output: 3c810a14
+/model.32/Mul_28_output_0: 3c817a26
+(Unnamed Layer* 540) [Shuffle]_output: 3b810a14
+/model.32/Sub_2_output_0: 3c41a6d9
+(Unnamed Layer* 542) [Constant]_output: 3e193bf8
+/model.32/Add_10_output_0: 3e1fc7b0
+(Unnamed Layer* 545) [Shuffle]_output: 3e810a14
+/model.32/Mul_29_output_0: 409fc7b0
+/model.32/ScatterND_4_output_0: 409d2784
+/model.32/Slice_17_output_0: 3c08262f
+(Unnamed Layer* 550) [Shuffle]_output: 3c810a14
+/model.32/Mul_35_output_0: 3c88262f
+(Unnamed Layer* 552) [Shuffle]_output: 3c810a14
+/model.32/Pow_2_output_0: 3c98bcac
+(Unnamed Layer* 554) [Constant]_output: 408ca1fc
+/model.32/Mul_36_output_0: 40a38cac
+/model.32/ScatterND_5_output_0: 40a3df2c
+/model.32/Reshape_11_output_0: 40a3df2c
+output: 40ace52b

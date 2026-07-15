@@ -1,0 +1,220 @@
+<launch>
+    <!--
+        640 版本封装：
+        - 使用和 dual_tracker.launch 相同的完整参数集
+        - 默认切到 640 检测 / 640 跟踪配置
+        - 其余参数保持与主 launch 一致，可按需命令行覆盖
+    -->
+
+    <arg name="use_manager" default="true" />
+    <arg name="initial_tracking_enable" default="true" />
+    <arg name="initial_detection_enable" default="true" />
+    <arg name="tracking_enable_topic" default="/control/tracking_enable" />
+    <arg name="tracking_state_topic" default="/control/tracking_enabled_state" />
+    <arg name="active_route_topic" default="/control/active_camera_type" />
+    <arg name="camera_mode_topic" default="/control/camera_mode" />
+    <arg name="camera_mode_state_topic" default="/control/camera_mode_state" />
+    <arg name="area_thresh_to_short_topic" default="/control/area_thresh_to_short" />
+    <arg name="area_thresh_to_short_state_topic" default="/control/area_thresh_to_short_state" />
+    <arg name="detection_enable_topic" default="/control/detection_enable" />
+    <arg name="detection_state_topic" default="/control/detection_enabled_state" />
+    <arg name="servo_stop_topic" default="/control/servo_stop" />
+
+    <arg name="initial_camera" default="short" />
+    <arg name="initial_camera_mode" default="auto" />
+    <arg name="enable_short" default="$(eval arg('initial_camera') != 'long')" />
+    <arg name="enable_long"  default="$(eval arg('initial_camera') == 'long')" />
+    <arg name="target_error_topic" value="target_error_internal" if="$(arg use_manager)" />
+    <arg name="target_error_topic" value="/gimbal/target_error" unless="$(arg use_manager)" />
+
+    <arg name="weights" default="/home/ubuntu/catkin_ws/src/yolov5_ros/yolov5s_best_5.5w_int8_640.engine" />
+    <arg name="data" default="$(find yolov5_ros)/data.yaml" />
+    <arg name="yolo_confidence_threshold" default="0.5" />
+    <arg name="yolo_nms_iou_threshold" default="0.45" />
+    <arg name="yolo_agnostic_nms" default="true" />
+    <arg name="yolo_classes" default="" />
+    <arg name="yolo_inference_size_w" default="640" />
+    <arg name="yolo_inference_size_h" default="640" />
+    <arg name="yolo_half" default="false" />
+    <arg name="yolo_device" default="0" />
+
+    <arg name="tracker_type" default="csrt_faster" />
+    <arg name="use_kalman_filter" default="false" />
+    <arg name="use_kf_predict" default="false" />
+    <arg name="processing_width" default="640" />
+
+    <arg name="enable_crop_track" default="false" />
+    <arg name="crop_search_ratio" default="4.0" />
+    <arg name="crop_min_size" default="128" />
+    <arg name="tracker_input_size" default="640" />
+    <arg name="adaptive_crop" default="true" />
+    <arg name="crop_small_target_size" default="24" />
+    <arg name="crop_large_target_size" default="96" />
+    <arg name="crop_small_target_ratio_boost" default="1.35" />
+    <arg name="crop_large_target_ratio_shrink" default="0.65" />
+    <arg name="crop_motion_margin_gain" default="0" />
+    <arg name="crop_uncertainty_margin_gain" default="0" />
+    <arg name="crop_direction_bias" default="0" />
+    <arg name="crop_max_size" default="0" />
+    <arg name="crop_scale_size_trust" default="0.3" />
+    <arg name="max_box_scale_change_per_frame" default="0.08" />
+
+    <arg name="use_gray" default="false" />
+    <arg name="use_mobilenet" default="false" />
+    <arg name="mobilenet_result_topic" default="/drone_classifier/result" />
+
+    <arg name="init_strategy" default="confidence" />
+    <arg name="init_confirm_frames" default="1" />
+    <arg name="init_assoc_iou_th" default="0.05" />
+    <arg name="init_assoc_diou_th" default="-0.20" />
+    <arg name="init_candidate_max_missed" default="0" />
+    <arg name="init_candidate_blend_alpha" default="0.60" />
+
+    <arg name="stable_track_frames_threshold" default="10" />
+    <arg name="warmup_real_error_frames" default="0" />
+    <arg name="publish_error_in_warmup" default="true" />
+    <arg name="yolo_fast_calibration_frames" default="12" />
+    <arg name="yolo_reinit_cooldown_frames" default="8" />
+    <arg name="error_lpf_alpha" default="0.25" />
+    <arg name="max_error_step_per_frame" default="40" />
+
+    <arg name="use_fixed_rate_publish" default="false" />
+    <arg name="fixed_publish_rate" default="30.0" />
+
+    <arg name="servo_search_compensation_enable" default="true" />
+    <arg name="servo_search_compensation_kx" default="0.0" />
+    <arg name="servo_search_compensation_ky" default="0.0" />
+
+    <arg name="iou_threshold" default="0.01" />
+    <arg name="enable_diou_fallback" default="true" />
+    <arg name="diou_threshold_track" default="-0.15" />
+    <arg name="diou_threshold_lost" default="-0.30" />
+    <arg name="yolo_soft_correction_iou_threshold" default="0.45" />
+    <arg name="yolo_calibration_blend_alpha" default="0.25" />
+
+    <arg name="detect_interval" default="10" />
+    <arg name="max_missed_calibrations" default="10" />
+    <arg name="max_frames_without_detection_short" default="100" />
+    <arg name="max_frames_without_detection_long"  default="50" />
+
+    <arg name="lost_search_r_initial" default="30.0" />
+    <arg name="lost_search_r_increment" default="0.1" />
+    <arg name="lost_search_r_max" default="2.0" />
+    <arg name="max_lost_search_frames" default="10" />
+
+    <arg name="csrt_padding" default="3.0" />
+    <arg name="csrt_template_size" default="200.0" />
+    <arg name="csrt_gsl_sigma" default="1.0" />
+    <arg name="csrt_hog_orientations" default="9.0" />
+    <arg name="csrt_num_hog_channels_used" default="18" />
+    <arg name="csrt_hog_clip" default="0.2" />
+    <arg name="csrt_use_hog" default="true" />
+    <arg name="csrt_use_color_names" default="true" />
+    <arg name="csrt_use_gray" default="true" />
+    <arg name="csrt_use_rgb" default="false" />
+    <arg name="csrt_window_function" default="hann" />
+    <arg name="csrt_kaiser_alpha" default="3.75" />
+    <arg name="csrt_cheb_attenuation" default="45.0" />
+    <arg name="csrt_filter_lr" default="0.02" />
+    <arg name="csrt_weights_lr" default="0.02" />
+    <arg name="csrt_admm_iterations" default="4" />
+    <arg name="csrt_number_of_scales" default="5" />
+    <arg name="csrt_scale_sigma_factor" default="0.25" />
+    <arg name="csrt_scale_model_max_area" default="512.0" />
+    <arg name="csrt_scale_lr" default="0.025" />
+    <arg name="csrt_scale_step" default="1.02" />
+
+    <arg name="csrt_faster_padding" default="3.0" />
+    <arg name="csrt_faster_template_size" default="200.0" />
+    <arg name="csrt_faster_num_hog_channels_used" default="9" />
+    <arg name="csrt_faster_use_color_names" default="true" />
+    <arg name="csrt_faster_use_gray" default="true" />
+    <arg name="csrt_faster_use_segmentation" default="false" />
+    <arg name="csrt_faster_use_channel_weights" default="true" />
+    <arg name="csrt_faster_filter_lr" default="0.02" />
+    <arg name="csrt_faster_weights_lr" default="0.02" />
+    <arg name="csrt_faster_admm_iterations" default="4" />
+    <arg name="csrt_faster_number_of_scales" default="5" />
+    <arg name="csrt_faster_scale_model_max_area" default="512.0" />
+    <arg name="csrt_faster_scale_lr" default="0.025" />
+    <arg name="csrt_faster_scale_step" default="1.02" />
+
+    <arg name="dsst_lambdar" default="0.0001" />
+    <arg name="dsst_padding" default="2.5" />
+    <arg name="dsst_output_sigma_factor" default="0.125" />
+    <arg name="dsst_interp_factor" default="0.012" />
+    <arg name="dsst_sigma" default="0.6" />
+    <arg name="dsst_cell_size" default="4" />
+    <arg name="dsst_min_peak_for_model_update" default="0.02" />
+    <arg name="dsst_multi_scale" default="true" />
+    <arg name="dsst_n_scales" default="33" />
+    <arg name="dsst_scale_step" default="1.03" />
+    <arg name="dsst_scale_update_interval" default="1" />
+    <arg name="dsst_scale_max_area" default="512" />
+    <arg name="dsst_use_gray_for_scale" default="false" />
+    <arg name="dsst_max_scale_step_per_frame" default="1.03" />
+    <arg name="dsst_scale_damping" default="0.6" />
+    <arg name="dsst_scale_lr" default="0.04" />
+    <arg name="dsst_scale_lambda" default="0.01" />
+    <arg name="dsst_scale_sigma_factor" default="0.25" />
+    <arg name="dsst_template_size" default="200" />
+    <arg name="dsst_scale_padding" default="2.5" />
+    <arg name="dsst_small_target_area_thresh" default="1600" />
+    <arg name="dsst_small_target_cell_size" default="1" />
+    <arg name="dsst_small_target_template_size" default="200" />
+    <arg name="dsst_small_target_padding" default="3.0" />
+    <arg name="dsst_small_target_output_sigma_factor" default="0.2" />
+    <arg name="dsst_small_target_min_peak" default="0.005" />
+
+    <arg name="hybrid_area_thresh_to_dsst" default="360" />
+    <arg name="hybrid_area_thresh_to_csrt" default="300" />
+    <arg name="hybrid_switch_confirm_frames" default="5" />
+    <arg name="hybrid_switch_cooldown_frames" default="20" />
+
+    <!-- Camera Manager 长短焦自动切换参数：
+         本 640 wrapper 默认 use_manager=true 且 initial_camera_mode=auto，所以这些参数默认会生效。
+         参数会通过 pass_all_args 传给 dual_tracker.launch。注意 area_thresh_to_long/short
+         当前实际比较的是边长：S->L 看短焦短边 min(w,h)，L->S 看长焦长边 max(w,h)，不是 w*h 面积。 -->
+
+    <!-- 长焦/短焦倍率；调大要求长焦框更大才确认，调小更容易确认但误匹配风险增加。 -->
+    <arg name="manager_zoom_ratio" default="3.5" />
+    <!-- handover 面积匹配容差；调大更宽松，调小更严格。 -->
+    <arg name="manager_match_tolerance" default="0.2" />
+    <!-- 新相机连续匹配帧数；调大更稳但慢，调小更快但更易误切。 -->
+    <arg name="manager_switch_frames" default="10" />
+    <!-- 触发切换前短边/长边阈值连续满足帧数；调大防抖但慢，调小更灵敏。 -->
+    <arg name="manager_switch_area_confirm_frames" default="10" />
+    <!-- 短焦到长焦前，短焦框短边需要连续变小多少帧；只影响 S->L。 -->
+    <arg name="s2l_shrink_confirm_frames" default="5" />
+    <!-- 短焦到长焦趋势判断的最小短边减小量；0 表示只要比上一帧小就计数。 -->
+    <arg name="s2l_shrink_min_delta_px" default="0.0" />
+    <!-- tracking_rect 活跃超时；调大容忍卡顿，调小更快判失活。 -->
+    <arg name="manager_active_timeout" default="0.5" />
+    <!-- 短焦短边小于此值触发切长焦；调大更早切长焦，调小更晚切。 -->
+    <arg name="area_thresh_to_long" default="60" />
+    <!-- 长焦长边大于此值触发切短焦；调大更晚回短焦，调小更早回。 -->
+    <arg name="area_thresh_to_short" default="200" />
+    <!-- handover 总超时；调大等待更久，调小更快回退。 -->
+    <arg name="handover_short_timeout_sec" default="5.0" />
+    <!-- 切换失败冷却；调大更防振荡，调小更快重试。 -->
+    <arg name="cooldown_sec" default="3.0" />
+    <!-- 新相机非 TRACKING 容忍时间；调大给更多找目标时间，调小更快放弃。 -->
+    <arg name="handover_lost_timeout_sec" default="3.0" />
+    <!-- 当前被 camera_manager 读取，但自动归中检查未运行，因此不会触发自动归中。 -->
+    <arg name="both_lost_home_delay_sec" default="1.5" />
+    <!-- 当前被 camera_manager 读取，但自动归中检查未运行，因此不会限制自动归中。 -->
+    <arg name="home_cmd_cooldown_sec" default="3.0" />
+    <!-- 长焦丢失后只让长焦重检的时间；调大更晚开短焦后备，调小更早开。 -->
+    <arg name="long_lost_fallback_sec" default="1000.0" />
+    <!-- manager 的 tracking_rect 坐标系尺寸；应匹配实际跟踪框坐标，不是灵敏度参数。 -->
+    <arg name="manager_image_width" default="1920" />
+    <arg name="manager_image_height" default="1056" />
+    <!-- handover 中心位置容差；调大更容易过，调小更严格。 -->
+    <arg name="manager_position_tolerance" default="0.4" />
+    <!-- 长焦到短焦专用位置容差；调大更容易回短焦，调小更防误切。 -->
+    <arg name="manager_l2s_position_tolerance" default="0.50" />
+    <!-- 短焦到长焦双框中心距离阈值；调大更容忍非共轴，调小更严格，0 关闭。 -->
+    <arg name="s2l_center_dist_thresh_px" default="400" />
+
+    <include file="$(find kcf_csrt_track_dual)/launch/dual_tracker.launch" pass_all_args="true" />
+</launch>

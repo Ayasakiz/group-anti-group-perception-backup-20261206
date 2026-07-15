@@ -1,0 +1,8 @@
+{
+  "permissions": {
+    "allow": [
+      "Bash(find /home/ubuntu/catkin_ws/src -type d -name *kcf* -o -type d -name *csrt*)",
+      "Bash(find /home/ubuntu/catkin_ws/src -name *kcf* -o -name *csrt*)"
+    ]
+  }
+}

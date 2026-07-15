@@ -1,0 +1,132 @@
+<?xml version="1.0"?>
+<launch>
+  <!-- 串口参数 -->
+  <arg name="serial_port" default="/dev/ttyTHS1" />
+  <arg name="baudrate" default="115200" />
+  <arg name="node_output" default="log" />
+
+  <!-- 订阅脱靶量话题名 -->
+  <arg name="target_error_topic" default="/gimbal/target_error" />
+  <arg name="initial_enable" default="true" />
+  <arg name="enable_topic" default="/control/servo_enable" />
+  <arg name="stop_topic" default="/control/servo_stop" />
+  <arg name="state_topic" default="/control/servo_enabled_state" />
+  <arg name="cmd_vel_topic" default="/gimbal/cmd_vel" />
+  <arg name="home_topic" default="/gimbal/home" />
+  <arg name="control_mode_topic" default="/control/gimbal_control_mode_cmd" />
+  <arg name="control_mode_state_topic" default="/control/gimbal_control_mode_state" />
+  <arg name="tracking_loop_params_topic" default="/control/gimbal_tracking_loop_params" />
+  <arg name="tracking_loop_params_state_topic" default="/control/gimbal_tracking_loop_params_state" />
+  <arg name="gimbal_auto_switch_topic" default="/control/gimbal_auto_switch" />
+  <arg name="gimbal_auto_switch_state_topic" default="/control/gimbal_auto_switch_state" />
+  <arg name="heading_pointing_topic" default="/guidance/seeker_pointing" />
+  <arg name="heading_command_repeat" default="1" />
+  <arg name="heading_min_command_interval" default="0.02" />
+  <arg name="enable_target_state_auto_switch" default="false" />
+  <arg name="target_state_topic" default="/control/target_state" />
+  <arg name="target_state_lost_value" default="0" />
+  <arg name="target_state_target_min_value" default="2" />
+  <arg name="initial_control_mode" default="target" />
+  <arg name="initialize_gimbal" default="true" />
+  <arg name="send_point_tracking_on_start" default="true" />
+  <arg name="point_tracking_max_x" default="960" />
+  <arg name="point_tracking_max_y" default="540" />
+  <arg name="point_tracking_restart_interval" default="0.05" />
+  <arg name="point_tracking_auto_rearm_delay" default="0.05" />
+  <arg name="point_tracking_start_repeat" default="3" />
+  <arg name="point_tracking_start_interval" default="0.03" />
+  <arg name="point_tracking_rearm_gap" default="0.20" />
+
+  <!-- 跟踪闭环参数(0xB3，脱靶量控制PID) -->
+  <arg name="tracking_loop_set_params" default="true" />        <!-- true设置，false读取 -->
+
+  <!-- 短焦闭环参数 -->
+  <arg name="tracking_loop_short_lens_id" default="0" />        <!-- 0:可见1, 1:可见2, 2:红外1, 3:红外2 -->
+  <arg name="tracking_loop_short_p" default="2800" />            <!-- P: 0~10000 -->
+  <arg name="tracking_loop_short_i" default="1700" />              <!-- I: 0~10000 -->
+  <arg name="tracking_loop_short_d" default="0" />              <!-- D: 0~10000 -->
+  <arg name="tracking_loop_short_integral_limit" default="50" /><!-- 积分限制: 0~100 -->
+  <arg name="tracking_loop_short_output_limit" default="100" />  <!-- 输出限制: 0~100 -->
+
+  <!-- 长焦闭环参数 -->
+  <arg name="tracking_loop_long_lens_id" default="1" />         <!-- 0:可见1, 1:可见2, 2:红外1, 3:红外2 -->
+  <arg name="tracking_loop_long_p" default="1000" />             <!-- P: 0~10000 -->
+  <arg name="tracking_loop_long_i" default="500" />               <!-- I: 0~10000 -->
+  <arg name="tracking_loop_long_d" default="0" />               <!-- D: 0~10000 -->
+  <arg name="tracking_loop_long_integral_limit" default="50" /> <!-- 积分限制: 0~100 -->
+  <arg name="tracking_loop_long_output_limit" default="100" />   <!-- 输出限制: 0~100 -->
+
+  <!-- 微分滤波参数 -->
+  <arg name="use_derivative_filter" default="true" />     <!-- 启用微分滤波 -->
+  <arg name="derivative_filter_coeff" default="0.1" />    <!-- 低通滤波系数(0-1) -->
+  
+  <!-- 其他参数 -->
+  <arg name="deadband" default="3.0" />     <!-- 死区(像素) -->
+  <arg name="invert_x" default="false" />   <!-- X轴方向反转 -->
+  <arg name="invert_y" default="false" />   <!-- Y轴方向反转 -->
+  
+  <!-- 云台跟踪节点 -->
+  <node pkg="gimbal_control" type="gimbal_tracking_node" name="gimbal_tracking_node" output="$(arg node_output)">
+    <!-- 串口参数 -->
+    <param name="serial_port" value="$(arg serial_port)" />
+    <param name="baudrate" value="$(arg baudrate)" />
+    
+    <!-- 跟踪闭环参数(0xB3，脱靶量控制PID) -->
+    <param name="tracking_loop_set_params" value="$(arg tracking_loop_set_params)" />
+
+    <param name="tracking_loop_short_lens_id" value="$(arg tracking_loop_short_lens_id)" />
+    <param name="tracking_loop_short_p" value="$(arg tracking_loop_short_p)" />
+    <param name="tracking_loop_short_i" value="$(arg tracking_loop_short_i)" />
+    <param name="tracking_loop_short_d" value="$(arg tracking_loop_short_d)" />
+    <param name="tracking_loop_short_integral_limit" value="$(arg tracking_loop_short_integral_limit)" />
+    <param name="tracking_loop_short_output_limit" value="$(arg tracking_loop_short_output_limit)" />
+
+    <param name="tracking_loop_long_lens_id" value="$(arg tracking_loop_long_lens_id)" />
+    <param name="tracking_loop_long_p" value="$(arg tracking_loop_long_p)" />
+    <param name="tracking_loop_long_i" value="$(arg tracking_loop_long_i)" />
+    <param name="tracking_loop_long_d" value="$(arg tracking_loop_long_d)" />
+    <param name="tracking_loop_long_integral_limit" value="$(arg tracking_loop_long_integral_limit)" />
+    <param name="tracking_loop_long_output_limit" value="$(arg tracking_loop_long_output_limit)" />
+
+   <!-- 脱靶量 -->  
+    <param name="target_error_topic" value="$(arg target_error_topic)" />
+    <param name="initial_enable" value="$(arg initial_enable)" />
+    <param name="enable_topic" value="$(arg enable_topic)" />
+    <param name="stop_topic" value="$(arg stop_topic)" />
+    <param name="state_topic" value="$(arg state_topic)" />
+    <param name="cmd_vel_topic" value="$(arg cmd_vel_topic)" />
+    <param name="home_topic" value="$(arg home_topic)" />
+    <param name="control_mode_topic" value="$(arg control_mode_topic)" />
+    <param name="control_mode_state_topic" value="$(arg control_mode_state_topic)" />
+    <param name="tracking_loop_params_topic" value="$(arg tracking_loop_params_topic)" />
+    <param name="tracking_loop_params_state_topic" value="$(arg tracking_loop_params_state_topic)" />
+    <param name="gimbal_auto_switch_topic" value="$(arg gimbal_auto_switch_topic)" />
+    <param name="gimbal_auto_switch_state_topic" value="$(arg gimbal_auto_switch_state_topic)" />
+    <param name="heading_pointing_topic" value="$(arg heading_pointing_topic)" />
+    <param name="heading_command_repeat" value="$(arg heading_command_repeat)" />
+    <param name="heading_min_command_interval" value="$(arg heading_min_command_interval)" />
+    <param name="enable_target_state_auto_switch" value="$(arg enable_target_state_auto_switch)" />
+    <param name="target_state_topic" value="$(arg target_state_topic)" />
+    <param name="target_state_lost_value" value="$(arg target_state_lost_value)" />
+    <param name="target_state_target_min_value" value="$(arg target_state_target_min_value)" />
+    <param name="initial_control_mode" value="$(arg initial_control_mode)" />
+    <param name="initialize_gimbal" value="$(arg initialize_gimbal)" />
+    <param name="send_point_tracking_on_start" value="$(arg send_point_tracking_on_start)" />
+    <param name="point_tracking_max_x" value="$(arg point_tracking_max_x)" />
+    <param name="point_tracking_max_y" value="$(arg point_tracking_max_y)" />
+    <param name="point_tracking_restart_interval" value="$(arg point_tracking_restart_interval)" />
+    <param name="point_tracking_auto_rearm_delay" value="$(arg point_tracking_auto_rearm_delay)" />
+    <param name="point_tracking_start_repeat" value="$(arg point_tracking_start_repeat)" />
+    <param name="point_tracking_start_interval" value="$(arg point_tracking_start_interval)" />
+    <param name="point_tracking_rearm_gap" value="$(arg point_tracking_rearm_gap)" />
+    <!-- 微分滤波 -->
+    <param name="use_derivative_filter" value="$(arg use_derivative_filter)" />
+    <param name="derivative_filter_coeff" value="$(arg derivative_filter_coeff)" />
+    
+    <!-- 其他 -->
+    <param name="deadband" value="$(arg deadband)" />
+    <param name="invert_x" value="$(arg invert_x)" />
+    <param name="invert_y" value="$(arg invert_y)" />
+  </node>
+  
+</launch>

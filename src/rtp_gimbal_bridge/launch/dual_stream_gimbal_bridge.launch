@@ -1,0 +1,328 @@
+<launch>
+    <!-- RTP 视频接收端 IP：地面站、VLC、GStreamer 等接收视频流的主机地址。 -->
+    <arg name="target_host"                    default="192.168.50.83" />
+
+    <!-- 节点启动开关：
+         enable_short_stream：是否启动短焦结果图 RTP 推流节点，端口由 short_target_port 决定。
+         enable_long_stream：是否启动长焦结果图 RTP 推流节点，端口由 long_target_port 决定。
+         enable_gimbal_udp_bridge：是否启动云台/地面站 UDP 控制桥。
+         enable_raw_relay_recorder：是否启动原始图像转发与录像节点；开启后推流输入会改用 relay 输出话题。 -->
+    <arg name="enable_short_stream"            default="false" />
+    <arg name="enable_long_stream"             default="false" />
+    <arg name="enable_gimbal_udp_bridge"       default="true" />
+    <arg name="enable_raw_relay_recorder"      default="false" />
+
+    <!-- 结果图与目标误差话题：
+         short_result_topic / long_result_topic：跟踪节点发布的带框结果图，供 RTP 推流使用。
+         short_target_error_topic / long_target_error_topic：短焦/长焦内部目标误差，供 UDP 桥打包回传地面端。 -->
+    <arg name="short_result_topic"             default="/tracker_short/result_image" />
+    <arg name="long_result_topic"              default="/tracker_long/result_image" />
+    <arg name="short_target_error_topic"       default="/tracker_short/target_error_internal" />
+    <arg name="long_target_error_topic"        default="/tracker_long/target_error_internal" />
+
+    <!-- mul_track 目标选择控制话题：
+         selected_target_id：地面站或其它控制端指定要跟踪的目标 ID。
+         selected_target_id_state：tracker 回传当前实际输出/选中的目标 ID。
+         auto_select_target：是否允许无外部 ID 时自动选择最高置信度目标。
+         auto_select_target_state：tracker 回传当前自动选择开关状态。 -->
+    <arg name="short_selected_target_id_topic" default="/tracker_short/selected_target_id" />
+    <arg name="long_selected_target_id_topic"  default="/tracker_long/selected_target_id" />
+    <arg name="short_selected_target_id_state_topic" default="/tracker_short/selected_target_id_state" />
+    <arg name="long_selected_target_id_state_topic" default="/tracker_long/selected_target_id_state" />
+    <arg name="short_auto_select_target_topic" default="/tracker_short/auto_select_target" />
+    <arg name="long_auto_select_target_topic"  default="/tracker_long/auto_select_target" />
+    <arg name="short_auto_select_target_state_topic" default="/tracker_short/auto_select_target_state" />
+    <arg name="long_auto_select_target_state_topic" default="/tracker_long/auto_select_target_state" />
+    <arg name="short_reset_multi_select_topic" default="/tracker_short/reset_multi_select" />
+    <arg name="long_reset_multi_select_topic"  default="/tracker_long/reset_multi_select" />
+
+    <!-- 原始相机图像与 relay 输出话题：
+         short_raw_topic / long_raw_topic：相机原始图输入。
+         raw_relay_short_output_topic / raw_relay_long_output_topic：raw_image_relay_recorder 转发后的输出话题。 -->
+    <arg name="short_raw_topic"                default="/camera0/camera_node/image_raw" />
+    <arg name="long_raw_topic"                 default="/camera1/camera_node/image_raw" />
+    <arg name="raw_relay_short_output_topic"   default="/relay/camera0/image_raw" />
+    <arg name="raw_relay_long_output_topic"    default="/relay/camera1/image_raw" />
+
+    <!-- 原始图像录像参数：
+         raw_relay_output_dir：录像输出目录。
+         raw_relay_base_name：录像文件名前缀。
+         raw_relay_video_fps：录像帧率。
+         raw_relay_record_combined：是否把双路画面合成到同一个录像文件。 -->
+    <arg name="raw_relay_output_dir"           default="$(env HOME)/dual_camera_records" />
+    <arg name="raw_relay_base_name"            default="dual_raw_bridge" />
+    <arg name="raw_relay_video_fps"            default="60" />
+    <arg name="raw_relay_record_combined"      default="false" />
+
+    <!-- 短焦 RTP 推流输入选择：
+         默认推送 short_result_topic；开启 enable_raw_relay_recorder 后改用 raw_relay_short_output_topic。 -->
+    <arg name="short_input_topic"              default="$(arg short_result_topic)" unless="$(arg enable_raw_relay_recorder)" />
+    <arg name="short_input_topic"              default="$(arg raw_relay_short_output_topic)" if="$(arg enable_raw_relay_recorder)" />
+
+    <!-- 短焦 RTP 编码参数：
+         short_target_port：短焦 RTP 目标 UDP 端口。
+         short_fps：推流目标帧率。
+         short_bitrate_kbps：H264 码率，单位 kbps。
+         short_output_width / short_output_height：推流前缩放后的输出分辨率。
+         short_keyframe_interval：H264 关键帧间隔。
+         short_use_hw_encoder：优先使用硬件编码器。
+         short_auto_fallback_software：硬件编码失败时自动退回软件编码。 -->
+    <arg name="short_target_port"              default="5600" />
+    <arg name="short_fps"                      default="20.0" />
+    <arg name="short_bitrate_kbps"             default="4000" />
+    <arg name="short_output_width"             default="640" />
+    <arg name="short_output_height"            default="640" />
+    <arg name="short_keyframe_interval"        default="30" />
+    <arg name="short_use_hw_encoder"           default="true" />
+    <arg name="short_auto_fallback_software"   default="true" />
+
+    <!-- 长焦 RTP 推流输入选择：
+         默认推送 long_result_topic；开启 enable_raw_relay_recorder 后改用 raw_relay_long_output_topic。 -->
+    <arg name="long_input_topic"               default="$(arg long_result_topic)" unless="$(arg enable_raw_relay_recorder)" />
+    <arg name="long_input_topic"               default="$(arg raw_relay_long_output_topic)" if="$(arg enable_raw_relay_recorder)" />
+
+    <!-- 长焦 RTP 编码参数：
+         long_target_port：长焦 RTP 目标 UDP 端口。
+         long_fps：推流目标帧率。
+         long_bitrate_kbps：H264 码率，单位 kbps。
+         long_output_width / long_output_height：推流前缩放后的输出分辨率。
+         long_keyframe_interval：H264 关键帧间隔。
+         long_use_hw_encoder：优先使用硬件编码器。
+         long_auto_fallback_software：硬件编码失败时自动退回软件编码。 -->
+    <arg name="long_target_port"               default="5601" />
+    <arg name="long_fps"                       default="20.0" />
+    <arg name="long_bitrate_kbps"              default="4000" />
+    <arg name="long_output_width"              default="640" />
+    <arg name="long_output_height"             default="640" />
+    <arg name="long_keyframe_interval"         default="30" />
+    <arg name="long_use_hw_encoder"            default="true" />
+    <arg name="long_auto_fallback_software"    default="true" />
+
+    <!-- 云台 UDP 控制入口：
+         gimbal_control_bind_host：UDP 监听地址，0.0.0.0 表示监听所有网卡。
+         gimbal_control_port：地面站向本机发送云台控制包的 UDP 端口。
+         gimbal_command_timeout_sec：云台控制命令超时时间；0 表示不启用超时停控。 -->
+    <arg name="gimbal_control_bind_host"       default="0.0.0.0" />
+    <arg name="gimbal_control_port"            default="6000" />
+    <arg name="gimbal_command_timeout_sec"     default="0.0" />
+
+    <!-- 云台控制输出话题：
+         gimbal_control_topic：UDP 桥解析控制量后发布的云台速度命令。
+         gimbal_home_topic：云台归中/回中命令话题。
+         gimbal_control_mode_topic：地面站下发给 camera_manager 的云台互斥控制模式请求，值为 target/keyboard/heading。
+         gimbal_control_mode_state_topic：当前云台控制模式状态回传话题。
+         gimbal_auto_switch_topic：地面站下发的 target/heading 自动切换使能开关。
+         gimbal_auto_switch_state_topic：target/heading 自动切换使能状态回传话题。
+         tracking_loop_params_topic：地面站下发的跟踪环参数话题。
+         tracking_loop_params_state_topic：当前跟踪环参数状态回传话题。 -->
+    <arg name="gimbal_control_topic"           default="/gimbal/cmd_vel" />
+    <arg name="gimbal_home_topic"              default="/gimbal/home" />
+    <arg name="gimbal_control_mode_topic"      default="/control/gimbal_control_mode" />
+    <arg name="gimbal_control_mode_state_topic" default="/control/gimbal_control_mode_state" />
+    <arg name="gimbal_auto_switch_topic"       default="/control/gimbal_auto_switch" />
+    <arg name="gimbal_auto_switch_state_topic" default="/control/gimbal_auto_switch_state" />
+    <arg name="tracking_loop_params_topic"     default="/control/gimbal_tracking_loop_params" />
+    <arg name="tracking_loop_params_state_topic" default="/control/gimbal_tracking_loop_params_state" />
+
+    <!-- 舵机与跟踪总开关话题：
+         servo_enable_topic：地面站控制舵机使能。
+         servo_stop_topic：请求云台控制节点立即停止输出。
+         servo_state_topic：舵机使能状态回传。
+         tracking_enable_topic：地面站控制跟踪启停。
+         tracking_state_topic：跟踪启停状态回传。 -->
+    <arg name="servo_enable_topic"             default="/control/servo_enable" />
+    <arg name="servo_stop_topic"               default="/control/servo_stop" />
+    <arg name="servo_state_topic"              default="/control/servo_enabled_state" />
+    <arg name="tracking_enable_topic"          default="/control/tracking_enable" />
+    <arg name="tracking_state_topic"           default="/control/tracking_enabled_state" />
+
+    <!-- 长短焦模式控制话题：
+         gimbal_udp_bridge 收到地面站 Short/Long/Auto 按钮后，发布 String 到 camera_mode_topic。
+         camera_manager 订阅该话题；auto 才运行自动切换，short/long 会锁定单路。
+         active_route_topic 是 manager 回传当前实际路由，供地面站 UI 显示，rtp_gimbal_bridge 不做切换判定。 -->
+    <arg name="active_route_topic"             default="/control/active_camera_type" />
+    <arg name="camera_mode_topic"              default="/control/camera_mode" />
+    <arg name="camera_mode_state_topic"        default="/control/camera_mode_state" />
+    <arg name="area_thresh_to_short_topic"     default="/control/area_thresh_to_short" />
+    <arg name="area_thresh_to_short_state_topic" default="/control/area_thresh_to_short_state" />
+
+    <!-- 检测、日志、录像控制话题：
+         detection_enable_topic / detection_state_topic：目标检测启停控制及状态回传。
+         frame_logging_enable_topic / frame_logging_state_topic：逐帧日志启停控制及状态回传。
+         video_recording_enable_topic / video_recording_state_topic：录像启停控制及状态回传。 -->
+    <arg name="detection_enable_topic"         default="/control/detection_enable" />
+    <arg name="detection_state_topic"          default="/control/detection_enabled_state" />
+    <arg name="frame_logging_enable_topic"     default="/control/frame_logging_enable" />
+    <arg name="frame_logging_state_topic"      default="/control/frame_logging_enabled_state" />
+    <arg name="video_recording_enable_topic"   default="/control/video_recording_enable" />
+    <arg name="video_recording_state_topic"    default="/control/video_recording_enabled_state" />
+
+    <!-- 飞控/姿态辅助信息话题：
+         los_rate_topic：视线角速度或相关角速度输入。
+         frame_angle_topic：机体系/云台框架角度输入，用于 UDP 回传或控制辅助。
+         uav_distance_topic：相机管理器估计的目标距离，用于地面站状态显示。 -->
+    <arg name="los_rate_topic"                 default="/flight/dframe_angles" />
+    <arg name="frame_angle_topic"              default="/flight/frame_angles_p" />
+    <arg name="uav_distance_topic"             default="/control/uav_distance" />
+
+    <!-- 启动时由 gimbal_udp_bridge 以 latch 方式发布的控制初值。
+         initial_camera_mode=auto 会把 camera_manager 切到自动长短焦切换；short/long 会锁定对应路由。
+         initial_gimbal_auto_switch=true 会让 camera_manager 根据 target_state 在 heading/target 间自动切换。
+         initial_tracking_enable=false 时，即使模式是 auto，manager 状态机也不会运行，直到地面站打开 Tracking。
+         initial_detection_enable=false 时检测门控默认关闭，需地面站打开 Detection 后才有新检测。 -->
+    <arg name="initial_servo_enable"           default="true" />
+    <arg name="initial_tracking_enable"        default="true" />
+    <arg name="initial_detection_enable"       default="true" />
+    <arg name="initial_camera_mode"            default="long" />
+    <arg name="initial_gimbal_control_mode"    default="heading" />
+    <arg name="initial_gimbal_auto_switch"     default="true" />
+    <arg name="initial_auto_select_target"     default="true" />
+    <arg name="initial_frame_logging_enable"   default="true" />
+    <arg name="initial_video_recording_enable" default="false" />
+
+    <!-- 短焦跟踪环初始参数：
+         lens_id：镜头编号，短焦默认 0。
+         p / i / d：PID 参数。
+         integral_limit：积分限幅。
+         output_limit：控制输出限幅。 -->
+    <arg name="initial_tracking_loop_short_lens_id" default="0" />
+    <arg name="initial_tracking_loop_short_p"  default="2400" />
+    <arg name="initial_tracking_loop_short_i"  default="1300" />
+    <arg name="initial_tracking_loop_short_d"  default="50" />
+    <arg name="initial_tracking_loop_short_integral_limit" default="50" />
+    <arg name="initial_tracking_loop_short_output_limit" default="100" />
+
+    <!-- 长焦跟踪环初始参数：
+         lens_id：镜头编号，长焦默认 1。
+         p / i / d：PID 参数。
+         integral_limit：积分限幅。
+         output_limit：控制输出限幅。 -->
+    <arg name="initial_tracking_loop_long_lens_id" default="1" />
+    <arg name="initial_tracking_loop_long_p"   default="600" />
+    <arg name="initial_tracking_loop_long_i"   default="300" />
+    <arg name="initial_tracking_loop_long_d"   default="0" />
+    <arg name="initial_tracking_loop_long_integral_limit" default="50" />
+    <arg name="initial_tracking_loop_long_output_limit" default="100" />
+
+    <node if="$(arg enable_raw_relay_recorder)"
+          pkg="rtp_gimbal_bridge"
+          type="raw_image_relay_recorder.py"
+          name="raw_image_relay_recorder"
+          output="screen">
+        <param name="input_topic0" value="$(arg short_raw_topic)" />
+        <param name="input_topic1" value="$(arg long_raw_topic)" />
+        <param name="output_topic0" value="$(arg raw_relay_short_output_topic)" />
+        <param name="output_topic1" value="$(arg raw_relay_long_output_topic)" />
+        <param name="video_recording_enable_topic" value="$(arg video_recording_enable_topic)" />
+        <param name="video_recording_state_topic" value="$(arg video_recording_state_topic)" />
+        <param name="initial_recording_enable" value="$(arg initial_video_recording_enable)" />
+        <param name="output_dir" value="$(arg raw_relay_output_dir)" />
+        <param name="base_name" value="$(arg raw_relay_base_name)" />
+        <param name="video_fps" value="$(arg raw_relay_video_fps)" />
+        <param name="record_combined" value="$(arg raw_relay_record_combined)" />
+    </node>
+
+    <node if="$(arg enable_short_stream)"
+          pkg="rtp_gimbal_bridge"
+          type="result_udp_streamer.py"
+          name="result_udp_streamer_short"
+          output="screen">
+        <param name="input_topic"             value="$(arg short_input_topic)" />
+        <param name="target_host"             value="$(arg target_host)" />
+        <param name="target_port"             value="$(arg short_target_port)" />
+        <param name="fps"                     value="$(arg short_fps)" />
+        <param name="bitrate_kbps"            value="$(arg short_bitrate_kbps)" />
+        <param name="output_width"            value="$(arg short_output_width)" />
+        <param name="output_height"           value="$(arg short_output_height)" />
+        <param name="keyframe_interval"       value="$(arg short_keyframe_interval)" />
+        <param name="use_hw_encoder"          value="$(arg short_use_hw_encoder)" />
+        <param name="auto_fallback_software"  value="$(arg short_auto_fallback_software)" />
+    </node>
+
+    <node if="$(arg enable_long_stream)"
+          pkg="rtp_gimbal_bridge"
+          type="result_udp_streamer.py"
+          name="result_udp_streamer_long"
+          output="screen">
+        <param name="input_topic"             value="$(arg long_input_topic)" />
+        <param name="target_host"             value="$(arg target_host)" />
+        <param name="target_port"             value="$(arg long_target_port)" />
+        <param name="fps"                     value="$(arg long_fps)" />
+        <param name="bitrate_kbps"            value="$(arg long_bitrate_kbps)" />
+        <param name="output_width"            value="$(arg long_output_width)" />
+        <param name="output_height"           value="$(arg long_output_height)" />
+        <param name="keyframe_interval"       value="$(arg long_keyframe_interval)" />
+        <param name="use_hw_encoder"          value="$(arg long_use_hw_encoder)" />
+        <param name="auto_fallback_software"  value="$(arg long_auto_fallback_software)" />
+    </node>
+
+    <node if="$(arg enable_gimbal_udp_bridge)"
+          pkg="rtp_gimbal_bridge"
+          type="gimbal_udp_bridge.py"
+          name="gimbal_udp_bridge"
+          output="screen">
+        <param name="bind_host"               value="$(arg gimbal_control_bind_host)" />
+        <param name="bind_port"               value="$(arg gimbal_control_port)" />
+        <param name="command_timeout_sec"     value="$(arg gimbal_command_timeout_sec)" />
+        <param name="cmd_vel_topic"           value="$(arg gimbal_control_topic)" />
+        <param name="home_topic"              value="$(arg gimbal_home_topic)" />
+        <param name="gimbal_control_mode_topic" value="$(arg gimbal_control_mode_topic)" />
+        <param name="gimbal_control_mode_state_topic" value="$(arg gimbal_control_mode_state_topic)" />
+        <param name="gimbal_auto_switch_topic" value="$(arg gimbal_auto_switch_topic)" />
+        <param name="gimbal_auto_switch_state_topic" value="$(arg gimbal_auto_switch_state_topic)" />
+        <param name="tracking_loop_params_topic" value="$(arg tracking_loop_params_topic)" />
+        <param name="tracking_loop_params_state_topic" value="$(arg tracking_loop_params_state_topic)" />
+        <param name="servo_enable_topic"      value="$(arg servo_enable_topic)" />
+        <param name="servo_stop_topic"        value="$(arg servo_stop_topic)" />
+        <param name="servo_state_topic"       value="$(arg servo_state_topic)" />
+        <param name="tracking_enable_topic"   value="$(arg tracking_enable_topic)" />
+        <param name="tracking_state_topic"    value="$(arg tracking_state_topic)" />
+        <param name="active_route_topic"      value="$(arg active_route_topic)" />
+        <param name="camera_mode_topic"       value="$(arg camera_mode_topic)" />
+        <param name="camera_mode_state_topic" value="$(arg camera_mode_state_topic)" />
+        <param name="area_thresh_to_short_topic" value="$(arg area_thresh_to_short_topic)" />
+        <param name="area_thresh_to_short_state_topic" value="$(arg area_thresh_to_short_state_topic)" />
+        <param name="detection_enable_topic"  value="$(arg detection_enable_topic)" />
+        <param name="detection_state_topic"   value="$(arg detection_state_topic)" />
+        <param name="frame_logging_enable_topic" value="$(arg frame_logging_enable_topic)" />
+        <param name="frame_logging_state_topic"  value="$(arg frame_logging_state_topic)" />
+        <param name="video_recording_enable_topic" value="$(arg video_recording_enable_topic)" />
+        <param name="video_recording_state_topic"  value="$(arg video_recording_state_topic)" />
+        <param name="los_rate_topic"           value="$(arg los_rate_topic)" />
+        <param name="frame_angle_topic"        value="$(arg frame_angle_topic)" />
+        <param name="uav_distance_topic"       value="$(arg uav_distance_topic)" />
+        <param name="short_target_error_topic" value="$(arg short_target_error_topic)" />
+        <param name="long_target_error_topic"  value="$(arg long_target_error_topic)" />
+        <param name="short_selected_target_id_topic" value="$(arg short_selected_target_id_topic)" />
+        <param name="long_selected_target_id_topic" value="$(arg long_selected_target_id_topic)" />
+        <param name="short_selected_target_id_state_topic" value="$(arg short_selected_target_id_state_topic)" />
+        <param name="long_selected_target_id_state_topic" value="$(arg long_selected_target_id_state_topic)" />
+        <param name="short_auto_select_target_topic" value="$(arg short_auto_select_target_topic)" />
+        <param name="long_auto_select_target_topic" value="$(arg long_auto_select_target_topic)" />
+        <param name="short_auto_select_target_state_topic" value="$(arg short_auto_select_target_state_topic)" />
+        <param name="long_auto_select_target_state_topic" value="$(arg long_auto_select_target_state_topic)" />
+        <param name="short_reset_multi_select_topic" value="$(arg short_reset_multi_select_topic)" />
+        <param name="long_reset_multi_select_topic" value="$(arg long_reset_multi_select_topic)" />
+        <param name="initial_servo_enable"    value="$(arg initial_servo_enable)" />
+        <param name="initial_tracking_enable" value="$(arg initial_tracking_enable)" />
+        <param name="initial_detection_enable" value="$(arg initial_detection_enable)" />
+        <param name="initial_camera_mode"     value="$(arg initial_camera_mode)" />
+        <param name="initial_gimbal_control_mode" value="$(arg initial_gimbal_control_mode)" />
+        <param name="initial_gimbal_auto_switch" value="$(arg initial_gimbal_auto_switch)" />
+        <param name="initial_auto_select_target" value="$(arg initial_auto_select_target)" />
+        <param name="initial_frame_logging_enable" value="$(arg initial_frame_logging_enable)" />
+        <param name="initial_video_recording_enable" value="$(arg initial_video_recording_enable)" />
+        <param name="initial_tracking_loop_short_lens_id" value="$(arg initial_tracking_loop_short_lens_id)" />
+        <param name="initial_tracking_loop_short_p" value="$(arg initial_tracking_loop_short_p)" />
+        <param name="initial_tracking_loop_short_i" value="$(arg initial_tracking_loop_short_i)" />
+        <param name="initial_tracking_loop_short_d" value="$(arg initial_tracking_loop_short_d)" />
+        <param name="initial_tracking_loop_short_integral_limit" value="$(arg initial_tracking_loop_short_integral_limit)" />
+        <param name="initial_tracking_loop_short_output_limit" value="$(arg initial_tracking_loop_short_output_limit)" />
+        <param name="initial_tracking_loop_long_lens_id" value="$(arg initial_tracking_loop_long_lens_id)" />
+        <param name="initial_tracking_loop_long_p" value="$(arg initial_tracking_loop_long_p)" />
+        <param name="initial_tracking_loop_long_i" value="$(arg initial_tracking_loop_long_i)" />
+        <param name="initial_tracking_loop_long_d" value="$(arg initial_tracking_loop_long_d)" />
+        <param name="initial_tracking_loop_long_integral_limit" value="$(arg initial_tracking_loop_long_integral_limit)" />
+        <param name="initial_tracking_loop_long_output_limit" value="$(arg initial_tracking_loop_long_output_limit)" />
+    </node>
+</launch>

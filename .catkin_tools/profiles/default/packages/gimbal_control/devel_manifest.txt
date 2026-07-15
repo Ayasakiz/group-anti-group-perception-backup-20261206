@@ -1,0 +1,6 @@
+gimbal_control
+/home/ubuntu/catkin_ws/devel/.private/gimbal_control/lib/pkgconfig/gimbal_control.pc /home/ubuntu/catkin_ws/devel/lib/pkgconfig/gimbal_control.pc
+/home/ubuntu/catkin_ws/devel/.private/gimbal_control/lib/gimbal_control/gimbal_tracking_node_velocity /home/ubuntu/catkin_ws/devel/lib/gimbal_control/gimbal_tracking_node_velocity
+/home/ubuntu/catkin_ws/devel/.private/gimbal_control/lib/gimbal_control/gimbal_tracking_node /home/ubuntu/catkin_ws/devel/lib/gimbal_control/gimbal_tracking_node
+/home/ubuntu/catkin_ws/devel/.private/gimbal_control/share/gimbal_control/cmake/gimbal_controlConfig-version.cmake /home/ubuntu/catkin_ws/devel/share/gimbal_control/cmake/gimbal_controlConfig-version.cmake
+/home/ubuntu/catkin_ws/devel/.private/gimbal_control/share/gimbal_control/cmake/gimbal_controlConfig.cmake /home/ubuntu/catkin_ws/devel/share/gimbal_control/cmake/gimbal_controlConfig.cmake

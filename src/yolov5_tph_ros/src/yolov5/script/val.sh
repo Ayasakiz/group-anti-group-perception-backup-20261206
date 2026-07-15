@@ -1,0 +1,1 @@
+python val.py --data data/lizheng.yaml --weights /data1/code/xy/tph-yolov5/runs/train/tphv5l_lizheng_lsk/weights/best.pt --img 1080 --save-json --device '2,3' --batch 8

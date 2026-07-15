@@ -1,0 +1,22 @@
+<launch>
+    <arg name="video_path" default="/home/ubuntu/yolov5/PLD80Amipi_pinggu_video_20260208_080510_25mm.mp4"/>
+    <!-- 无 DISPLAY 时必填，格式 "x,y,w,h" 例如 "100,100,200,150" -->
+    <arg name="init_bbox" default=""/>
+    <arg name="tracker_type" default="csrt"/>
+    <arg name="use_kalman_filter" default="true"/>
+    <arg name="view_image" default="true"/>
+    <arg name="use_gray" default="true"/>
+    <arg name="max_missed_frames" default="30"/>
+    <arg name="processing_width" default="640"/>
+
+    <node pkg="kcf_csrt_track_dual" type="video_manual_track.py" name="video_manual_track" output="screen">
+        <param name="video_path" value="$(arg video_path)"/>
+        <param name="init_bbox" value="$(arg init_bbox)"/>
+        <param name="tracker_type" value="$(arg tracker_type)"/>
+        <param name="use_kalman_filter" value="$(arg use_kalman_filter)"/>
+        <param name="view_image" value="$(arg view_image)"/>
+        <param name="use_gray" value="$(arg use_gray)"/>
+        <param name="max_missed_frames" value="$(arg max_missed_frames)"/>
+        <param name="processing_width" value="$(arg processing_width)"/>
+    </node>
+</launch>

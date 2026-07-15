@@ -1,0 +1,5 @@
+path: /home/ubuntu/catkin_ws/src/assoc_tracker_dual/infra/UAV_models
+train: .
+val: .
+nc: 1
+names: ['uav']
