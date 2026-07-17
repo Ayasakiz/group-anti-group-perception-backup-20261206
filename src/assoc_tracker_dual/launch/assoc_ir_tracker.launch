@@ -2,9 +2,8 @@
     <!--
          Single-camera infrared association tracker.
 
-         This launch reuses fused_assoc_tracker_node.py and AssocTracker, but
-         loads the custom Ultralytics YOLOv8 source tree used by the infrared
-         best.pt model.
+         This launch reuses fused_assoc_tracker_node.py and AssocTracker and
+         loads the 640x640 infrared YOLOv5 TensorRT engine from yolov5_ros.
     -->
 
     <arg name="single_camera" default="short" />
@@ -70,12 +69,11 @@
     <arg name="target_error_frame_lock_filter_alpha" default="0.35" />
     <arg name="target_error_frame_lock_prev_scale" default="1.0" />
 
-    <arg name="yolo_pkg" default="yolov8_ir" />
-    <arg name="yolo_weights" default="/home/ubuntu/catkin_ws/src/ir_tracker/best.pt" />
-    <arg name="ultralytics_root"
-         default="/home/ubuntu/catkin_ws/src/IR_install/yolov8_mdn_github/ultralytics" />
-    <arg name="yolo_data"
-         default="/home/ubuntu/catkin_ws/src/IR_install/yolov8_mdn_github/yaml/irstd1k_local.yaml" />
+    <arg name="yolo_pkg" default="yolov5_ros" />
+    <arg name="yolo_weights"
+         default="$(find yolov5_ros)/yolov5s_nwd_best_ir_640_3.3w.engine" />
+    <arg name="ultralytics_root" default="" />
+    <arg name="yolo_data" default="$(find yolov5_ros)/data.yaml" />
     <arg name="yolo_conf" default="0.25" />
     <arg name="yolo_iou" default="0.45" />
     <arg name="yolo_max_det" default="100" />
@@ -90,8 +88,8 @@
     <arg name="publish_result_image" default="true" />
     <arg name="result_image_async" default="true" />
     <arg name="result_image_width" default="640" />
-    <arg name="result_image_height" default="512" />
-    <arg name="stream_result_h264" default="false" />
+    <arg name="result_image_height" default="640" />
+    <arg name="stream_result_h264" default="true" />
     <arg name="result_stream_host" default="192.168.2.2" />
     <arg name="result_stream_port" default="5601" if="$(arg use_long)" />
     <arg name="result_stream_port" default="5600" unless="$(arg use_long)" />

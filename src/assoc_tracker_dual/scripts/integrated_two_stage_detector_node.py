@@ -36,6 +36,7 @@ if _HERE not in sys.path:
     sys.path.insert(0, _HERE)
 
 from assoc_topics import DEFAULT_TOPICS
+from yolo_runtime.common import parse_classes
 
 
 TRACKER_INIT = 0
@@ -142,7 +143,7 @@ class EmbeddedYolo:
         self.iou_thres = float(iou_thres)
         self.agnostic_nms = bool(agnostic_nms)
         self.max_det = int(max_det)
-        self.classes = classes
+        self.classes = parse_classes(classes)
         self.letterbox_auto = bool(letterbox_auto)
         self.profile_infer = bool(profile_infer)
         self.profile_sync_cuda = bool(profile_sync_cuda)
