@@ -4,7 +4,7 @@ sleep 4
 
 gnome-terminal  --tab --title="tracker" -- bash -c "roslaunch assoc_tracker_dual assoc_dual_tracker_fused.launch \
 yolo_pkg:=yolov5_ros yolo_weights:=/home/ubuntu/catkin_ws/src/yolov5_ros/yolov5s_nwd_best_1280_6w.engine \
-yolo_infer_w:=1280 yolo_infer_h:=704 publish_result_image:=false \
+yolo_infer_w:=1280 yolo_infer_h:=704 publish_result_image:=true \
 stream_result_h264:=true result_stream_host:=192.168.1.83; exec bash"
 
 

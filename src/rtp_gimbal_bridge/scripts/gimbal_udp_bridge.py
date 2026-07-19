@@ -364,7 +364,10 @@ class GimbalUdpBridge:
         self.detection_enabled = get_bool_param("~initial_detection_enable", False)
         self.frame_logging_enabled = get_bool_param("~initial_frame_logging_enable", True)
         self.video_recording_enabled = get_bool_param("~initial_video_recording_enable", False)
-        self.camera_mode = normalize_camera_mode(rospy.get_param("~initial_camera_mode", "auto"))
+        self.initial_camera_mode = normalize_camera_mode(
+            rospy.get_param("~initial_camera_mode", "auto")
+        )
+        self.camera_mode = self.initial_camera_mode
         self.area_thresh_to_short = float(rospy.get_param("~initial_area_thresh_to_short", 200.0))
         self.gimbal_control_mode = normalize_gimbal_control_mode(
             rospy.get_param("~initial_gimbal_control_mode", "target")
@@ -605,7 +608,7 @@ class GimbalUdpBridge:
         self.detection_enable_pub.publish(Bool(data=self.detection_enabled))
         self.frame_logging_enable_pub.publish(Bool(data=self.frame_logging_enabled))
         self.video_recording_enable_pub.publish(Bool(data=self.video_recording_enabled))
-        self.camera_mode_pub.publish(String(data=self.camera_mode))
+        self.camera_mode_pub.publish(String(data=self.initial_camera_mode))
         self.gimbal_control_mode_pub.publish(String(data=self.gimbal_control_mode))
         self.gimbal_auto_switch_pub.publish(Bool(data=self.gimbal_auto_switch_enabled))
         self._publish_auto_select_target(self.auto_select_target)
