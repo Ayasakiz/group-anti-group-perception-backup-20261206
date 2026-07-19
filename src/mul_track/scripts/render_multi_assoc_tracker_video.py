@@ -124,7 +124,14 @@ def parse_args() -> argparse.Namespace:
     parser.add_argument("--max-lost-frames", type=int, default=40)
     parser.add_argument("--lost-gate-inflate", type=float, default=1.25)
     parser.add_argument("--lost-gate-iou-min", type=float, default=0.0)
+    parser.add_argument("--lost-reacquire-confirm-frames", type=int, default=8)
+    parser.add_argument("--lost-reacquire-iou-min", type=float, default=0.05)
     parser.add_argument("--miss-retry-inflate", type=float, default=1.25)
+    parser.add_argument("--tracking-switch-confirm-frames", type=int, default=15)
+    parser.add_argument("--tracking-switch-dist-ratio", type=float, default=1.2)
+    parser.add_argument("--tracking-switch-dist-abs-min", type=float, default=30.0)
+    parser.add_argument("--tracking-switch-iou-min", type=float, default=0.03)
+    parser.add_argument("--tracking-switch-candidate-iou-min", type=float, default=0.02)
     parser.add_argument("--init-strategy", default="confidence", choices=("confidence", "center"))
     parser.add_argument("--init-conf-threshold", type=float, default=0.3)
     parser.add_argument("--init-candidate-max-missed", type=int, default=2)
@@ -200,7 +207,14 @@ def make_params(args: argparse.Namespace) -> MultiAssocParams:
     params.max_lost_frames = args.max_lost_frames
     params.lost_gate_inflate = args.lost_gate_inflate
     params.lost_gate_iou_min = args.lost_gate_iou_min
+    params.lost_reacquire_confirm_frames = args.lost_reacquire_confirm_frames
+    params.lost_reacquire_iou_min = args.lost_reacquire_iou_min
     params.miss_retry_inflate = args.miss_retry_inflate
+    params.tracking_switch_confirm_frames = args.tracking_switch_confirm_frames
+    params.tracking_switch_dist_ratio = args.tracking_switch_dist_ratio
+    params.tracking_switch_dist_abs_min = args.tracking_switch_dist_abs_min
+    params.tracking_switch_iou_min = args.tracking_switch_iou_min
+    params.tracking_switch_candidate_iou_min = args.tracking_switch_candidate_iou_min
     params.init_strategy = args.init_strategy
     params.init_conf_threshold = args.init_conf_threshold
     params.init_candidate_max_missed = args.init_candidate_max_missed

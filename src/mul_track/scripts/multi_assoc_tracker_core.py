@@ -267,6 +267,11 @@ class MultiTrack:
         self.last_step_hit = False
         self.last_inflate = 1.0
 
+        self._lost_candidate_box: Optional[np.ndarray] = None
+        self._lost_candidate_hits = 0
+        self._tracking_candidate_box: Optional[np.ndarray] = None
+        self._tracking_candidate_hits = 0
+
     @property
     def has_box(self) -> bool:
         return self.box is not None
@@ -304,6 +309,135 @@ class MultiTrack:
         if self.p.init_required_hits > 0:
             return self.init_window_hits() >= int(self.p.init_required_hits)
         return self.consecutive_hits >= int(self.p.init_confirm_frames)
+
+    def _clear_lost_candidate(self) -> None:
+        self._lost_candidate_box = None
+        self._lost_candidate_hits = 0
+
+    def _clear_tracking_candidate(self) -> None:
+        self._tracking_candidate_box = None
+        self._tracking_candidate_hits = 0
+
+    @staticmethod
+    def _candidate_stable(
+        old_box: Tuple[float, float, float, float],
+        new_box: Tuple[float, float, float, float],
+        iou_min: float,
+    ) -> bool:
+        iou = bbox_iou_xywh(old_box, new_box)
+        old_cx = old_box[0] + 0.5 * old_box[2]
+        old_cy = old_box[1] + 0.5 * old_box[3]
+        new_cx = new_box[0] + 0.5 * new_box[2]
+        new_cy = new_box[1] + 0.5 * new_box[3]
+        center_dist = float(math.hypot(new_cx - old_cx, new_cy - old_cy))
+        old_diag = float(math.hypot(old_box[2], old_box[3]))
+        new_diag = float(math.hypot(new_box[2], new_box[3]))
+        max_center_step = max(12.0, 2.0 * max(old_diag, new_diag))
+        old_area = max(1.0, old_box[2] * old_box[3])
+        new_area = max(1.0, new_box[2] * new_box[3])
+        area_ratio = new_area / old_area
+        area_ok = 0.4 <= area_ratio <= 2.5
+
+        iou_min = max(0.0, float(iou_min))
+        iou_ok = (iou > 0.0) if iou_min <= 0.0 else (iou >= iou_min)
+        return bool(iou_ok or (area_ok and center_dist <= max_center_step))
+
+    def _note_lost_candidate(self, det: Detection) -> bool:
+        confirm_frames = max(1, int(self.p.lost_reacquire_confirm_frames))
+        det_box = np.array(det.as_xywh(), dtype=np.float32)
+        if confirm_frames <= 1:
+            self._lost_candidate_box = det_box
+            self._lost_candidate_hits = 1
+            return True
+
+        if self._lost_candidate_box is None:
+            self._lost_candidate_box = det_box
+            self._lost_candidate_hits = 1
+            return False
+
+        old = tuple(float(value) for value in self._lost_candidate_box)
+        new = det.as_xywh()
+        if self._candidate_stable(old, new, self.p.lost_reacquire_iou_min):
+            self._lost_candidate_hits += 1
+        else:
+            self._lost_candidate_hits = 1
+        self._lost_candidate_box = det_box
+        return self._lost_candidate_hits >= confirm_frames
+
+    def _note_tracking_candidate(self, det: Detection) -> bool:
+        confirm_frames = max(1, int(self.p.tracking_switch_confirm_frames))
+        det_box = np.array(det.as_xywh(), dtype=np.float32)
+        if confirm_frames <= 1:
+            self._tracking_candidate_box = det_box
+            self._tracking_candidate_hits = 1
+            return True
+
+        if self._tracking_candidate_box is None:
+            self._tracking_candidate_box = det_box
+            self._tracking_candidate_hits = 1
+            return False
+
+        old = tuple(float(value) for value in self._tracking_candidate_box)
+        new = det.as_xywh()
+        if self._candidate_stable(old, new, self.p.tracking_switch_candidate_iou_min):
+            self._tracking_candidate_hits += 1
+        else:
+            self._tracking_candidate_hits = 1
+        self._tracking_candidate_box = det_box
+        return self._tracking_candidate_hits >= confirm_frames
+
+    def _is_tracking_switch_like(self, det: Detection) -> bool:
+        if self.box is None:
+            return False
+
+        bx, by, bw, bh = (float(value) for value in self.box)
+        pred_x, pred_y = bx, by
+        if self.p.use_velocity:
+            pred_x += float(self.velocity[0])
+            pred_y += float(self.velocity[1])
+
+        cur_box = (bx, by, bw, bh)
+        pred_box = (pred_x, pred_y, bw, bh)
+        det_box = det.as_xywh()
+        diag = max(1.0, float(math.hypot(bw, bh)))
+        dist_gate = max(
+            float(self.p.tracking_switch_dist_abs_min),
+            float(self.p.tracking_switch_dist_ratio) * diag,
+        )
+
+        cur_cx = bx + 0.5 * bw
+        cur_cy = by + 0.5 * bh
+        pred_cx = pred_x + 0.5 * bw
+        pred_cy = pred_y + 0.5 * bh
+        det_cx = det_box[0] + 0.5 * det_box[2]
+        det_cy = det_box[1] + 0.5 * det_box[3]
+        dist_cur = float(math.hypot(det_cx - cur_cx, det_cy - cur_cy))
+        dist_pred = float(math.hypot(det_cx - pred_cx, det_cy - pred_cy))
+        iou_cur = bbox_iou_xywh(cur_box, det_box)
+        iou_pred = bbox_iou_xywh(pred_box, det_box)
+        iou_min = max(0.0, float(self.p.tracking_switch_iou_min))
+        return bool(
+            dist_cur > dist_gate
+            and dist_pred > dist_gate
+            and iou_cur < iou_min
+            and iou_pred < iou_min
+        )
+
+    def prepare_match(self, det: Detection) -> Tuple[bool, bool]:
+        """Validate a Hungarian match before it can move the track's box.
+
+        Returns ``(accepted, replace_box)``. Suspicious matches stay consumed for
+        this frame so they cannot immediately create a duplicate target id.
+        """
+        if self.state == TrackerState.LOST:
+            return self._note_lost_candidate(det), True
+
+        if self.state == TrackerState.TRACKING:
+            if self._is_tracking_switch_like(det):
+                return self._note_tracking_candidate(det), True
+            self._clear_tracking_candidate()
+
+        return True, False
 
     def cost_for_det(
         self,
@@ -376,9 +510,15 @@ class MultiTrack:
         det_idx: int,
         cost: float,
         inflate: float,
+        replace_box: bool = False,
     ) -> None:
         was_lost = self.state == TrackerState.LOST
-        self._apply_update(bgr_img, det, cost, blend_box=not was_lost)
+        self._apply_update(
+            bgr_img,
+            det,
+            cost,
+            blend_box=not was_lost and not replace_box,
+        )
 
         self.cls = int(det.cls)
         self.last_match_idx = int(det_idx)
@@ -402,6 +542,9 @@ class MultiTrack:
         else:
             self.missed_streak = 0
 
+        self._clear_lost_candidate()
+        self._clear_tracking_candidate()
+
         if self.state == TrackerState.TRACKING:
             self.tracked_frames += 1
 
@@ -421,6 +564,8 @@ class MultiTrack:
             if self.missed_streak >= int(self.p.max_missed_tracking):
                 self.state = TrackerState.LOST
                 self.lost_frames = 0
+                self._clear_lost_candidate()
+                self._clear_tracking_candidate()
             return True
 
         self.lost_frames += 1
@@ -658,14 +803,20 @@ class MultiAssocTracker:
                         matches.extend(retry_matches)
 
         matched_track_indices = set()
+        rejected_track_indices = set()
         matched_det_indices = set()
         for ti, di, cost in matches:
+            accepted, replace_box = self.tracks[ti].prepare_match(detections[di])
+            if not accepted:
+                rejected_track_indices.add(ti)
+                continue
             self.tracks[ti].apply_match(
                 bgr_img,
                 detections[di],
                 det_idx=di,
                 cost=cost,
                 inflate=float(track_inflates[ti]),
+                replace_box=replace_box,
             )
             matched_track_indices.add(ti)
             matched_det_indices.add(di)
@@ -675,6 +826,8 @@ class MultiAssocTracker:
             if ti in matched_track_indices:
                 kept_tracks.append(track)
                 continue
+            if track.state == TrackerState.LOST and ti not in rejected_track_indices:
+                track._clear_lost_candidate()
             if track.notify_unmatched():
                 kept_tracks.append(track)
         self.tracks = kept_tracks

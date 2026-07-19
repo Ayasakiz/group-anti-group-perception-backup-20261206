@@ -55,7 +55,7 @@
     <arg name="target_state_lost_value" default="0" />
     <arg name="target_state_target_min_value" default="2" />
     <arg name="servo_stop_on_target_lost" default="true" />
-    <arg name="forward_nontracking_target_error" default="false" />
+    <arg name="forward_nontracking_target_error" default="true" />
 
     <arg name="target_error_topic" value="target_error_internal" if="$(arg use_manager)" />
     <arg name="target_error_topic" value="/gimbal/target_error" unless="$(arg use_manager)" />
@@ -190,7 +190,14 @@
     <arg name="max_lost_frames" default="40" />
     <arg name="lost_gate_inflate" default="1.25" />
     <arg name="lost_gate_iou_min" default="0.0" />
+    <arg name="lost_reacquire_confirm_frames" default="8" />
+    <arg name="lost_reacquire_iou_min" default="0.05" />
     <arg name="miss_retry_inflate" default="1.25" />
+    <arg name="tracking_switch_confirm_frames" default="15" />
+    <arg name="tracking_switch_dist_ratio" default="1.2" />
+    <arg name="tracking_switch_dist_abs_min" default="30.0" />
+    <arg name="tracking_switch_iou_min" default="0.03" />
+    <arg name="tracking_switch_candidate_iou_min" default="0.02" />
     <arg name="init_strategy" default="confidence" />
     <arg name="init_conf_threshold" default="0.3" />
     <arg name="init_candidate_max_missed" default="2" />
@@ -396,7 +403,14 @@
             <param name="max_lost_frames" value="$(arg max_lost_frames)" />
             <param name="lost_gate_inflate" value="$(arg lost_gate_inflate)" />
             <param name="lost_gate_iou_min" value="$(arg lost_gate_iou_min)" />
+            <param name="lost_reacquire_confirm_frames" value="$(arg lost_reacquire_confirm_frames)" />
+            <param name="lost_reacquire_iou_min" value="$(arg lost_reacquire_iou_min)" />
             <param name="miss_retry_inflate" value="$(arg miss_retry_inflate)" />
+            <param name="tracking_switch_confirm_frames" value="$(arg tracking_switch_confirm_frames)" />
+            <param name="tracking_switch_dist_ratio" value="$(arg tracking_switch_dist_ratio)" />
+            <param name="tracking_switch_dist_abs_min" value="$(arg tracking_switch_dist_abs_min)" />
+            <param name="tracking_switch_iou_min" value="$(arg tracking_switch_iou_min)" />
+            <param name="tracking_switch_candidate_iou_min" value="$(arg tracking_switch_candidate_iou_min)" />
             <param name="init_strategy" value="$(arg init_strategy)" />
             <param name="init_conf_threshold" value="$(arg init_conf_threshold)" />
             <param name="init_candidate_max_missed" value="$(arg init_candidate_max_missed)" />

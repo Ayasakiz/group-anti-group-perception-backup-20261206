@@ -297,11 +297,18 @@ error_y     目标中心相对画面中心的纵向脱靶量，映射到 target_
 ```text
 x   目标中心相对画面中心的横向误差
 y   目标中心相对画面中心的纵向误差
-z   lost 标记，0 表示 TRACKING，1 表示未锁定或丢失
+z   tracker 状态，0=TRACKING，1=LOST/无候选框，2=INITIALIZING/有候选框
 w   camera_type，0=short，1=long
 ```
 
-当 `use_manager:=true` 时，tracker 发的是 route-local `target_error_internal`，由 `camera_manager.py` 再转发到 `/gimbal/target_error`。
+状态值与旧单目标 fused assoc 保持一致：`z=0` 表示 `TRACKING`，
+`z=1` 表示 `LOST` 或当前无候选框，`z=2` 表示 `INITIALIZING` 且已有候选框。
+云台控制处于 `target` 模式时会在 `z=2` 继续按候选框脱靶量跟随，
+在 `z=1` 时停止跟随。
+
+当 `use_manager:=true` 时，tracker 发的是 route-local `target_error_internal`，由
+`camera_manager.py` 再转发到 `/gimbal/target_error`。`mul_track` 默认开启
+`forward_nontracking_target_error`，因此初始化和丢失状态消息也会连续到达云台控制端。
 
 ## H264/RTP 结果推流
 

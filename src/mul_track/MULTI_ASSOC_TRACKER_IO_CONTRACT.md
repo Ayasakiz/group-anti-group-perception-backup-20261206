@@ -147,11 +147,13 @@ type : geometry_msgs/Quaternion
 ```text
 x   目标中心相对画面中心的横向误差
 y   目标中心相对画面中心的纵向误差
-z   lost 标记：0=TRACKING，1=未锁定或丢失
+z   tracker 状态：0=TRACKING，1=LOST/无候选框，2=INITIALIZING/有候选框
 w   camera_type：1=long
 ```
 
-如果 launch 使用 `use_manager:=true`，最终给云台控制侧使用的 `/gimbal/target_error` 由 `camera_manager.py` 转发生成。
+如果 launch 使用 `use_manager:=true`，最终给云台控制侧使用的
+`/gimbal/target_error` 由 `camera_manager.py` 转发生成。默认连续转发三种状态；
+云台在 `target` 模式下使用 `z=0/2` 的脱靶量，收到 `z=1` 时停止跟随。
 
 ## 决策程序发送的输入
 

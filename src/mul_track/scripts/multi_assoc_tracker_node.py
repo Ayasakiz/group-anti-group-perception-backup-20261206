@@ -841,8 +841,50 @@ class MultiAssocTrackerNode:
         p.lost_gate_iou_min = float(
             rospy.get_param("~lost_gate_iou_min", p.lost_gate_iou_min)
         )
+        p.lost_reacquire_confirm_frames = int(
+            rospy.get_param(
+                "~lost_reacquire_confirm_frames",
+                p.lost_reacquire_confirm_frames,
+            )
+        )
+        p.lost_reacquire_iou_min = float(
+            rospy.get_param(
+                "~lost_reacquire_iou_min",
+                p.lost_reacquire_iou_min,
+            )
+        )
         p.miss_retry_inflate = float(
             rospy.get_param("~miss_retry_inflate", p.miss_retry_inflate)
+        )
+        p.tracking_switch_confirm_frames = int(
+            rospy.get_param(
+                "~tracking_switch_confirm_frames",
+                p.tracking_switch_confirm_frames,
+            )
+        )
+        p.tracking_switch_dist_ratio = float(
+            rospy.get_param(
+                "~tracking_switch_dist_ratio",
+                p.tracking_switch_dist_ratio,
+            )
+        )
+        p.tracking_switch_dist_abs_min = float(
+            rospy.get_param(
+                "~tracking_switch_dist_abs_min",
+                p.tracking_switch_dist_abs_min,
+            )
+        )
+        p.tracking_switch_iou_min = float(
+            rospy.get_param(
+                "~tracking_switch_iou_min",
+                p.tracking_switch_iou_min,
+            )
+        )
+        p.tracking_switch_candidate_iou_min = float(
+            rospy.get_param(
+                "~tracking_switch_candidate_iou_min",
+                p.tracking_switch_candidate_iou_min,
+            )
         )
         p.init_strategy = str(rospy.get_param("~init_strategy", p.init_strategy))
         p.init_conf_threshold = float(
@@ -1336,6 +1378,8 @@ class MultiAssocTrackerNode:
 
         if primary_state == TrackerState.TRACKING and primary_box is not None:
             self._publish_target_error(primary_box, (width, height), lost=0)
+        elif primary_state == TrackerState.INITIALIZING and primary_box is not None:
+            self._publish_target_error(primary_box, (width, height), lost=2)
         else:
             self._publish_target_error(primary_box, (width, height), lost=1)
 
