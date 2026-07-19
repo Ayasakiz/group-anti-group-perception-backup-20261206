@@ -1,0 +1,39 @@
+<launch>
+  <!-- Single infrared camera. Override with video_device:=/dev/video1 when needed. -->
+  <arg name="camera_ns" default="camera1" />
+  <arg name="sensor_id" default="1" />
+  <arg name="video_device" default="/dev/video1" />
+
+  <arg name="width" default="640" />
+  <arg name="height" default="640" />
+  <arg name="capture_width" default="640" />
+  <arg name="capture_height" default="640" />
+  <arg name="fps" default="60" />
+  <arg name="pixel_format" default="UYVY" />
+  <arg name="source_backend" default="nvv4l2" />
+  <arg name="v4l2_io_mode" default="auto" />
+  <arg name="cap_buffers" default="8" />
+
+  <arg name="enable_gimbal_telemetry" default="true" />
+  <arg name="serial_port" default="/dev/ttyTHS1" />
+  <arg name="baudrate" default="115200" />
+
+  <group ns="$(arg camera_ns)">
+    <node pkg="dual_camera_driver" type="dual_camera_node" name="camera_node" output="screen">
+      <param name="sensor_id" value="$(arg sensor_id)" />
+      <param name="width" value="$(arg width)" />
+      <param name="height" value="$(arg height)" />
+      <param name="capture_width" value="$(arg capture_width)" />
+      <param name="capture_height" value="$(arg capture_height)" />
+      <param name="fps" value="$(arg fps)" />
+      <param name="video_device" value="$(arg video_device)" />
+      <param name="pixel_format" value="$(arg pixel_format)" />
+      <param name="source_backend" value="$(arg source_backend)" />
+      <param name="v4l2_io_mode" value="$(arg v4l2_io_mode)" />
+      <param name="cap_buffers" value="$(arg cap_buffers)" />
+      <param name="enable_gimbal_telemetry" value="$(arg enable_gimbal_telemetry)" />
+      <param name="serial_port" value="$(arg serial_port)" />
+      <param name="baudrate" value="$(arg baudrate)" />
+    </node>
+  </group>
+</launch>
