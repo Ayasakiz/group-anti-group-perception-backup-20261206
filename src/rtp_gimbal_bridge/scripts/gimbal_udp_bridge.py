@@ -368,6 +368,10 @@ class GimbalUdpBridge:
             rospy.get_param("~initial_camera_mode", "auto")
         )
         self.camera_mode = self.initial_camera_mode
+        self.initial_camera_mode_confirmed = False
+        self.initial_camera_mode_retry_deadline = time.monotonic() + float(
+            rospy.get_param("~initial_camera_mode_retry_sec", 5.0)
+        )
         self.area_thresh_to_short = float(rospy.get_param("~initial_area_thresh_to_short", 200.0))
         self.gimbal_control_mode = normalize_gimbal_control_mode(
             rospy.get_param("~initial_gimbal_control_mode", "target")
@@ -574,6 +578,9 @@ class GimbalUdpBridge:
         self.recv_thread = threading.Thread(target=self._recv_loop, daemon=True)
         self.recv_thread.start()
         self.watchdog = rospy.Timer(rospy.Duration(0.05), self._watchdog_cb)
+        self.initial_camera_mode_retry_timer = rospy.Timer(
+            rospy.Duration(0.2), self._initial_camera_mode_retry_cb
+        )
         self.selected_target_watchdog = rospy.Timer(
             rospy.Duration(0.05),
             self._selected_target_watchdog_cb,
@@ -725,6 +732,22 @@ class GimbalUdpBridge:
         mode = normalize_camera_mode(msg.data, default=self.camera_mode)
         with self.state_lock:
             self.camera_mode = mode
+            if mode == self.initial_camera_mode:
+                self.initial_camera_mode_confirmed = True
+
+    def _initial_camera_mode_retry_cb(self, _event):
+        with self.state_lock:
+            if self.initial_camera_mode_confirmed:
+                return
+            if time.monotonic() >= self.initial_camera_mode_retry_deadline:
+                self.initial_camera_mode_confirmed = True
+                rospy.logwarn(
+                    "initial camera mode %s was not confirmed before timeout",
+                    self.initial_camera_mode,
+                )
+                return
+            mode = self.initial_camera_mode
+        self.camera_mode_pub.publish(String(data=mode))
 
     def _area_thresh_to_short_state_cb(self, msg):
         with self.state_lock:
@@ -1249,6 +1272,7 @@ class GimbalUdpBridge:
             self.camera_mode_pub.publish(String(data=mode))
             with self.state_lock:
                 self.camera_mode = mode
+                self.initial_camera_mode_confirmed = True
             self._reply(addr, {"type": "ack", "cmd": "camera_mode", "mode": mode})
             rospy.loginfo("camera mode control -> %s from %s:%d", mode, addr[0], addr[1])
             return
