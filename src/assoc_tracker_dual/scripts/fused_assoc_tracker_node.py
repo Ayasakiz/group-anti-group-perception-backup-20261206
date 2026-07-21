@@ -35,6 +35,19 @@ _HERE = os.path.dirname(os.path.abspath(__file__))
 if _HERE not in sys.path:
     sys.path.insert(0, _HERE)
 
+_CLASSIFIER_DIR = os.path.join(
+    os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__)))),
+    "classifier",
+)
+if _CLASSIFIER_DIR not in sys.path:
+    sys.path.insert(0, _CLASSIFIER_DIR)
+
+try:
+    from predict import DroneClassifier
+except ImportError:
+    rospy.logwarn("[FusedAssocTracker] classifier predict.py not found. Classifier disabled.")
+    DroneClassifier = None
+
 try:
     from tools import AsyncVideoWriter
 except ImportError:
@@ -42,7 +55,13 @@ except ImportError:
     AsyncVideoWriter = None
 
 from assoc_topics import DEFAULT_TOPICS
-from assoc_tracker_core import AssocParams, AssocTracker, Detection, TrackerState
+from assoc_tracker_core import (
+    AssocParams,
+    AssocTracker,
+    Detection,
+    TrackerState,
+    tracking_measurement_is_valid,
+)
 from integrated_two_stage_detector_node import EmbeddedYolo, _load_yolov5_modules
 from target_error_frame_lock import TargetErrorFrameLocker
 
@@ -297,6 +316,10 @@ class FusedAssocTrackerNode:
             self.result_image_async = True
         self.target_error_w = float(rospy.get_param("~target_error_width", 1920.0))
         self.target_error_h = float(rospy.get_param("~target_error_height", 1080.0))
+        self.target_error_miss_stop_frames = max(
+            1,
+            int(rospy.get_param("~target_error_miss_stop_frames", 5)),
+        )
         self.target_error_frame_locker = TargetErrorFrameLocker.from_ros_params(
             rospy,
             log_func=lambda *args, **kwargs: None,
@@ -382,6 +405,29 @@ class FusedAssocTrackerNode:
         self.video_path_prefix = "/home/ubuntu/catkin_ws/tmp/video_%s" % self.cam_tag
         if self._as_bool(rospy.get_param("~enable_video_recording", False)) and AsyncVideoWriter is not None:
             self.video_writer = AsyncVideoWriter(self.video_path_prefix, self.video_fps)
+
+        # --- Classifier for friend/foe identification ---
+        self.classifier_enable = self._as_bool(rospy.get_param("~classifier_enable", False))
+        self.classifier_model_path = rospy.get_param(
+            "~classifier_model_path",
+            "/home/ubuntu/catkin_ws/src/classifier/models/drone_classifier_tree.pkl",
+        )
+        self.classifier = None
+        if self.classifier_enable and DroneClassifier is not None:
+            try:
+                self.classifier = DroneClassifier(model_path=self.classifier_model_path)
+                rospy.loginfo(
+                    "[FusedAssocTracker(%s)] Classifier loaded: %s",
+                    self.cam_tag,
+                    self.classifier_model_path,
+                )
+            except Exception as exc:
+                rospy.logwarn(
+                    "[FusedAssocTracker(%s)] Classifier init failed: %s. Classifier disabled.",
+                    self.cam_tag,
+                    exc,
+                )
+                self.classifier = None
 
         rospy.Subscriber(
             self.input_image_topic,
@@ -479,6 +525,36 @@ class FusedAssocTrackerNode:
             rospy.get_param(
                 "~tracking_switch_candidate_iou_min",
                 p.tracking_switch_candidate_iou_min,
+            )
+        )
+        p.tracking_switch_candidate_dist_ratio = float(
+            rospy.get_param(
+                "~tracking_switch_candidate_dist_ratio",
+                p.tracking_switch_candidate_dist_ratio,
+            )
+        )
+        p.tracking_switch_candidate_dist_abs_min = float(
+            rospy.get_param(
+                "~tracking_switch_candidate_dist_abs_min",
+                p.tracking_switch_candidate_dist_abs_min,
+            )
+        )
+        p.tracking_far_candidate_enable = self._as_bool(
+            rospy.get_param(
+                "~tracking_far_candidate_enable",
+                p.tracking_far_candidate_enable,
+            )
+        )
+        p.tracking_far_candidate_conf_min = float(
+            rospy.get_param(
+                "~tracking_far_candidate_conf_min",
+                p.tracking_far_candidate_conf_min,
+            )
+        )
+        p.tracking_far_candidate_hist_dist = float(
+            rospy.get_param(
+                "~tracking_far_candidate_hist_dist",
+                p.tracking_far_candidate_hist_dist,
             )
         )
         p.init_strategy = str(rospy.get_param("~init_strategy", p.init_strategy))
@@ -586,21 +662,90 @@ class FusedAssocTrackerNode:
                 return
             detections = self._detections_to_assoc(det, bgr.shape[:2])
 
+            # --- Classifier filter: keep only enemy (baji), filter out friendly (ours) ---
+            if self.classifier is not None and detections:
+                t_cls = time.time()
+                filtered: List[Detection] = []
+                for d in detections:
+                    try:
+                        x1 = int(max(0, d.xmin))
+                        y1 = int(max(0, d.ymin))
+                        x2 = int(min(bgr.shape[1], d.xmax))
+                        y2 = int(min(bgr.shape[0], d.ymax))
+                        if x2 <= x1 or y2 <= y1:
+                            filtered.append(d)  # invalid crop, keep
+                            continue
+                        crop = bgr[y1:y2, x1:x2]
+                        label, _conf = self.classifier.predict(crop)
+                        if label == "baji":
+                            filtered.append(d)  # enemy, keep for tracking
+                    except Exception:
+                        filtered.append(d)  # classification error, keep
+                elapsed_ms = (time.time() - t_cls) * 1000
+                n_total = len(detections)
+                n_kept = len(filtered)
+                n_dropped = n_total - n_kept
+                if n_dropped > 0:
+                    rospy.loginfo_throttle(
+                        1.0,
+                        "[Classifier(%s)] dropped %d ours, kept %d baji of %d dets (%.1f ms)",
+                        self.cam_tag,
+                        n_dropped,
+                        n_kept,
+                        n_total,
+                        elapsed_ms,
+                    )
+                detections = filtered
+
         if tracker_enabled and effective_detection:
-            state, box, conf, match_idx, lost_frames = self._step_tracker(
+            (
+                state,
+                box,
+                conf,
+                match_idx,
+                lost_frames,
+                last_step_hit,
+                missed_streak,
+                switch_pending,
+            ) = self._step_tracker(
                 bgr,
                 detections,
             )
 
             output_box = self._box_for_output(box, state, lost_frames)
-            self._publish_tracking_rect(output_box, conf, state, (bgr.shape[1], bgr.shape[0]))
+            measurement_valid = False
             if state == TrackerState.TRACKING and box is not None:
-                self._publish_target_error(box, (bgr.shape[1], bgr.shape[0]), 0)
+                measurement_valid = tracking_measurement_is_valid(
+                    state,
+                    last_step_hit,
+                    missed_streak,
+                    self.target_error_miss_stop_frames,
+                    switch_pending,
+                )
+                self._publish_target_error(
+                    box,
+                    (bgr.shape[1], bgr.shape[0]),
+                    0 if measurement_valid else 1,
+                )
             elif state == TrackerState.INITIALIZING and box is not None:
                 self._publish_target_error(box, (bgr.shape[1], bgr.shape[0]), 2)
             else:
                 self._publish_target_error(box, (bgr.shape[1], bgr.shape[0]), 1)
-            self._publish_result_image(bgr, detections, output_box, state, match_idx)
+            self._publish_tracking_rect(
+                output_box,
+                conf,
+                state,
+                (bgr.shape[1], bgr.shape[0]),
+                measurement_valid,
+            )
+            self._publish_result_image(
+                bgr,
+                detections,
+                output_box,
+                state,
+                match_idx,
+                measurement_valid,
+            )
         elif effective_detection:
             self._publish_detection_overlay_image(bgr, detections)
         else:
@@ -613,7 +758,19 @@ class FusedAssocTrackerNode:
             state, box, conf = self.tracker.step(bgr, detections, image_center)
             match_idx = self.tracker.last_match_idx
             lost_frames = self.tracker.lost_frames
-        return state, box, conf, match_idx, lost_frames
+            last_step_hit = self.tracker.last_step_hit
+            missed_streak = self.tracker.missed_streak
+            switch_pending = self.tracker.tracking_candidate_pending
+        return (
+            state,
+            box,
+            conf,
+            match_idx,
+            lost_frames,
+            last_step_hit,
+            missed_streak,
+            switch_pending,
+        )
 
     def _detections_to_assoc(self, det, img_hw: Tuple[int, int]) -> List[Detection]:
         H, W = img_hw
@@ -657,6 +814,7 @@ class FusedAssocTrackerNode:
         conf: float,
         state: TrackerState,
         img_wh: Optional[Tuple[int, int]] = None,
+        measurement_valid: Optional[bool] = None,
     ) -> None:
         msg = Float32MultiArray()
         if box is not None and state != TrackerState.INITIALIZING:
@@ -672,6 +830,7 @@ class FusedAssocTrackerNode:
             msg.data = [0.0, 0.0, 0.0, 0.0, 0.0, float(int(state))]
         if img_wh is not None:
             msg.data.extend([float(img_wh[0]), float(img_wh[1])])
+            msg.data.append(1.0 if measurement_valid else 0.0)
         self.pub_box.publish(msg)
 
     def _publish_target_error(
@@ -708,10 +867,21 @@ class FusedAssocTrackerNode:
         box: Optional[Tuple[float, float, float, float]],
         state: TrackerState,
         match_idx: int,
+        measurement_valid: Optional[bool] = None,
     ) -> None:
         if not self._has_result_output():
             return
-        self._submit_result_task(("tracking", bgr, detections, box, state, match_idx))
+        self._submit_result_task(
+            (
+                "tracking",
+                bgr,
+                detections,
+                box,
+                state,
+                match_idx,
+                measurement_valid,
+            )
+        )
 
     def _publish_detection_overlay_image(self, bgr: np.ndarray, detections: List[Detection]) -> None:
         if not self._has_result_output():
@@ -834,7 +1004,7 @@ class FusedAssocTrackerNode:
             return
         mode = task[0]
         if mode == "tracking":
-            _, bgr, detections, box, state, match_idx = task
+            _, bgr, detections, box, state, match_idx, measurement_valid = task
             img, scale_x, scale_y = self._make_result_canvas(bgr)
             for i, det in enumerate(detections):
                 color = (255, 255, 255)
@@ -853,11 +1023,15 @@ class FusedAssocTrackerNode:
             if box is not None:
                 x, y, w, h = box
                 color = STATE_COLORS.get(state, (255, 255, 255))
+                label = state.name
+                if state == TrackerState.TRACKING and measurement_valid is False:
+                    color = (160, 160, 160)
+                    label = "COASTING"
                 pt1, pt2 = self._scaled_rect(x, y, x + w, y + h, scale_x, scale_y)
                 cv2.rectangle(img, pt1, pt2, color, 2)
                 cv2.putText(
                     img,
-                    state.name,
+                    label,
                     (pt1[0], max(0, pt1[1] - 6)),
                     cv2.FONT_HERSHEY_SIMPLEX,
                     0.5,

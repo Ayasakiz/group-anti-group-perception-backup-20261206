@@ -50,6 +50,23 @@ class TrackerState(IntEnum):
     LOST = 2
 
 
+def tracking_measurement_is_valid(
+    state: TrackerState,
+    last_step_hit: bool,
+    missed_streak: int,
+    miss_stop_frames: int,
+    switch_pending: bool = False,
+) -> bool:
+    """Whether the current box is still safe to use as a control measurement."""
+    if state != TrackerState.TRACKING:
+        return False
+    if switch_pending:
+        return False
+    if last_step_hit:
+        return True
+    return int(missed_streak) < max(1, int(miss_stop_frames))
+
+
 @dataclass
 class Detection:
     """YOLO detection expressed in source image pixels.
@@ -183,6 +200,17 @@ class AssocParams:
                                     # 与当前/预测框几乎无重叠且距离又大时才认为是跳变。
     tracking_switch_candidate_iou_min: float = 0.03
                                     # pending 候选之间的稳定 IoU；小目标允许用中心距离兜底。
+    tracking_switch_candidate_dist_ratio: float = 6.0
+                                    # pending 候选允许的帧间中心位移 = ratio * 较大框对角线。
+                                    # 该门只用于已挂起的快速候选，不放宽普通多目标关联。
+    tracking_switch_candidate_dist_abs_min: float = 120.0
+                                    # 小目标快速运动时 pending 候选帧间位移的像素下限。
+    tracking_far_candidate_enable: bool = False
+                                    # 主门拒绝后，是否允许唯一高置信度检测建立远跳候选。
+    tracking_far_candidate_conf_min: float = 0.5
+                                    # 远跳候选最低置信度；普通主门关联仍使用 YOLO 阈值。
+    tracking_far_candidate_hist_dist: float = 0.95
+                                    # 远跳候选相对旧模板的最大直方图距离。
 
     # Initial target selection when in INITIALIZING --------------------------
     init_strategy: str = "confidence"   # "confidence" 按置信度挑 / "center" 挑离图心最近
@@ -244,7 +272,7 @@ def compute_hs_hist(
     v = hsv[..., 2]
     mask = ((s >= params.s_min) & (v >= params.v_min) & (v <= params.v_max)).astype(np.uint8) * 255
 
-    if int(mask.sum()) < 50:
+    if int(np.count_nonzero(mask)) < 50:
         # 极端情况（目标就是灰的，比如雾霾背景下的无人机）：可靠像素太少，
         # 退回到"不 mask"，避免直接得到全零直方图。
         mask = None
@@ -351,12 +379,14 @@ class AssocTracker:
         # 候选连续稳定若干帧后才恢复 TRACKING，避免小目标多候选时跳到旁边误检。
         self._lost_candidate_box: Optional[np.ndarray] = None
         self._lost_candidate_hits: int = 0
+        self._lost_candidate_velocity = np.zeros(2, dtype=np.float32)
 
         # ---- TRACKING 防切目标确认 ------------------------------------------
         # 正常跟踪中，若某个检测框突然远离当前全局轨迹，先挂起观察几帧；
         # 连续看到同一个候选后再切过去，避免多无人机时被单帧检测抖动带走。
         self._tracking_candidate_box: Optional[np.ndarray] = None
         self._tracking_candidate_hits: int = 0
+        self._tracking_candidate_velocity = np.zeros(2, dtype=np.float32)
 
         # ---- 调试 / 可视化用的"上一步"信息 ---------------------------------
         # 上一次成功关联到的 detection 下标，用于画叠加层
@@ -392,6 +422,10 @@ class AssocTracker:
     @property
     def has_box(self) -> bool:
         return self.box is not None
+
+    @property
+    def tracking_candidate_pending(self) -> bool:
+        return self._tracking_candidate_box is not None and self._tracking_candidate_hits > 0
 
     def current_box_xywh(self) -> Optional[Tuple[float, float, float, float]]:
         if self.box is None:
@@ -437,49 +471,56 @@ class AssocTracker:
     def _clear_lost_candidate(self) -> None:
         self._lost_candidate_box = None
         self._lost_candidate_hits = 0
+        self._lost_candidate_velocity[:] = 0.0
 
     def _clear_tracking_candidate(self) -> None:
         self._tracking_candidate_box = None
         self._tracking_candidate_hits = 0
+        self._tracking_candidate_velocity[:] = 0.0
 
-    def _note_lost_candidate(self, det: Detection) -> bool:
+    def _note_lost_candidate(self, det: Detection, allow_far_motion: bool = False) -> bool:
         """Return True when a LOST candidate is stable enough to reacquire."""
         confirm_frames = max(1, int(self.p.lost_reacquire_confirm_frames))
         det_box = np.array(det.as_xywh(), dtype=np.float32)
         if confirm_frames <= 1:
             self._lost_candidate_box = det_box
             self._lost_candidate_hits = 1
+            self._lost_candidate_velocity[:] = 0.0
             return True
 
         if self._lost_candidate_box is None:
             self._lost_candidate_box = det_box
             self._lost_candidate_hits = 1
+            self._lost_candidate_velocity[:] = 0.0
             return False
 
         old = tuple(float(v) for v in self._lost_candidate_box)
         new = det.as_xywh()
-        iou = bbox_iou_xywh(old, new)
-
-        old_cx = old[0] + 0.5 * old[2]
-        old_cy = old[1] + 0.5 * old[3]
-        new_cx = new[0] + 0.5 * new[2]
-        new_cy = new[1] + 0.5 * new[3]
-        center_dist = float(np.hypot(new_cx - old_cx, new_cy - old_cy))
-        old_diag = float(np.hypot(old[2], old[3]))
-        new_diag = float(np.hypot(new[2], new[3]))
-        max_center_step = max(12.0, 2.0 * max(old_diag, new_diag))
-        old_area = max(1.0, old[2] * old[3])
-        new_area = max(1.0, new[2] * new[3])
-        area_ratio = new_area / old_area
-        area_ok = 0.4 <= area_ratio <= 2.5
-
-        iou_min = max(0.0, float(self.p.lost_reacquire_iou_min))
-        iou_ok = (iou > 0.0) if iou_min <= 0.0 else (iou >= iou_min)
-        same_candidate = iou_ok or (area_ok and center_dist <= max_center_step)
+        same_candidate = self._candidate_stable(
+            old,
+            new,
+            self.p.lost_reacquire_iou_min,
+            (
+                self.p.tracking_switch_candidate_dist_ratio
+                if allow_far_motion
+                else 2.0
+            ),
+            (
+                self.p.tracking_switch_candidate_dist_abs_min
+                if allow_far_motion
+                else 12.0
+            ),
+        )
         if same_candidate:
             self._lost_candidate_hits += 1
+            self._lost_candidate_velocity = self._updated_candidate_velocity(
+                self._lost_candidate_velocity,
+                old,
+                new,
+            )
         else:
             self._lost_candidate_hits = 1
+            self._lost_candidate_velocity[:] = 0.0
 
         self._lost_candidate_box = det_box
         return self._lost_candidate_hits >= confirm_frames
@@ -489,6 +530,8 @@ class AssocTracker:
         old_box: Tuple[float, float, float, float],
         new_box: Tuple[float, float, float, float],
         iou_min: float,
+        dist_ratio: float,
+        dist_abs_min: float,
     ) -> bool:
         """Whether two pending candidate boxes likely describe the same object."""
         iou = bbox_iou_xywh(old_box, new_box)
@@ -500,7 +543,10 @@ class AssocTracker:
         center_dist = float(np.hypot(new_cx - old_cx, new_cy - old_cy))
         old_diag = float(np.hypot(old_box[2], old_box[3]))
         new_diag = float(np.hypot(new_box[2], new_box[3]))
-        max_center_step = max(12.0, 2.0 * max(old_diag, new_diag))
+        max_center_step = max(
+            float(dist_abs_min),
+            float(dist_ratio) * max(old_diag, new_diag),
+        )
         old_area = max(1.0, old_box[2] * old_box[3])
         new_area = max(1.0, new_box[2] * new_box[3])
         area_ratio = new_area / old_area
@@ -510,6 +556,72 @@ class AssocTracker:
         iou_ok = (iou > 0.0) if iou_min <= 0.0 else (iou >= iou_min)
         return bool(iou_ok or (area_ok and center_dist <= max_center_step))
 
+    def _updated_candidate_velocity(
+        self,
+        previous_velocity: np.ndarray,
+        old_box: Tuple[float, float, float, float],
+        new_box: Tuple[float, float, float, float],
+    ) -> np.ndarray:
+        old_center = np.array(
+            [old_box[0] + 0.5 * old_box[2], old_box[1] + 0.5 * old_box[3]],
+            dtype=np.float32,
+        )
+        new_center = np.array(
+            [new_box[0] + 0.5 * new_box[2], new_box[1] + 0.5 * new_box[3]],
+            dtype=np.float32,
+        )
+        lr = min(1.0, max(0.0, float(self.p.velocity_lr)))
+        return (1.0 - lr) * previous_velocity + lr * (new_center - old_center)
+
+    def _far_candidate_is_plausible(
+        self,
+        bgr_img: np.ndarray,
+        det: Detection,
+        reference: np.ndarray,
+    ) -> bool:
+        if self.box is None or self.hist is None:
+            return False
+        if det.confidence < float(self.p.tracking_far_candidate_conf_min):
+            return False
+
+        ref = tuple(float(v) for v in reference)
+        ref_area = max(1.0, ref[2] * ref[3])
+        area_ratio = det.area / ref_area
+        if not (0.4 <= area_ratio <= 2.5):
+            return False
+
+        det_hist = compute_hs_hist(bgr_img, det.as_xywh(), self.p)
+        if det_hist is None:
+            return False
+        return bool(
+            hist_distance(self.hist, det_hist)
+            <= float(self.p.tracking_far_candidate_hist_dist)
+        )
+
+    def _select_far_candidate(
+        self,
+        bgr_img: np.ndarray,
+        detections: Sequence[Detection],
+        pending_box: Optional[np.ndarray],
+    ) -> int:
+        """Return the sole plausible detection when normal position gates fail.
+
+        This path is intentionally restricted to one high-confidence detection.
+        It lets a fast camera/target motion build a pending trajectory without
+        widening normal multi-target association to hundreds of pixels.
+        """
+        if not self.p.tracking_far_candidate_enable or len(detections) != 1:
+            return -1
+        det = detections[0]
+        reference = pending_box if pending_box is not None else self.box
+        if reference is None or not self._far_candidate_is_plausible(
+            bgr_img,
+            det,
+            reference,
+        ):
+            return -1
+        return 0
+
     def _note_tracking_candidate(self, det: Detection) -> bool:
         """Return True when a suspicious TRACKING candidate is stable enough."""
         confirm_frames = max(1, int(self.p.tracking_switch_confirm_frames))
@@ -517,22 +629,106 @@ class AssocTracker:
         if confirm_frames <= 1:
             self._tracking_candidate_box = det_box
             self._tracking_candidate_hits = 1
+            self._tracking_candidate_velocity[:] = 0.0
             return True
 
         if self._tracking_candidate_box is None:
             self._tracking_candidate_box = det_box
             self._tracking_candidate_hits = 1
+            self._tracking_candidate_velocity[:] = 0.0
             return False
 
         old = tuple(float(v) for v in self._tracking_candidate_box)
         new = det.as_xywh()
-        if self._candidate_stable(old, new, self.p.tracking_switch_candidate_iou_min):
+        if self._candidate_stable(
+            old,
+            new,
+            self.p.tracking_switch_candidate_iou_min,
+            self.p.tracking_switch_candidate_dist_ratio,
+            self.p.tracking_switch_candidate_dist_abs_min,
+        ):
             self._tracking_candidate_hits += 1
+            self._tracking_candidate_velocity = self._updated_candidate_velocity(
+                self._tracking_candidate_velocity,
+                old,
+                new,
+            )
         else:
             self._tracking_candidate_hits = 1
+            self._tracking_candidate_velocity[:] = 0.0
 
         self._tracking_candidate_box = det_box
         return self._tracking_candidate_hits >= confirm_frames
+
+    def _find_stable_tracking_candidate(
+        self,
+        bgr_img: np.ndarray,
+        detections: Sequence[Detection],
+    ) -> int:
+        """Match a pending switch candidate against its previous observation.
+
+        A fast target can leave the gate around the frozen main track before the
+        switch confirmation counter completes.  Once a suspicious candidate has
+        been seeded, continue its confirmation against the previous pending box
+        so genuine image-plane motion does not look like a fresh ID switch on
+        every frame.
+        """
+        if self._tracking_candidate_box is None or not detections:
+            return -1
+
+        old = tuple(float(v) for v in self._tracking_candidate_box)
+        old_cx = old[0] + 0.5 * old[2]
+        old_cy = old[1] + 0.5 * old[3]
+        old_diag = max(1.0, float(np.hypot(old[2], old[3])))
+        old_area = max(1.0, old[2] * old[3])
+
+        plausible = []
+        for idx, det in enumerate(detections):
+            new = det.as_xywh()
+            if not self._candidate_stable(
+                old,
+                new,
+                self.p.tracking_switch_candidate_iou_min,
+                self.p.tracking_switch_candidate_dist_ratio,
+                self.p.tracking_switch_candidate_dist_abs_min,
+            ):
+                continue
+            if not self._far_candidate_is_plausible(
+                bgr_img,
+                det,
+                self._tracking_candidate_box,
+            ):
+                continue
+
+            center_dist = float(np.hypot(det.cx - old_cx, det.cy - old_cy))
+            area_ratio = max(1e-6, det.area / old_area)
+            score = center_dist / old_diag + 0.25 * abs(float(np.log(area_ratio)))
+            plausible.append((score, idx))
+
+        # Ambiguous frames break confirmation instead of selecting a nearby ID.
+        if len(plausible) != 1:
+            return -1
+        return int(plausible[0][1])
+
+    def _install_tracking_candidate(
+        self,
+        bgr_img: np.ndarray,
+        det: Detection,
+        det_idx: int,
+        used_inflate: float,
+    ) -> None:
+        """Hard-install a confirmed fast-motion candidate."""
+        candidate_velocity = self._tracking_candidate_velocity.copy()
+        self._apply_update(bgr_img, det, float("inf"), blend_box=False)
+        if self.p.use_velocity:
+            self.velocity = candidate_velocity
+        self.missed_streak = 0
+        self._clear_lost_candidate()
+        self._clear_tracking_candidate()
+        self.last_match_idx = int(det_idx)
+        self.last_cost = float("inf")
+        self.last_step_hit = True
+        self.last_inflate = float(used_inflate)
 
     def _is_tracking_switch_like(self, det: Detection) -> bool:
         """Detect large, low-overlap jumps that are likely ID switches."""
@@ -787,42 +983,66 @@ class AssocTracker:
             )
             used_inflate = self.p.miss_retry_inflate
 
+        had_pending = self.tracking_candidate_pending
+        pending_idx = self._find_stable_tracking_candidate(bgr_img, detections)
+        if had_pending and pending_idx < 0:
+            # Confirmation is consecutive: a blank, implausible or ambiguous
+            # frame invalidates the old pending trajectory.
+            self._clear_tracking_candidate()
+        if pending_idx >= 0 and (
+            best_idx < 0 or self._is_tracking_switch_like(detections[best_idx])
+        ):
+            det = detections[pending_idx]
+            if not self._note_tracking_candidate(det):
+                self._record_tracking_miss(float("inf"), used_inflate)
+                return
+            self._install_tracking_candidate(
+                bgr_img,
+                det,
+                pending_idx,
+                used_inflate,
+            )
+            return
+
         if best_idx < 0:
-            # 本帧确认 miss：box 按速度外推、累计 missed_streak。
-            self.missed_streak += 1
-            self._coast_box()
-            # 关联失败时必须复位 last_match_idx，避免可视化把
-            # 一条无关检测仍然画成"已匹配"的样子。
-            self.last_match_idx = -1
-            self.last_cost = float("inf")
-            self.last_step_hit = False
-            self.last_inflate = used_inflate
-            if self.missed_streak >= self.p.max_missed_tracking:
-                # 连续 miss 达阈值 -> 进入 LOST，让 _step_lost 用更宽的门回钩。
-                self.state = TrackerState.LOST
-                self.lost_frames = 0
-                self._clear_lost_candidate()
-                self._clear_tracking_candidate()
+            far_idx = self._select_far_candidate(
+                bgr_img,
+                detections,
+                self._tracking_candidate_box,
+            )
+            if far_idx >= 0:
+                det = detections[far_idx]
+                if not self._note_tracking_candidate(det):
+                    self._record_tracking_miss(float("inf"), used_inflate)
+                    return
+                self._install_tracking_candidate(
+                    bgr_img,
+                    det,
+                    far_idx,
+                    used_inflate,
+                )
+                return
+            self._clear_tracking_candidate()
+            self._record_tracking_miss(float("inf"), used_inflate)
             return
 
         # 关联成功：EMA 更新 box/hist，重置 miss 计数。
         det = detections[best_idx]
         confirmed_switch = False
         if self._is_tracking_switch_like(det):
+            reference = self.box
+            if reference is None or not self._far_candidate_is_plausible(
+                bgr_img,
+                det,
+                reference,
+            ):
+                self._clear_tracking_candidate()
+                self._record_tracking_miss(cost.total, used_inflate)
+                return
             confirmed = self._note_tracking_candidate(det)
             if not confirmed:
                 # 可疑远跳先不更新模板和位置；沿旧轨迹滑行并计一次 miss。
-                self.missed_streak += 1
-                self._coast_box()
-                self.last_match_idx = -1
-                self.last_cost = cost.total
-                self.last_step_hit = False
-                self.last_inflate = used_inflate
-                if self.missed_streak >= self.p.max_missed_tracking:
-                    self.state = TrackerState.LOST
-                    self.lost_frames = 0
-                    self._clear_lost_candidate()
-                    self._clear_tracking_candidate()
+                self._record_tracking_miss(cost.total, used_inflate)
                 return
             confirmed_switch = True
         else:
@@ -836,6 +1056,20 @@ class AssocTracker:
         self.last_cost = cost.total
         self.last_step_hit = True
         self.last_inflate = used_inflate
+
+    def _record_tracking_miss(self, cost: float, used_inflate: float) -> None:
+        """Record one TRACKING miss while retaining the identity template."""
+        self.missed_streak += 1
+        self._coast_box()
+        self.last_match_idx = -1
+        self.last_cost = float(cost)
+        self.last_step_hit = False
+        self.last_inflate = float(used_inflate)
+        if self.missed_streak >= self.p.max_missed_tracking:
+            self.state = TrackerState.LOST
+            self.lost_frames = 0
+            self._clear_lost_candidate()
+            self._clear_tracking_candidate()
 
     # ----------------------------------------------------------------- lost
 
@@ -854,9 +1088,22 @@ class AssocTracker:
         best_idx, cost = self._associate(
             bgr_img, detections, inflate=self.p.lost_gate_inflate,
         )
+        far_candidate = False
+        if best_idx < 0:
+            best_idx = self._select_far_candidate(
+                bgr_img,
+                detections,
+                self._lost_candidate_box,
+            )
+            if best_idx >= 0:
+                cost = _CostBreak(float("inf"), 0.0, 0.0, 0.0, 0.0)
+                far_candidate = True
         if best_idx >= 0:
             det = detections[best_idx]
-            confirmed = self._note_lost_candidate(det)
+            confirmed = self._note_lost_candidate(
+                det,
+                allow_far_motion=far_candidate,
+            )
             if not confirmed:
                 self.last_match_idx = -1
                 self.last_cost = cost.total
@@ -867,7 +1114,10 @@ class AssocTracker:
                 return
 
             # blend_box=False：直接以新框覆盖，否则 EMA 会保留 LOST 期间的漂移。
+            candidate_velocity = self._lost_candidate_velocity.copy()
             self._apply_update(bgr_img, det, cost.total, blend_box=False)
+            if self.p.use_velocity:
+                self.velocity = candidate_velocity
             self.state = TrackerState.TRACKING
             self.missed_streak = 0
             self.lost_frames = 0

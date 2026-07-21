@@ -250,6 +250,9 @@ class CameraManager:
         self.forward_nontracking_target_error = param_bool(
             '~forward_nontracking_target_error', False
         )
+        self.forward_lost_target_error = param_bool(
+            '~forward_lost_target_error', True
+        )
         self.gimbal_control_mode_topic = rospy.get_param(
             '~gimbal_control_mode_topic', topics.control.gimbal_control_mode
         )
@@ -359,6 +362,7 @@ class CameraManager:
         self.both_lost_since = None
         self.last_home_cmd_ts = rospy.Time(0)
         self.last_published_active_route = None
+        self.last_forwarded_target_error_state = {0: None, 1: None}
         self.target_state = TARGET_LOST
         self.target_tracking_count = 0
         self.target_lock_count = 0
@@ -579,6 +583,7 @@ class CameraManager:
         if self.last_published_active_route == active:
             return
         self.last_published_active_route = active
+        self.last_forwarded_target_error_state[active] = None
         self.pub_active_route.publish(Int32(data=active))
 
     def camera_fov_deg(self, active):
@@ -605,6 +610,15 @@ class CameraManager:
         if img_w <= 0.0 or img_h <= 0.0:
             return None
         return img_w, img_h
+
+    def tracking_rect_measurement_valid(self, data):
+        """Read the optional fused-tracker control-validity flag."""
+        if len(data) < 9:
+            return True
+        try:
+            return float(data[8]) >= 0.5
+        except (TypeError, ValueError, OverflowError):
+            return False
 
     def estimate_uav_distance(self, box, active):
         if box is None or len(box) < 4:
@@ -964,6 +978,11 @@ class CameraManager:
             self.short_state = int(msg.data[5])
         else:
             self.short_state = TRACKER_TRACKING
+        if (
+            self.short_state == TRACKER_TRACKING
+            and not self.tracking_rect_measurement_valid(msg.data)
+        ):
+            self.short_state = TRACKER_LOST
 
     def cb_long_box(self, msg):
         self.long_box     = list(msg.data)
@@ -974,6 +993,11 @@ class CameraManager:
             self.long_state = int(msg.data[5])
         else:
             self.long_state = TRACKER_TRACKING
+        if (
+            self.long_state == TRACKER_TRACKING
+            and not self.tracking_rect_measurement_valid(msg.data)
+        ):
+            self.long_state = TRACKER_LOST
 
     def cb_short_err(self, msg):
         if self.state in [0, 1]:
@@ -984,13 +1008,28 @@ class CameraManager:
             self.publish_final_target_error(msg, 1)
 
     def publish_final_target_error(self, msg, route):
-        if not self.forward_nontracking_target_error:
-            try:
-                target_error_state = int(round(float(msg.z)))
-            except (TypeError, ValueError, OverflowError):
-                target_error_state = 1
-            if target_error_state != 0:
+        try:
+            target_error_state = int(round(float(msg.z)))
+        except (TypeError, ValueError, OverflowError):
+            target_error_state = 1
+
+        route = int(route)
+        previous_state = self.last_forwarded_target_error_state.get(route)
+        self.last_forwarded_target_error_state[route] = target_error_state
+
+        if target_error_state == 1:
+            if not (self.forward_lost_target_error or self.forward_nontracking_target_error):
                 return
+            # One stop notification per loss transition is enough.  Repeating
+            # STOP_TRACKING at the image rate only adds serial traffic.
+            if previous_state == 1:
+                return
+            self.reset_target_error_frame_lock()
+            self.pub_final_error.publish(msg)
+            return
+
+        if target_error_state != 0 and not self.forward_nontracking_target_error:
+            return
 
         out = self.target_error_frame_locker.apply(
             msg,

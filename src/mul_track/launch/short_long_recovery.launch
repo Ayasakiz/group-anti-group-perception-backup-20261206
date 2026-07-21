@@ -1,7 +1,7 @@
 <launch>
     <!-- Additive policy node for an already-running dual mul_track stack. -->
     <arg name="status_source" default="tracks" />
-    <arg name="initial_mode" default="long" />
+    <arg name="initial_mode" default="short" />
     <arg name="initial_policy_enable" default="true" />
     <arg name="initial_tracking_enable" default="true" />
 

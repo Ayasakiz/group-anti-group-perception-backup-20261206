@@ -39,6 +39,7 @@ except Exception:  # pragma: no cover
     DEFAULT_TOPICS = None
 
 from assoc_tracker_core import AssocTracker, Detection, TrackerState  # noqa: E402
+from classifier_filter import ClassifierFilter  # noqa: E402
 from multi_assoc_tracker_core import MultiAssocParams, MultiAssocTracker  # noqa: E402
 
 try:
@@ -418,6 +419,36 @@ class MultiAssocTrackerNode:
         self.max_detection_aspect_ratio = float(
             rospy.get_param("~max_detection_aspect_ratio", 5.0)
         )
+
+        # ── 敌我分类过滤 ──
+        self.classifier_enabled = self._as_bool(
+            rospy.get_param("~classifier_enable", False)
+        )
+        self.classifier_model_path = str(
+            rospy.get_param(
+                "~classifier_model_path",
+                "/home/ubuntu/catkin_ws/src/classifier/models/drone_classifier_tree.pkl",
+            )
+        )
+        self.classifier_conf_threshold = float(
+            rospy.get_param("~classifier_conf_threshold", 0.0)
+        )
+        self.classifier_filter: Optional[ClassifierFilter] = None
+        if self.classifier_enabled:
+            self.classifier_filter = ClassifierFilter(
+                model_path=self.classifier_model_path,
+                conf_threshold=self.classifier_conf_threshold,
+            )
+            if not self.classifier_filter.load():
+                detail = getattr(self.classifier_filter, "_load_error", "unknown")
+                rospy.logerr(
+                    "[MultiAssocTracker] classifier model failed to load from %s: %s "
+                    "- disabling classifier filter",
+                    self.classifier_model_path,
+                    detail,
+                )
+                self.classifier_filter = None
+                self.classifier_enabled = False
 
         self.selected_target_id_topic = str(
             rospy.get_param("~selected_target_id_topic", "selected_target_id")
@@ -1290,6 +1321,16 @@ class MultiAssocTrackerNode:
         del system_now
         height, width = bgr.shape[:2]
         image_center = (width * 0.5, height * 0.5)
+
+        # ── 敌我分类过滤：仅保留己方(ours)检测框 ──
+        if (
+            self.classifier_enabled
+            and self.classifier_filter is not None
+            and detections
+        ):
+            detections, filtered_count = self.classifier_filter.filter_detections(
+                bgr, detections
+            )
 
         with self.tracker_lock:
             self.tracker.step(bgr, detections, image_center=image_center)

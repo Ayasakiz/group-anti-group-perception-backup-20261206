@@ -13,7 +13,7 @@
     <arg name="single_camera" default="short" />
     <arg name="use_long"
          default="$(eval str(arg('single_camera')).lower() in ['long', 'tele', 'telephoto', '1'])" />
-    <arg name="single_camera_mode" value="long" if="$(arg use_long)" />
+    <arg name="single_camera_mode" value="short" if="$(arg use_long)" />
     <arg name="single_camera_mode" value="short" unless="$(arg use_long)" />
     <arg name="camera_type" value="1" if="$(arg use_long)" />
     <arg name="camera_type" value="0" unless="$(arg use_long)" />
@@ -128,6 +128,9 @@
     <arg name="max_detection_box_area_ratio" default="0.0" />
     <arg name="min_detection_aspect_ratio" default="0.2" />
     <arg name="max_detection_aspect_ratio" default="5.0" />
+    <arg name="classifier_enable" default="true" />
+    <arg name="classifier_model_path" default="/home/ubuntu/catkin_ws/src/classifier/models/drone_classifier_tree.pkl" />
+    <arg name="classifier_conf_threshold" default="0.0" />
 
     <arg name="selected_target_id_topic" default="selected_target_id" />
     <arg name="selected_target_id_state_topic" default="selected_target_id_state" />
@@ -232,6 +235,7 @@
         </node>
 
         <node pkg="mul_track" name="node" type="multi_assoc_tracker_node.py" output="screen" if="$(arg start_tracker)">
+            <env name="LD_PRELOAD" value="/home/ubuntu/.local/lib/python3.8/site-packages/scikit_learn.libs/libgomp-d22c30c5.so.1.0.0" />
             <param name="input_image_topic" value="$(arg image_topic)" />
             <param name="detections_topic" value="$(arg detections_topic)" />
             <param name="camera_type" value="$(arg camera_type)" />
@@ -283,6 +287,10 @@
             <param name="max_detection_box_area_ratio" value="$(arg max_detection_box_area_ratio)" />
             <param name="min_detection_aspect_ratio" value="$(arg min_detection_aspect_ratio)" />
             <param name="max_detection_aspect_ratio" value="$(arg max_detection_aspect_ratio)" />
+
+            <param name="classifier_enable" value="$(arg classifier_enable)" />
+            <param name="classifier_model_path" value="$(arg classifier_model_path)" />
+            <param name="classifier_conf_threshold" value="$(arg classifier_conf_threshold)" />
 
             <param name="selected_target_id_topic" value="$(arg selected_target_id_topic)" />
             <param name="selected_target_id_state_topic" value="$(arg selected_target_id_state_topic)" />

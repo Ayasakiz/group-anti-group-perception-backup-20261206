@@ -1,4 +1,4 @@
 {
-    "cmake.sourceDirectory": "/home/ubuntu/catkin_ws/src/HiT",
+    "cmake.sourceDirectory": "/home/ubuntu/catkin_ws/src/assoc_tracker_dual",
     "git.ignoreLimitWarning": true
 }

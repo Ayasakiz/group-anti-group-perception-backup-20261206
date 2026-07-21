@@ -86,6 +86,10 @@
     <arg name="target_error_topic" default="target_error_internal" />
     <arg name="target_error_width"  default="1920" />
     <arg name="target_error_height" default="1080" />
+    <!-- TRACKING 内部仍保留旧 ID 时，连续多少个未命中帧后停止把旧框当作有效控制量。 -->
+    <arg name="target_error_miss_stop_frames" default="5" />
+    <!-- 活动路由的 lost=1 立即转发给云台，用于停止使用上一条脱靶量。 -->
+    <arg name="forward_lost_target_error" default="true" />
 
     <!-- manager 统一目标状态判定：
          target_tracking_confirm_frames：当前路由连续 TRACKING 多少帧后从“发现”进入“跟踪中”。
@@ -120,7 +124,7 @@
          yolo_dnn=true 使用 OpenCV DNN 后端。
          yolo_infer_w/h 是 letterbox 推理输入尺寸。
          agnostic_nms=true 表示不同类别之间也互相做 NMS。 -->
-    <arg name="yolo_pkg" default="yolov10_ros" />
+    <arg name="yolo_pkg" default="yolov5_ros" />
     <arg name="yolo_weights"
          default="$(find yolov5_tph_ros)/src/yolov5/best.engine"
          if="$(eval arg('yolo_pkg') == 'yolov5_tph_ros')" />
@@ -131,7 +135,7 @@
          default="$(find yolov10_ros)/weights/yolov10s_int8_raw.engine"
          if="$(eval arg('yolo_pkg') == 'yolov10_ros')" />
     <arg name="uav_model_dir" default="$(find assoc_tracker_dual)/infra/UAV_models" />
-    <arg name="uav_yolo_weights" default="$(arg uav_model_dir)/M2_woattn_Antiuav_Mergeuav_woINT8.pt" />
+    <arg name="uav_yolo_weights" default="$(find yolov5_ros)/yolov5s_best_6.5w_1280_int8.engine" />
     <arg name="yolo_weights"
          default="$(arg uav_yolo_weights)"
          if="$(eval arg('yolo_pkg') == 'yolov5_ros')" />
@@ -156,9 +160,9 @@
     <arg name="yolo_half" default="false" />
     <arg name="yolo_dnn" default="false" />
     <arg name="yolo_infer_w"
-         default="$(eval '1280' if arg('yolo_pkg') == 'yolov5_ros' else '640')" />
+         default="$(eval '1280' if arg('yolo_pkg') in ['yolov5_ros', 'yolov10_ros'] else '640')" />
     <arg name="yolo_infer_h"
-         default="$(eval '704' if arg('yolo_pkg') == 'yolov5_ros' else '640')" />
+         default="$(eval '704' if arg('yolo_pkg') in ['yolov5_ros', 'yolov10_ros'] else '640')" />
 
     <!-- 输入图像：image_topic_short/long 分别是短焦/长焦原始图像输入。 -->
     <arg name="image_topic_short" default="/camera0/camera_node/image_raw" />
@@ -196,6 +200,12 @@
     <arg name="lost_box_keep_frames" default="6" />
     <arg name="enable_video_recording" default="false" />
 
+    <!-- 敌我分类器参数：
+         classifier_enable：是否启用决策树敌我分类过滤，默认关闭。
+         classifier_model_path：决策树模型 pkl 文件路径。 -->
+    <arg name="classifier_enable" default="false" />
+    <arg name="classifier_model_path" default="/home/ubuntu/catkin_ws/src/classifier/models/drone_classifier_tree.pkl" />
+
     <!-- 目标外观直方图：
          hist_h_bins/hist_s_bins：H/S 通道直方图 bin 数。
          hist_inner_ratio：只取目标框中心区域做模板，减少边缘背景污染。
@@ -213,7 +223,7 @@
          gate_iou_min：检测框与预测框的最小 IoU；用于防止小目标多候选时跳到完全不重叠的框。
          gate_hist_dist：Bhattacharyya 直方图距离上限，0 最像，1 最不像。 -->
     <arg name="gate_dist_ratio"     default="2.5" />
-    <arg name="gate_dist_abs_min"   default="60.0" />
+    <arg name="gate_dist_abs_min"   default="90.0" />
     <arg name="gate_area_ratio_min" default="0.3" />
     <arg name="gate_area_ratio_max" default="3.5" />
     <arg name="gate_iou_min"        default="0.0" />
@@ -231,7 +241,7 @@
          box_blend_alpha：目标框 EMA 融合系数，越大越跟随检测框，抖动也可能更大。
          hist_blend_beta：外观直方图 EMA 学习率。
          hist_update_cost_th：只有关联成本低于该阈值时才更新外观模板，防止模板被污染。 -->
-    <arg name="box_blend_alpha"     default="0.65" />
+    <arg name="box_blend_alpha"     default="0.80" />
     <arg name="hist_blend_beta"     default="0.08" />
     <arg name="hist_update_cost_th" default="0.35" />
 
@@ -248,6 +258,8 @@
          miss_retry_inflate：TRACKING 下严格门限全拒时的重试放宽倍率。
          tracking_switch_confirm_frames：TRACKING 中疑似跨目标远跳需连续稳定多少帧才接受。
          tracking_switch_dist_abs_min / tracking_switch_dist_ratio：疑似远跳距离阈值。
+         tracking_switch_candidate_dist_*：仅挂起候选之间的帧间位移门，不放宽普通关联主门。
+         tracking_far_candidate_*：主门拒绝后，仅唯一检测可建立远候选；仍需连续确认。
          init_strategy：INIT 初选策略，confidence=最高置信度，center=离图像中心最近。
          init_conf_threshold：INIT 阶段额外置信度阈值，0 表示关闭。
          init_candidate_max_missed：INIT 候选最多允许连续丢几帧，0 表示一丢就清。
@@ -262,19 +274,26 @@
     <arg name="lost_reacquire_confirm_frames" default="8" />
     <arg name="lost_reacquire_iou_min" default="0.05" />
     <arg name="miss_retry_inflate"  default="1.25" />
-    <arg name="tracking_switch_confirm_frames" default="15" />
+    <arg name="tracking_switch_confirm_frames" default="3" />
     <arg name="tracking_switch_dist_ratio" default="1.2" />
-    <arg name="tracking_switch_dist_abs_min" default="30.0" />
+    <arg name="tracking_switch_dist_abs_min" default="60.0" />
     <arg name="tracking_switch_iou_min" default="0.03" />
     <arg name="tracking_switch_candidate_iou_min" default="0.02" />
+    <arg name="tracking_switch_candidate_dist_ratio" default="6.0" />
+    <arg name="tracking_switch_candidate_dist_abs_min" default="240.0" />
+    <arg name="tracking_far_candidate_enable" default="true" />
+    <arg name="tracking_far_candidate_conf_min" default="0.3" />
+    <arg name="tracking_far_candidate_hist_dist" default="1.0" />
     <arg name="init_strategy"       default="confidence" />
     <arg name="init_conf_threshold" default="0.3" />
     <arg name="init_candidate_max_missed" default="2" />
-    <arg name="use_velocity"        default="false" />
+    <arg name="use_velocity"        default="true" />
     <arg name="velocity_lr"         default="0.3" />
 
     <group ns="tracker_short">
         <node pkg="assoc_tracker_dual" name="node" type="fused_assoc_tracker_node.py" output="log">
+            <!-- 预加载 sklearn 捆绑的 libgomp，解决 ARM64 静态 TLS 分配问题（仅 preload sklearn 版本,不加系统库避免 GPU 冲突） -->
+            <env name="LD_PRELOAD" value="/home/ubuntu/.local/lib/python3.8/site-packages/scikit_learn.libs/libgomp-d22c30c5.so.1.0.0" />
             <!-- 短焦 fused tracker 基础输入/控制：
                  input_image_topic 是短焦图像输入；camera_type=0 表示短焦。
                  enable_topic 是 tracker 自身开关，位于 /tracker_short/enable。
@@ -326,8 +345,11 @@
             <param name="video_recording_enable_topic" value="$(arg video_recording_enable_topic)" />
             <param name="video_recording_state_topic"  value="$(arg video_recording_state_topic)" />
             <param name="enable_video_recording" value="$(arg enable_video_recording)" />
+            <param name="classifier_enable"      value="$(arg classifier_enable)" />
+            <param name="classifier_model_path"  value="$(arg classifier_model_path)" />
             <param name="target_error_width"     value="$(arg target_error_width)" />
             <param name="target_error_height"    value="$(arg target_error_height)" />
+            <param name="target_error_miss_stop_frames" value="$(arg target_error_miss_stop_frames)" />
             <param name="target_error_frame_lock_enable" value="false" />
             <param name="target_error_frame_lock_frames" value="$(arg target_error_frame_lock_frames)" />
             <param name="target_error_frame_lock_prelock_mode" value="$(arg target_error_frame_lock_prelock_mode)" />
@@ -370,6 +392,11 @@
             <param name="tracking_switch_dist_abs_min" value="$(arg tracking_switch_dist_abs_min)" />
             <param name="tracking_switch_iou_min" value="$(arg tracking_switch_iou_min)" />
             <param name="tracking_switch_candidate_iou_min" value="$(arg tracking_switch_candidate_iou_min)" />
+            <param name="tracking_switch_candidate_dist_ratio" value="$(arg tracking_switch_candidate_dist_ratio)" />
+            <param name="tracking_switch_candidate_dist_abs_min" value="$(arg tracking_switch_candidate_dist_abs_min)" />
+            <param name="tracking_far_candidate_enable" value="$(arg tracking_far_candidate_enable)" />
+            <param name="tracking_far_candidate_conf_min" value="$(arg tracking_far_candidate_conf_min)" />
+            <param name="tracking_far_candidate_hist_dist" value="$(arg tracking_far_candidate_hist_dist)" />
             <param name="init_strategy"       value="$(arg init_strategy)" />
             <param name="init_conf_threshold" value="$(arg init_conf_threshold)" />
             <param name="init_candidate_max_missed" value="$(arg init_candidate_max_missed)" />
@@ -380,6 +407,8 @@
 
     <group ns="tracker_long">
         <node pkg="assoc_tracker_dual" name="node" type="fused_assoc_tracker_node.py" output="log">
+            <!-- 预加载 sklearn 捆绑的 libgomp，解决 ARM64 静态 TLS 分配问题（仅 preload sklearn 版本,不加系统库避免 GPU 冲突） -->
+            <env name="LD_PRELOAD" value="/home/ubuntu/.local/lib/python3.8/site-packages/scikit_learn.libs/libgomp-d22c30c5.so.1.0.0" />
             <!-- 长焦 fused tracker 基础输入/控制：
                  input_image_topic 是长焦图像输入；camera_type=1 表示长焦。
                  其它控制语义与短焦节点相同，但使用 /tracker_long 命名空间和长焦路由话题。 -->
@@ -430,8 +459,11 @@
             <param name="video_recording_enable_topic" value="$(arg video_recording_enable_topic)" />
             <param name="video_recording_state_topic"  value="$(arg video_recording_state_topic)" />
             <param name="enable_video_recording" value="$(arg enable_video_recording)" />
+            <param name="classifier_enable"      value="$(arg classifier_enable)" />
+            <param name="classifier_model_path"  value="$(arg classifier_model_path)" />
             <param name="target_error_width"     value="$(arg target_error_width)" />
             <param name="target_error_height"    value="$(arg target_error_height)" />
+            <param name="target_error_miss_stop_frames" value="$(arg target_error_miss_stop_frames)" />
             <param name="target_error_frame_lock_enable" value="false" />
             <param name="target_error_frame_lock_frames" value="$(arg target_error_frame_lock_frames)" />
             <param name="target_error_frame_lock_prelock_mode" value="$(arg target_error_frame_lock_prelock_mode)" />
@@ -474,6 +506,11 @@
             <param name="tracking_switch_dist_abs_min" value="$(arg tracking_switch_dist_abs_min)" />
             <param name="tracking_switch_iou_min" value="$(arg tracking_switch_iou_min)" />
             <param name="tracking_switch_candidate_iou_min" value="$(arg tracking_switch_candidate_iou_min)" />
+            <param name="tracking_switch_candidate_dist_ratio" value="$(arg tracking_switch_candidate_dist_ratio)" />
+            <param name="tracking_switch_candidate_dist_abs_min" value="$(arg tracking_switch_candidate_dist_abs_min)" />
+            <param name="tracking_far_candidate_enable" value="$(arg tracking_far_candidate_enable)" />
+            <param name="tracking_far_candidate_conf_min" value="$(arg tracking_far_candidate_conf_min)" />
+            <param name="tracking_far_candidate_hist_dist" value="$(arg tracking_far_candidate_hist_dist)" />
             <param name="init_strategy"       value="$(arg init_strategy)" />
             <param name="init_conf_threshold" value="$(arg init_conf_threshold)" />
             <param name="init_candidate_max_missed" value="$(arg init_candidate_max_missed)" />
@@ -594,6 +631,7 @@
             <param name="target_lost_confirm_frames"      value="$(arg target_lost_confirm_frames)" />
             <param name="target_error_width"         value="$(arg target_error_width)" />
             <param name="target_error_height"        value="$(arg target_error_height)" />
+            <param name="forward_lost_target_error" value="$(arg forward_lost_target_error)" />
             <param name="target_error_frame_lock_enable" value="$(arg target_error_frame_lock_enable)" />
             <param name="target_error_frame_lock_frames" value="$(arg target_error_frame_lock_frames)" />
             <param name="target_error_frame_lock_prelock_mode" value="$(arg target_error_frame_lock_prelock_mode)" />
