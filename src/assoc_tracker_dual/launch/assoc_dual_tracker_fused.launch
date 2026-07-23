@@ -67,8 +67,8 @@
          initial_camera 决定启动时先启用哪一路，short=短焦，long=长焦。
          initial_camera_mode 决定 manager 的工作模式；auto 才自动长短焦切换，short/long 会固定单路。
          enable_short/enable_long 根据 initial_camera 自动推导，通常不用手动改。 -->
-    <arg name="initial_camera" default="short" />
-    <arg name="initial_camera_mode" default="short" />
+    <arg name="initial_camera" default="long" />
+    <arg name="initial_camera_mode" default="long" />
     <arg name="enable_short" default="$(eval arg('initial_camera') != 'long')" />
     <arg name="enable_long"  default="$(eval arg('initial_camera') == 'long')" />
 

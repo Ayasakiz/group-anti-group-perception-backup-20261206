@@ -47,6 +47,12 @@ try:
 except Exception:  # pragma: no cover
     TargetErrorFrameLocker = None
 
+try:
+    from tools import AsyncVideoWriter  # noqa: E402
+except Exception:  # pragma: no cover
+    rospy.logwarn("[MultiAssocTracker] tools.py not found. Video utilities disabled.")
+    AsyncVideoWriter = None
+
 
 STATE_COLORS = {
     TrackerState.INITIALIZING: (0, 255, 255),
@@ -303,6 +309,15 @@ class MultiAssocTrackerNode:
         self.initial_detection_enable = self._as_bool(
             rospy.get_param("~initial_detection_enable", True)
         )
+        self.video_recording_enable_topic = rospy.get_param(
+            "~video_recording_enable_topic",
+            topics.control.video_recording_enable if topics is not None else "/control/video_recording_enable",
+        )
+        self.video_recording_state_topic = rospy.get_param(
+            "~video_recording_state_topic",
+            topics.control.video_recording_state if topics is not None else "/control/video_recording_enabled_state",
+        )
+        self.video_fps = float(rospy.get_param("~video_fps", 60.0))
 
         camera_type_param = int(rospy.get_param("~camera_type", -1))
         if camera_type_param in (0, 1):
@@ -580,6 +595,12 @@ class MultiAssocTrackerNode:
             if self.state_topic
             else None
         )
+        self.pub_video_recording_state = rospy.Publisher(
+            self.video_recording_state_topic,
+            Bool,
+            queue_size=1,
+            latch=True,
+        )
         self.pub_result = (
             rospy.Publisher(self.result_image_topic, Image, queue_size=2)
             if self.publish_result_image
@@ -623,6 +644,19 @@ class MultiAssocTrackerNode:
             )
             self.result_publish_thread.start()
 
+        self.video_writer = None
+        self.video_path_prefix = "/home/ubuntu/catkin_ws/tmp/video_%s" % self.cam_tag
+        if self._as_bool(rospy.get_param("~enable_video_recording", False)):
+            if AsyncVideoWriter is None:
+                rospy.logerr("[MultiAssocTracker] AsyncVideoWriter not available.")
+            else:
+                self.video_writer = AsyncVideoWriter(self.video_path_prefix, self.video_fps)
+                rospy.loginfo(
+                    "[MultiAssocTracker] Video recorder: ENABLED -> %s (%.1f fps)",
+                    self.video_writer.get_output_path(),
+                    self.video_fps,
+                )
+
         rospy.Subscriber(
             self.input_image_topic,
             Image,
@@ -643,6 +677,13 @@ class MultiAssocTrackerNode:
             self._cb_detection_state,
             queue_size=1,
         )
+        rospy.Subscriber(
+            self.video_recording_enable_topic,
+            Bool,
+            self._cb_record_enable,
+            queue_size=1,
+        )
+        rospy.Subscriber("~enable_record", Bool, self._cb_record_enable, queue_size=1)
         if self.enable_selected_target_topic and self.selected_target_id_topic:
             rospy.Subscriber(
                 self.selected_target_id_topic,
@@ -669,6 +710,7 @@ class MultiAssocTrackerNode:
         self.last_stat_time = time.time()
         rospy.on_shutdown(self._on_shutdown)
         self._publish_state()
+        self._publish_video_recording_state()
         self._publish_selected_target_id_state()
         self._publish_auto_select_target_state()
         rospy.loginfo(
@@ -1035,6 +1077,8 @@ class MultiAssocTrackerNode:
         except Exception as exc:
             rospy.logwarn_throttle(5.0, "[MultiAssocTracker] cv_bridge failed: %s", exc)
             return
+
+        self._record_input_frame(bgr)
 
         stamp = msg.header.stamp.to_sec() if msg.header.stamp else rospy.Time.now().to_sec()
         with self.image_lock:
@@ -1746,6 +1790,15 @@ class MultiAssocTrackerNode:
         if self.pub_state is not None:
             self.pub_state.publish(Bool(data=bool(self.enabled)))
 
+    def _publish_video_recording_state(self) -> None:
+        if self.pub_video_recording_state is not None:
+            self.pub_video_recording_state.publish(Bool(data=self.video_writer is not None))
+
+    def _record_input_frame(self, bgr: np.ndarray) -> None:
+        writer = self.video_writer
+        if writer is not None:
+            writer.push(bgr.copy())
+
     def _publish_selected_target_id_state(self, resolved_id: Optional[int] = None) -> None:
         if self.pub_selected_target_id_state is None:
             return
@@ -2069,14 +2122,42 @@ class MultiAssocTrackerNode:
             self._publish_rendered_result_image(img)
             return
 
+    def _cb_record_enable(self, msg: Bool) -> None:
+        turn_on = bool(msg.data)
+        if turn_on and self.video_writer is None:
+            if AsyncVideoWriter is None:
+                rospy.logerr("[MultiAssocTracker] AsyncVideoWriter not available.")
+                self._publish_video_recording_state()
+                return
+            self.video_writer = AsyncVideoWriter(self.video_path_prefix, self.video_fps)
+            rospy.loginfo(
+                "[MultiAssocTracker] Video recording STARTED. Saving to: %s",
+                self.video_writer.get_output_path(),
+            )
+        elif not turn_on and self.video_writer is not None:
+            writer = self.video_writer
+            self.video_writer = None
+            saved_path = writer.get_output_path()
+            writer.release()
+            rospy.loginfo(
+                "[MultiAssocTracker] Video recording STOPPED. File saved: %s",
+                saved_path,
+            )
+        self._publish_video_recording_state()
+
     def _on_shutdown(self) -> None:
         if self.result_publish_thread is not None:
             with self.result_publish_cv:
                 self.stop_result_publish_thread = True
                 self.result_publish_cv.notify_all()
             self.result_publish_thread.join(timeout=1.0)
+        writer = self.video_writer
+        self.video_writer = None
+        if writer is not None:
+            writer.release()
         if self.result_streamer is not None:
             self.result_streamer.close()
+        self._publish_video_recording_state()
 
 
 def main() -> None:

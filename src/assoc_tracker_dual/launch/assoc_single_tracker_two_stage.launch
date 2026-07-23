@@ -11,7 +11,7 @@
     -->
 
     <!-- Single route selection: camera_type=0 starts tracker_short, camera_type=1 starts tracker_long. -->
-    <arg name="camera_type" default="0" />
+    <arg name="camera_type" default="1" />
     <arg name="use_long"
          default="$(eval str(arg('camera_type')).strip() == '1')" />
     <arg name="selected_camera_type" value="1" if="$(arg use_long)" />

@@ -17,7 +17,7 @@
            roslaunch assoc_tracker_dual assoc_single_tracker.launch image_topic:=/your/image/topic
     -->
 
-    <arg name="single_camera" default="short" />
+    <arg name="single_camera" default="long" />
     <arg name="use_long"
          default="$(eval str(arg('single_camera')).lower() in ['long', 'tele', 'telephoto', '1'])" />
     <arg name="single_camera_mode" value="long" if="$(arg use_long)" />

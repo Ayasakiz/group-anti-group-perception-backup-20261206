@@ -548,6 +548,8 @@ class MultiAssocTwoStageTrackerNode(MultiAssocTrackerNode):
             rospy.logwarn_throttle(5.0, "[MultiAssocTwoStage] cv_bridge failed: %s", exc)
             return
 
+        self._record_input_frame(bgr)
+
         stamp = msg.header.stamp.to_sec() if msg.header.stamp else rospy.Time.now().to_sec()
         with self.image_lock:
             self.image_buffer.append((stamp, bgr))

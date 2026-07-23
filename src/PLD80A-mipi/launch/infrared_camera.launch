@@ -1,13 +1,13 @@
 <launch>
-  <!-- Single infrared camera. Override with video_device:=/dev/video1 when needed. -->
-  <arg name="camera_ns" default="camera1" />
-  <arg name="sensor_id" default="1" />
-  <arg name="video_device" default="/dev/video1" />
+  <!-- Single infrared camera. Override with video_device:=/dev/video0 when needed. -->
+  <arg name="camera_ns" default="camera0" />
+  <arg name="sensor_id" default="0" />
+  <arg name="video_device" default="/dev/video0" />
 
   <arg name="width" default="640" />
   <arg name="height" default="640" />
   <arg name="capture_width" default="640" />
-  <arg name="capture_height" default="640" />
+  <arg name="capture_height" default="512" />
   <arg name="fps" default="60" />
   <arg name="pixel_format" default="UYVY" />
   <arg name="source_backend" default="nvv4l2" />

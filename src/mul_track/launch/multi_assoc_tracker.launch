@@ -114,6 +114,10 @@
     <arg name="result_stream_use_hw_encoder" default="true" />
     <arg name="result_stream_auto_fallback_software" default="true" />
     <arg name="result_fps_topic" default="result_fps" />
+    <arg name="video_recording_enable_topic" default="/control/video_recording_enable" />
+    <arg name="video_recording_state_topic" default="/control/video_recording_enabled_state" />
+    <arg name="enable_video_recording" default="false" />
+    <arg name="video_fps" default="60.0" />
 
     <arg name="publish_lost_box" default="true" />
     <arg name="lost_box_keep_frames" default="6" />
@@ -264,6 +268,10 @@
             <param name="result_stream_use_hw_encoder" value="$(arg result_stream_use_hw_encoder)" />
             <param name="result_stream_auto_fallback_software" value="$(arg result_stream_auto_fallback_software)" />
             <param name="result_fps_topic" value="$(arg result_fps_topic)" />
+            <param name="video_recording_enable_topic" value="$(arg video_recording_enable_topic)" />
+            <param name="video_recording_state_topic" value="$(arg video_recording_state_topic)" />
+            <param name="enable_video_recording" value="$(arg enable_video_recording)" />
+            <param name="video_fps" value="$(arg video_fps)" />
 
             <param name="target_error_width" value="$(arg target_error_width)" />
             <param name="target_error_height" value="$(arg target_error_height)" />
