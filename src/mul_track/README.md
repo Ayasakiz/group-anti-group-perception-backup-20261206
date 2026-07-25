@@ -25,7 +25,7 @@ camera image -> yolov5_ros/detect.py -> multi_assoc_tracker_node.py -> camera_ma
 - 多目标匹配使用 Hungarian assignment；如果当前环境没有 SciPy，会走一个小矩阵精确 fallback。
 - 未匹配检测框不会立刻变成正式目标，会先进入 candidate pool，满足滑窗命中条件后才分配新 ID。
 - 相机侧持续维护所有目标，但对下游云台控制只输出一个选中的目标。
-- 外部可以通过 `selected_target_id` 指定目标 ID；没有外部指定时，是否自动选择最高置信度目标由 `auto_select_target` 开关决定。
+- 外部可以通过 `selected_target_id` 指定目标 ID；有效 ID 被接受后默认同时向 `/control/gimbal_control_mode` 发布 `target`，让云台进入目标跟踪模式。没有外部指定时，是否自动选择最高置信度目标由 `auto_select_target` 开关决定。
 - 收到外部 `selected_target_id>0` 后，默认会把该 ID 作为种子切到 `assoc_tracker_dual` 的单目标 `AssocTracker`；`auto_select_single_tracker=true` 时，自动选中的最高置信度目标也会走同一条单目标接管路径。第一次选中后会锁定在单目标模式，后续丢失/重捕获都按单目标 `AssocTracker` 逻辑处理，不再回到多目标自动选择，直到收到 `reset_multi_select`。
 
 ## 与旧 assoc 单目标流程的关系
@@ -113,6 +113,10 @@ std_msgs/Int32
 ```bash
 rostopic pub -1 /tracker_long/selected_target_id std_msgs/Int32 "data: 3"
 ```
+
+目标 ID 有效并被 tracker 接受后，默认还会向 `/control/gimbal_control_mode`
+发布 `std_msgs/String("target")`。可用
+`switch_gimbal_to_target_on_external_selection:=false` 关闭这一行为。
 
 重置回多目标选择状态：
 
@@ -290,6 +294,11 @@ error_x     目标中心相对画面中心的横向脱靶量，映射到 target_
 error_y     目标中心相对画面中心的纵向脱靶量，映射到 target_error_height
 ```
 
+`tracks`、`track_count`、`targets` 和 `target_count` 共用发布门控：当前
+跟踪链中至少有一个目标满足 `age >= multi_target_publish_min_age_frames`，
+并且该目标在当前帧成功匹配、没有 miss，才发布整组多目标信息。默认门限为
+5 帧；设为 `0` 可关闭门控并恢复逐帧发布。
+
 ## target_error_internal 格式
 
 `target_error_internal` 类型为 `geometry_msgs/Quaternion`，沿用旧约定：
@@ -385,6 +394,7 @@ yolo_infer_h                  推理高度
 
 ```text
 enable_selected_target_topic  是否订阅 selected_target_id
+switch_gimbal_to_target_on_external_selection 外部 ID 被接受后是否请求云台 target 模式
 auto_select_target            无外部 ID 时是否自动选择
 auto_select_target_topic      运行时自动选择开关输入话题
 auto_select_target_state_topic 自动选择开关状态输出话题
@@ -403,6 +413,7 @@ selected_target_single_tracker_detection_mode selected/all/all_after_lock，默�
 
 ```text
 max_tracks                    最大正式目标数
+multi_target_publish_min_age_frames 多目标信息发布所需的最小目标存活帧数，默认 5，0 表示关闭
 max_candidates                最大候选目标数
 new_track_iou_thresh          抑制重复建新 ID 的 IoU 阈值
 candidate_max_idle            候选目标未命中后保留帧数

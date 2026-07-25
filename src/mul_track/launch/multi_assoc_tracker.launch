@@ -139,6 +139,7 @@
     <arg name="selected_target_id_topic" default="selected_target_id" />
     <arg name="selected_target_id_state_topic" default="selected_target_id_state" />
     <arg name="enable_selected_target_topic" default="true" />
+    <arg name="switch_gimbal_to_target_on_external_selection" default="true" />
     <arg name="auto_select_target" default="true" />
     <arg name="auto_select_target_topic" default="auto_select_target" />
     <arg name="auto_select_target_state_topic" default="auto_select_target_state" />
@@ -156,6 +157,7 @@
     <arg name="target_count_topic" default="target_count" />
     <arg name="tracks_topic" default="tracks" />
     <arg name="track_count_topic" default="track_count" />
+    <arg name="multi_target_publish_min_age_frames" default="5" />
 
     <arg name="hist_h_bins" default="16" />
     <arg name="hist_s_bins" default="16" />
@@ -303,6 +305,8 @@
             <param name="selected_target_id_topic" value="$(arg selected_target_id_topic)" />
             <param name="selected_target_id_state_topic" value="$(arg selected_target_id_state_topic)" />
             <param name="enable_selected_target_topic" value="$(arg enable_selected_target_topic)" />
+            <param name="gimbal_control_mode_topic" value="$(arg gimbal_control_mode_topic)" />
+            <param name="switch_gimbal_to_target_on_external_selection" value="$(arg switch_gimbal_to_target_on_external_selection)" />
             <param name="auto_select_target" value="$(arg auto_select_target)" />
             <param name="auto_select_target_topic" value="$(arg auto_select_target_topic)" />
             <param name="auto_select_target_state_topic" value="$(arg auto_select_target_state_topic)" />
@@ -320,6 +324,7 @@
             <param name="target_count_topic" value="$(arg target_count_topic)" />
             <param name="tracks_topic" value="$(arg tracks_topic)" />
             <param name="track_count_topic" value="$(arg track_count_topic)" />
+            <param name="multi_target_publish_min_age_frames" value="$(arg multi_target_publish_min_age_frames)" />
 
             <param name="hist_h_bins" value="$(arg hist_h_bins)" />
             <param name="hist_s_bins" value="$(arg hist_s_bins)" />

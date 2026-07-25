@@ -1,0 +1,457 @@
+{
+  "input": "/home/ubuntu/catkin_ws/src/out_problem/6e25866997f52d3273a23aced5f79091_raw.mp4",
+  "output": "/home/ubuntu/catkin_ws/src/out_problem/tracking_results_launch/6e25866997f52d3273a23aced5f79091_raw_yolov5_6.5w_before_fix.mp4",
+  "width": 1280,
+  "height": 704,
+  "fps": 60.0,
+  "expected_frames": 1952,
+  "processed_frames": 1952,
+  "elapsed_seconds": 48.93413840499943,
+  "source": "reconstructed exact pre-fix core and cached YOLO detections",
+  "weights": "/home/ubuntu/catkin_ws/src/yolov5_ros/yolov5s_best_6.5w_1280_int8.engine",
+  "state_counts": {
+    "INITIALIZING": 520,
+    "TRACKING": 1112,
+    "LOST": 320
+  },
+  "control_counts": {
+    "STOP": 818,
+    "INIT": 135,
+    "VALID": 999
+  },
+  "state_transitions": [
+    {
+      "frame": 0,
+      "time": 0.0,
+      "state": "INITIALIZING"
+    },
+    {
+      "frame": 115,
+      "time": 1.9166666666666667,
+      "state": "TRACKING"
+    },
+    {
+      "frame": 136,
+      "time": 2.2666666666666666,
+      "state": "LOST"
+    },
+    {
+      "frame": 176,
+      "time": 2.933333333333333,
+      "state": "INITIALIZING"
+    },
+    {
+      "frame": 233,
+      "time": 3.8833333333333333,
+      "state": "TRACKING"
+    },
+    {
+      "frame": 316,
+      "time": 5.266666666666667,
+      "state": "LOST"
+    },
+    {
+      "frame": 356,
+      "time": 5.933333333333334,
+      "state": "INITIALIZING"
+    },
+    {
+      "frame": 479,
+      "time": 7.983333333333333,
+      "state": "TRACKING"
+    },
+    {
+      "frame": 497,
+      "time": 8.283333333333333,
+      "state": "LOST"
+    },
+    {
+      "frame": 537,
+      "time": 8.95,
+      "state": "INITIALIZING"
+    },
+    {
+      "frame": 550,
+      "time": 9.166666666666666,
+      "state": "TRACKING"
+    },
+    {
+      "frame": 835,
+      "time": 13.916666666666666,
+      "state": "LOST"
+    },
+    {
+      "frame": 875,
+      "time": 14.583333333333334,
+      "state": "INITIALIZING"
+    },
+    {
+      "frame": 881,
+      "time": 14.683333333333334,
+      "state": "TRACKING"
+    },
+    {
+      "frame": 907,
+      "time": 15.116666666666667,
+      "state": "LOST"
+    },
+    {
+      "frame": 947,
+      "time": 15.783333333333333,
+      "state": "INITIALIZING"
+    },
+    {
+      "frame": 953,
+      "time": 15.883333333333333,
+      "state": "TRACKING"
+    },
+    {
+      "frame": 974,
+      "time": 16.233333333333334,
+      "state": "LOST"
+    },
+    {
+      "frame": 1014,
+      "time": 16.9,
+      "state": "INITIALIZING"
+    },
+    {
+      "frame": 1020,
+      "time": 17.0,
+      "state": "TRACKING"
+    },
+    {
+      "frame": 1102,
+      "time": 18.366666666666667,
+      "state": "LOST"
+    },
+    {
+      "frame": 1142,
+      "time": 19.033333333333335,
+      "state": "INITIALIZING"
+    },
+    {
+      "frame": 1148,
+      "time": 19.133333333333333,
+      "state": "TRACKING"
+    },
+    {
+      "frame": 1724,
+      "time": 28.733333333333334,
+      "state": "LOST"
+    },
+    {
+      "frame": 1764,
+      "time": 29.4,
+      "state": "INITIALIZING"
+    }
+  ],
+  "control_transitions": [
+    {
+      "frame": 0,
+      "time": 0.0,
+      "control": "STOP"
+    },
+    {
+      "frame": 7,
+      "time": 0.11666666666666667,
+      "control": "INIT"
+    },
+    {
+      "frame": 11,
+      "time": 0.18333333333333332,
+      "control": "STOP"
+    },
+    {
+      "frame": 21,
+      "time": 0.35,
+      "control": "INIT"
+    },
+    {
+      "frame": 24,
+      "time": 0.4,
+      "control": "STOP"
+    },
+    {
+      "frame": 29,
+      "time": 0.48333333333333334,
+      "control": "INIT"
+    },
+    {
+      "frame": 38,
+      "time": 0.6333333333333333,
+      "control": "STOP"
+    },
+    {
+      "frame": 40,
+      "time": 0.6666666666666666,
+      "control": "INIT"
+    },
+    {
+      "frame": 51,
+      "time": 0.85,
+      "control": "STOP"
+    },
+    {
+      "frame": 65,
+      "time": 1.0833333333333333,
+      "control": "INIT"
+    },
+    {
+      "frame": 70,
+      "time": 1.1666666666666667,
+      "control": "STOP"
+    },
+    {
+      "frame": 71,
+      "time": 1.1833333333333333,
+      "control": "INIT"
+    },
+    {
+      "frame": 78,
+      "time": 1.3,
+      "control": "STOP"
+    },
+    {
+      "frame": 81,
+      "time": 1.35,
+      "control": "INIT"
+    },
+    {
+      "frame": 84,
+      "time": 1.4,
+      "control": "STOP"
+    },
+    {
+      "frame": 85,
+      "time": 1.4166666666666667,
+      "control": "INIT"
+    },
+    {
+      "frame": 88,
+      "time": 1.4666666666666666,
+      "control": "STOP"
+    },
+    {
+      "frame": 91,
+      "time": 1.5166666666666666,
+      "control": "INIT"
+    },
+    {
+      "frame": 97,
+      "time": 1.6166666666666667,
+      "control": "STOP"
+    },
+    {
+      "frame": 106,
+      "time": 1.7666666666666666,
+      "control": "INIT"
+    },
+    {
+      "frame": 115,
+      "time": 1.9166666666666667,
+      "control": "VALID"
+    },
+    {
+      "frame": 123,
+      "time": 2.05,
+      "control": "STOP"
+    },
+    {
+      "frame": 212,
+      "time": 3.533333333333333,
+      "control": "INIT"
+    },
+    {
+      "frame": 217,
+      "time": 3.6166666666666667,
+      "control": "STOP"
+    },
+    {
+      "frame": 225,
+      "time": 3.75,
+      "control": "INIT"
+    },
+    {
+      "frame": 233,
+      "time": 3.8833333333333333,
+      "control": "VALID"
+    },
+    {
+      "frame": 272,
+      "time": 4.533333333333333,
+      "control": "STOP"
+    },
+    {
+      "frame": 275,
+      "time": 4.583333333333333,
+      "control": "VALID"
+    },
+    {
+      "frame": 281,
+      "time": 4.683333333333334,
+      "control": "STOP"
+    },
+    {
+      "frame": 284,
+      "time": 4.733333333333333,
+      "control": "VALID"
+    },
+    {
+      "frame": 294,
+      "time": 4.9,
+      "control": "STOP"
+    },
+    {
+      "frame": 297,
+      "time": 4.95,
+      "control": "VALID"
+    },
+    {
+      "frame": 303,
+      "time": 5.05,
+      "control": "STOP"
+    },
+    {
+      "frame": 398,
+      "time": 6.633333333333334,
+      "control": "INIT"
+    },
+    {
+      "frame": 401,
+      "time": 6.683333333333334,
+      "control": "STOP"
+    },
+    {
+      "frame": 439,
+      "time": 7.316666666666666,
+      "control": "INIT"
+    },
+    {
+      "frame": 449,
+      "time": 7.483333333333333,
+      "control": "STOP"
+    },
+    {
+      "frame": 450,
+      "time": 7.5,
+      "control": "INIT"
+    },
+    {
+      "frame": 458,
+      "time": 7.633333333333334,
+      "control": "STOP"
+    },
+    {
+      "frame": 461,
+      "time": 7.683333333333334,
+      "control": "INIT"
+    },
+    {
+      "frame": 464,
+      "time": 7.733333333333333,
+      "control": "STOP"
+    },
+    {
+      "frame": 465,
+      "time": 7.75,
+      "control": "INIT"
+    },
+    {
+      "frame": 468,
+      "time": 7.8,
+      "control": "STOP"
+    },
+    {
+      "frame": 470,
+      "time": 7.833333333333333,
+      "control": "INIT"
+    },
+    {
+      "frame": 479,
+      "time": 7.983333333333333,
+      "control": "VALID"
+    },
+    {
+      "frame": 484,
+      "time": 8.066666666666666,
+      "control": "STOP"
+    },
+    {
+      "frame": 544,
+      "time": 9.066666666666666,
+      "control": "INIT"
+    },
+    {
+      "frame": 550,
+      "time": 9.166666666666666,
+      "control": "VALID"
+    },
+    {
+      "frame": 822,
+      "time": 13.7,
+      "control": "STOP"
+    },
+    {
+      "frame": 876,
+      "time": 14.6,
+      "control": "INIT"
+    },
+    {
+      "frame": 881,
+      "time": 14.683333333333334,
+      "control": "VALID"
+    },
+    {
+      "frame": 894,
+      "time": 14.9,
+      "control": "STOP"
+    },
+    {
+      "frame": 948,
+      "time": 15.8,
+      "control": "INIT"
+    },
+    {
+      "frame": 953,
+      "time": 15.883333333333333,
+      "control": "VALID"
+    },
+    {
+      "frame": 961,
+      "time": 16.016666666666666,
+      "control": "STOP"
+    },
+    {
+      "frame": 1015,
+      "time": 16.916666666666668,
+      "control": "INIT"
+    },
+    {
+      "frame": 1020,
+      "time": 17.0,
+      "control": "VALID"
+    },
+    {
+      "frame": 1089,
+      "time": 18.15,
+      "control": "STOP"
+    },
+    {
+      "frame": 1143,
+      "time": 19.05,
+      "control": "INIT"
+    },
+    {
+      "frame": 1148,
+      "time": 19.133333333333333,
+      "control": "VALID"
+    },
+    {
+      "frame": 1711,
+      "time": 28.516666666666666,
+      "control": "STOP"
+    }
+  ],
+  "manager_forwarded_messages": 1026
+}

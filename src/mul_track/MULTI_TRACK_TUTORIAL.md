@@ -438,7 +438,10 @@ rostopic pub -1 /tracker_long/selected_target_id std_msgs/Int32 "data: 0"
 如果 auto_select_target=false，tracker 不输出任何主目标，继续 heading 等待下一次 ID 指令。
 ```
 
-注意：直接用 ROS 话题只改 tracker 的选中 ID，不会帮你改地面站/云台模式。如果希望“发 ID 后自动切 target”，推荐用下面的 UDP bridge 方式。
+默认配置下，直接发布有效 ID 后，tracker 会同时向
+`/control/gimbal_control_mode` 发布 `target`，因此也会请求云台切入目标跟踪模式。
+如果启动时设置了 `switch_gimbal_to_target_on_external_selection:=false`，则只切换
+tracker 的选中 ID，不改变云台模式。
 
 ### 11.2 通过 UDP bridge 切 ID
 
@@ -488,7 +491,8 @@ UDP bridge 收到 `id>0` 后会做三件事：
 3. 把 /control/gimbal_control_mode 切到 target
 ```
 
-所以通过 UDP bridge 选择 ID，是最接近地面站实际操作的方式。
+直接 ROS 选择和 UDP bridge 选择都会请求 `target`。UDP bridge 还会显式关闭
+`/control/gimbal_auto_switch`，并向控制端返回完整确认状态。
 
 ## 12. 运行中能不能切目标
 

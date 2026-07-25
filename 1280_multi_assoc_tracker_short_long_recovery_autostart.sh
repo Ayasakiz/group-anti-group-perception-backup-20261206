@@ -10,7 +10,7 @@ ENV_SETUP="source /opt/ros/noetic/setup.bash; source ${WORKSPACE}/devel/setup.ba
 
 SHORT_WEIGHTS="${WORKSPACE}/src/yolov5_ros/xiaobaji_yolov5s_best_2k_1280_int8.engine"
 LONG_WEIGHTS="${WORKSPACE}/src/yolov5_ros/xiaobaji_yolov5s_best_2k_1280_int8.engine"
-RESULT_HOST="192.168.1.82"
+RESULT_HOST="192.168.2.2"
 
 if ! command -v tmux >/dev/null 2>&1; then
     echo "tmux is not installed. Run: sudo apt install tmux"

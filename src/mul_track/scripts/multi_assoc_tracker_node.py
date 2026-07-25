@@ -17,7 +17,14 @@ import rospy
 from cv_bridge import CvBridge
 from geometry_msgs.msg import Quaternion
 from sensor_msgs.msg import Image
-from std_msgs.msg import Bool, Float32, Float32MultiArray, Int32, MultiArrayDimension
+from std_msgs.msg import (
+    Bool,
+    Float32,
+    Float32MultiArray,
+    Int32,
+    MultiArrayDimension,
+    String,
+)
 
 try:
     from detection_msgs.msg import BoundingBoxes
@@ -474,6 +481,23 @@ class MultiAssocTrackerNode:
         self.enable_selected_target_topic = self._as_bool(
             rospy.get_param("~enable_selected_target_topic", True)
         )
+        default_gimbal_control_mode_topic = (
+            topics.control.gimbal_control_mode
+            if topics is not None
+            else "/control/gimbal_control_mode"
+        )
+        self.gimbal_control_mode_topic = str(
+            rospy.get_param(
+                "~gimbal_control_mode_topic",
+                default_gimbal_control_mode_topic,
+            )
+        )
+        self.switch_gimbal_to_target_on_external_selection = self._as_bool(
+            rospy.get_param(
+                "~switch_gimbal_to_target_on_external_selection",
+                True,
+            )
+        )
         self.auto_select_target_topic = str(
             rospy.get_param("~auto_select_target_topic", "auto_select_target")
         )
@@ -493,6 +517,10 @@ class MultiAssocTrackerNode:
         self.track_count_topic = str(rospy.get_param("~track_count_topic", "track_count"))
         self.targets_topic = str(rospy.get_param("~targets_topic", "targets"))
         self.target_count_topic = str(rospy.get_param("~target_count_topic", "target_count"))
+        self.multi_target_publish_min_age_frames = max(
+            0,
+            int(rospy.get_param("~multi_target_publish_min_age_frames", 5)),
+        )
         self.publish_targets = self._as_bool(rospy.get_param("~publish_targets", True))
         self.auto_select_target = self._as_bool(
             rospy.get_param("~auto_select_target", True)
@@ -578,6 +606,16 @@ class MultiAssocTrackerNode:
                 latch=True,
             )
             if self.selected_target_id_state_topic
+            else None
+        )
+        self.pub_gimbal_control_mode = (
+            rospy.Publisher(
+                self.gimbal_control_mode_topic,
+                String,
+                queue_size=1,
+            )
+            if self.switch_gimbal_to_target_on_external_selection
+            and self.gimbal_control_mode_topic
             else None
         )
         self.pub_auto_select_target_state = (
@@ -1029,6 +1067,7 @@ class MultiAssocTrackerNode:
         rospy.loginfo("[MultiAssocTracker] requested target id -> %d", requested_id)
         self.target_error_frame_locker.reset()
         self._publish_selected_target_id_state()
+        self._request_gimbal_target_mode(requested_id)
 
     def _cb_auto_select_target(self, msg: Bool) -> None:
         enabled = bool(msg.data)
@@ -1652,6 +1691,15 @@ class MultiAssocTrackerNode:
         snapshot: List[Dict[str, object]],
         img_wh: Optional[Tuple[int, int]] = None,
     ) -> None:
+        min_age = int(self.multi_target_publish_min_age_frames)
+        if min_age > 0 and not any(
+            int(item.get("age", 0)) >= min_age
+            and int(item.get("missed_streak", 0)) == 0
+            and int(item.get("last_match_idx", -1)) >= 0
+            for item in snapshot
+        ):
+            return
+
         msg = Float32MultiArray()
         flat: List[float] = []
         for item in snapshot:
@@ -1804,6 +1852,16 @@ class MultiAssocTrackerNode:
             return
         value = int(self.active_target_id if resolved_id is None else resolved_id)
         self.pub_selected_target_id_state.publish(Int32(data=value))
+
+    def _request_gimbal_target_mode(self, target_id: int) -> None:
+        if self.pub_gimbal_control_mode is None:
+            return
+        self.pub_gimbal_control_mode.publish(String(data="target"))
+        rospy.loginfo(
+            "[MultiAssocTracker] requested gimbal target mode for external target id %d -> %s",
+            int(target_id),
+            self.gimbal_control_mode_topic,
+        )
 
     def _publish_auto_select_target_state(self) -> None:
         if self.pub_auto_select_target_state is None:

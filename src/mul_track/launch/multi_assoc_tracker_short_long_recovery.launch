@@ -23,6 +23,8 @@
     <arg name="publish_result_image" default="false" />
     <arg name="stream_result_h264" default="false" />
     <arg name="result_stream_host" default="127.0.0.1" />
+    <arg name="switch_gimbal_to_target_on_external_selection" default="true" />
+    <arg name="multi_target_publish_min_age_frames" default="10" />
 
     <arg name="status_source" default="tracks" />
     <arg name="short_stable_frames" default="10" />
@@ -51,6 +53,8 @@
             <arg name="publish_result_image" value="$(arg publish_result_image)" />
             <arg name="stream_result_h264" value="$(arg stream_result_h264)" />
             <arg name="result_stream_host" value="$(arg result_stream_host)" />
+            <arg name="switch_gimbal_to_target_on_external_selection" value="$(arg switch_gimbal_to_target_on_external_selection)" />
+            <arg name="multi_target_publish_min_age_frames" value="$(arg multi_target_publish_min_age_frames)" />
         </include>
     </group>
 
@@ -73,6 +77,8 @@
             <arg name="publish_result_image" value="$(arg publish_result_image)" />
             <arg name="stream_result_h264" value="$(arg stream_result_h264)" />
             <arg name="result_stream_host" value="$(arg result_stream_host)" />
+            <arg name="switch_gimbal_to_target_on_external_selection" value="$(arg switch_gimbal_to_target_on_external_selection)" />
+            <arg name="multi_target_publish_min_age_frames" value="$(arg multi_target_publish_min_age_frames)" />
         </include>
     </group>
 

@@ -1,0 +1,122 @@
+{
+  "input": "/home/ubuntu/catkin_ws/src/out_problem/277918da928c499003572ee703b6158e_raw.mp4",
+  "output": "/home/ubuntu/catkin_ws/src/out_problem/tracking_results_launch/277918da928c499003572ee703b6158e_raw_yolov5_6.5w_before_fix.mp4",
+  "width": 1280,
+  "height": 704,
+  "fps": 60.0,
+  "expected_frames": 833,
+  "processed_frames": 833,
+  "elapsed_seconds": 22.07800375500028,
+  "source": "reconstructed exact pre-fix core and cached YOLO detections",
+  "weights": "/home/ubuntu/catkin_ws/src/yolov5_ros/yolov5s_best_6.5w_1280_int8.engine",
+  "state_counts": {
+    "INITIALIZING": 144,
+    "TRACKING": 569,
+    "LOST": 120
+  },
+  "control_counts": {
+    "INIT": 15,
+    "VALID": 530,
+    "STOP": 288
+  },
+  "state_transitions": [
+    {
+      "frame": 0,
+      "time": 0.0,
+      "state": "INITIALIZING"
+    },
+    {
+      "frame": 5,
+      "time": 0.08333333333333333,
+      "state": "TRACKING"
+    },
+    {
+      "frame": 124,
+      "time": 2.066666666666667,
+      "state": "LOST"
+    },
+    {
+      "frame": 164,
+      "time": 2.7333333333333334,
+      "state": "INITIALIZING"
+    },
+    {
+      "frame": 170,
+      "time": 2.8333333333333335,
+      "state": "TRACKING"
+    },
+    {
+      "frame": 279,
+      "time": 4.65,
+      "state": "LOST"
+    },
+    {
+      "frame": 319,
+      "time": 5.316666666666666,
+      "state": "INITIALIZING"
+    },
+    {
+      "frame": 325,
+      "time": 5.416666666666667,
+      "state": "TRACKING"
+    },
+    {
+      "frame": 666,
+      "time": 11.1,
+      "state": "LOST"
+    },
+    {
+      "frame": 706,
+      "time": 11.766666666666667,
+      "state": "INITIALIZING"
+    }
+  ],
+  "control_transitions": [
+    {
+      "frame": 0,
+      "time": 0.0,
+      "control": "INIT"
+    },
+    {
+      "frame": 5,
+      "time": 0.08333333333333333,
+      "control": "VALID"
+    },
+    {
+      "frame": 111,
+      "time": 1.85,
+      "control": "STOP"
+    },
+    {
+      "frame": 165,
+      "time": 2.75,
+      "control": "INIT"
+    },
+    {
+      "frame": 170,
+      "time": 2.8333333333333335,
+      "control": "VALID"
+    },
+    {
+      "frame": 266,
+      "time": 4.433333333333334,
+      "control": "STOP"
+    },
+    {
+      "frame": 320,
+      "time": 5.333333333333333,
+      "control": "INIT"
+    },
+    {
+      "frame": 325,
+      "time": 5.416666666666667,
+      "control": "VALID"
+    },
+    {
+      "frame": 653,
+      "time": 10.883333333333333,
+      "control": "STOP"
+    }
+  ],
+  "manager_forwarded_messages": 533
+}

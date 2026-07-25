@@ -49,6 +49,12 @@ error_x     目标中心相对画面中心的横向脱靶量。
 error_y     目标中心相对画面中心的纵向脱靶量。
 ```
 
+发布前会检查当前跟踪链：至少一个目标满足
+`age >= multi_target_publish_min_age_frames`，且该目标在当前帧没有 miss，
+才会发布 `tracks`、`track_count`、`targets` 和 `target_count`。默认
+门限为 5 帧，设置为 `0` 可关闭该门控。门限使用总存活帧数 `age`，不要求
+连续命中达到该帧数。
+
 解析方式：
 
 ```text
@@ -172,6 +178,11 @@ data : 要选择的目标 ID，必须 > 0
 ```bash
 rostopic pub -1 /tracker_long/selected_target_id std_msgs/Int32 "data: 3"
 ```
+
+有效 ID 被 tracker 接受后，默认会同时向 `/control/gimbal_control_mode` 发布
+`std_msgs/String("target")`，因此决策程序不需要再单独发送云台模式命令。
+如需只选 ID 而不切换云台，可在 launch 中设置
+`switch_gimbal_to_target_on_external_selection:=false`。
 
 建议决策程序只选择 `tracks` 中 `state=1` 的目标，即 `TRACKING` 状态目标。
 
