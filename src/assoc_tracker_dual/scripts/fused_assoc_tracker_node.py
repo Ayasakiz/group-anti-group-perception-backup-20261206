@@ -650,6 +650,7 @@ class FusedAssocTrackerNode:
             writer.push(bgr.copy())
 
         detections: List[Detection] = []
+        classifier_dropped: List[Detection] = []
 
         if effective_detection:
             if not self._ensure_model_loaded():
@@ -679,6 +680,8 @@ class FusedAssocTrackerNode:
                         label, _conf = self.classifier.predict(crop)
                         if label == "baji":
                             filtered.append(d)  # enemy, keep for tracking
+                        else:
+                            classifier_dropped.append(d)  # friendly/ours, draw red only
                     except Exception:
                         filtered.append(d)  # classification error, keep
                 elapsed_ms = (time.time() - t_cls) * 1000
@@ -741,13 +744,14 @@ class FusedAssocTrackerNode:
             self._publish_result_image(
                 bgr,
                 detections,
+                classifier_dropped,
                 output_box,
                 state,
                 match_idx,
                 measurement_valid,
             )
         elif effective_detection:
-            self._publish_detection_overlay_image(bgr, detections)
+            self._publish_detection_overlay_image(bgr, detections, classifier_dropped)
         else:
             self._publish_passthrough_image(bgr)
 
@@ -864,6 +868,7 @@ class FusedAssocTrackerNode:
         self,
         bgr: np.ndarray,
         detections: List[Detection],
+        classifier_dropped: List[Detection],
         box: Optional[Tuple[float, float, float, float]],
         state: TrackerState,
         match_idx: int,
@@ -876,6 +881,7 @@ class FusedAssocTrackerNode:
                 "tracking",
                 bgr,
                 detections,
+                classifier_dropped,
                 box,
                 state,
                 match_idx,
@@ -883,10 +889,15 @@ class FusedAssocTrackerNode:
             )
         )
 
-    def _publish_detection_overlay_image(self, bgr: np.ndarray, detections: List[Detection]) -> None:
+    def _publish_detection_overlay_image(
+        self,
+        bgr: np.ndarray,
+        detections: List[Detection],
+        classifier_dropped: List[Detection],
+    ) -> None:
         if not self._has_result_output():
             return
-        self._submit_result_task(("detections", bgr, detections))
+        self._submit_result_task(("detections", bgr, detections, classifier_dropped))
 
     def _publish_passthrough_image(self, bgr: np.ndarray) -> None:
         if not self._has_result_output():
@@ -1004,8 +1015,13 @@ class FusedAssocTrackerNode:
             return
         mode = task[0]
         if mode == "tracking":
-            _, bgr, detections, box, state, match_idx, measurement_valid = task
+            _, bgr, detections, classifier_dropped, box, state, match_idx, measurement_valid = task
             img, scale_x, scale_y = self._make_result_canvas(bgr)
+            for det in classifier_dropped:
+                pt1, pt2 = self._scaled_rect(
+                    det.xmin, det.ymin, det.xmax, det.ymax, scale_x, scale_y
+                )
+                cv2.rectangle(img, pt1, pt2, (0, 0, 255), 2)
             for i, det in enumerate(detections):
                 color = (255, 255, 255)
                 if i == match_idx and state == TrackerState.TRACKING:
@@ -1043,8 +1059,13 @@ class FusedAssocTrackerNode:
             self._publish_rendered_result_image(img)
             return
         if mode == "detections":
-            _, bgr, detections = task
+            _, bgr, detections, classifier_dropped = task
             img, scale_x, scale_y = self._make_result_canvas(bgr)
+            for det in classifier_dropped:
+                pt1, pt2 = self._scaled_rect(
+                    det.xmin, det.ymin, det.xmax, det.ymax, scale_x, scale_y
+                )
+                cv2.rectangle(img, pt1, pt2, (0, 0, 255), 2)
             for det in detections:
                 pt1, pt2 = self._scaled_rect(
                     det.xmin, det.ymin, det.xmax, det.ymax, scale_x, scale_y
