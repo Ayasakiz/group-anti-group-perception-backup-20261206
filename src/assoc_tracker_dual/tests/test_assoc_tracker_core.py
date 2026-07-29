@@ -3,6 +3,7 @@
 import os
 import sys
 import unittest
+from dataclasses import fields
 
 import cv2
 import numpy as np
@@ -18,11 +19,38 @@ from assoc_tracker_core import (  # noqa: E402
     Detection,
     TrackerState,
     compute_hs_hist,
+    load_tracker_params,
     tracking_measurement_is_valid,
 )
 
 
 class AssocTrackerCoreTest(unittest.TestCase):
+    def test_shared_param_loader_covers_every_dataclass_field(self):
+        requested = []
+        overrides = {
+            "~hist_s_min": "31",
+            "~tracking_far_candidate_enable": "true",
+            "~tracking_switch_candidate_dist_abs_min": "245.5",
+        }
+
+        def get_param(name, default):
+            requested.append(name)
+            return overrides.get(name, default)
+
+        params = load_tracker_params(get_param, AssocParams())
+        expected = {
+            "~%s" % {"s_min": "hist_s_min", "v_min": "hist_v_min", "v_max": "hist_v_max"}.get(
+                item.name,
+                item.name,
+            )
+            for item in fields(AssocParams)
+        }
+
+        self.assertEqual(set(requested), expected)
+        self.assertEqual(params.s_min, 31)
+        self.assertTrue(params.tracking_far_candidate_enable)
+        self.assertAlmostEqual(params.tracking_switch_candidate_dist_abs_min, 245.5)
+
     def test_control_measurement_expires_before_tracker_identity(self):
         self.assertTrue(
             tracking_measurement_is_valid(TrackerState.TRACKING, True, 0, 5)

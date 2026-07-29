@@ -60,6 +60,7 @@ from assoc_tracker_core import (
     AssocTracker,
     Detection,
     TrackerState,
+    load_tracker_params,
     tracking_measurement_is_valid,
 )
 from integrated_two_stage_detector_node import EmbeddedYolo, _load_yolov5_modules
@@ -408,17 +409,22 @@ class FusedAssocTrackerNode:
 
         # --- Classifier for friend/foe identification ---
         self.classifier_enable = self._as_bool(rospy.get_param("~classifier_enable", False))
+        self.classifier_type = str(rospy.get_param("~classifier_type", "mobilenet"))
         self.classifier_model_path = rospy.get_param(
             "~classifier_model_path",
-            "/home/ubuntu/catkin_ws/src/classifier/models/drone_classifier_tree.pkl",
+            "/home/ubuntu/catkin_ws/src/classifier/models/drone_classifier_tree.npz",
         )
         self.classifier = None
         if self.classifier_enable and DroneClassifier is not None:
             try:
-                self.classifier = DroneClassifier(model_path=self.classifier_model_path)
+                self.classifier = DroneClassifier(
+                    model_path=self.classifier_model_path,
+                    classifier_type=self.classifier_type,
+                )
                 rospy.loginfo(
-                    "[FusedAssocTracker(%s)] Classifier loaded: %s",
+                    "[FusedAssocTracker(%s)] Classifier loaded: type=%s path=%s",
                     self.cam_tag,
+                    self.classifier_type,
                     self.classifier_model_path,
                 )
             except Exception as exc:
@@ -469,102 +475,7 @@ class FusedAssocTrackerNode:
         return rospy.Publisher(topic, Float32, queue_size=1)
 
     def _load_tracker_params(self) -> AssocParams:
-        p = AssocParams()
-        p.hist_h_bins = int(rospy.get_param("~hist_h_bins", p.hist_h_bins))
-        p.hist_s_bins = int(rospy.get_param("~hist_s_bins", p.hist_s_bins))
-        p.hist_inner_ratio = float(rospy.get_param("~hist_inner_ratio", p.hist_inner_ratio))
-        p.s_min = int(rospy.get_param("~hist_s_min", p.s_min))
-        p.v_min = int(rospy.get_param("~hist_v_min", p.v_min))
-        p.v_max = int(rospy.get_param("~hist_v_max", p.v_max))
-        p.gate_dist_ratio = float(rospy.get_param("~gate_dist_ratio", p.gate_dist_ratio))
-        p.gate_dist_abs_min = float(rospy.get_param("~gate_dist_abs_min", p.gate_dist_abs_min))
-        p.gate_area_ratio_min = float(rospy.get_param("~gate_area_ratio_min", p.gate_area_ratio_min))
-        p.gate_area_ratio_max = float(rospy.get_param("~gate_area_ratio_max", p.gate_area_ratio_max))
-        p.gate_iou_min = float(rospy.get_param("~gate_iou_min", p.gate_iou_min))
-        p.gate_hist_dist = float(rospy.get_param("~gate_hist_dist", p.gate_hist_dist))
-        p.w_dist = float(rospy.get_param("~w_dist", p.w_dist))
-        p.w_area = float(rospy.get_param("~w_area", p.w_area))
-        p.w_hist = float(rospy.get_param("~w_hist", p.w_hist))
-        p.w_iou = float(rospy.get_param("~w_iou", p.w_iou))
-        p.box_blend_alpha = float(rospy.get_param("~box_blend_alpha", p.box_blend_alpha))
-        p.hist_blend_beta = float(rospy.get_param("~hist_blend_beta", p.hist_blend_beta))
-        p.hist_update_cost_th = float(rospy.get_param("~hist_update_cost_th", p.hist_update_cost_th))
-        p.init_confirm_frames = int(rospy.get_param("~init_confirm_frames", p.init_confirm_frames))
-        p.init_window_size = int(rospy.get_param("~init_window_size", p.init_window_size))
-        p.init_required_hits = int(rospy.get_param("~init_required_hits", p.init_required_hits))
-        p.max_missed_tracking = int(rospy.get_param("~max_missed_tracking", p.max_missed_tracking))
-        p.max_lost_frames = int(rospy.get_param("~max_lost_frames", p.max_lost_frames))
-        p.lost_gate_inflate = float(rospy.get_param("~lost_gate_inflate", p.lost_gate_inflate))
-        p.lost_gate_iou_min = float(rospy.get_param("~lost_gate_iou_min", p.lost_gate_iou_min))
-        p.lost_reacquire_confirm_frames = int(
-            rospy.get_param("~lost_reacquire_confirm_frames", p.lost_reacquire_confirm_frames)
-        )
-        p.lost_reacquire_iou_min = float(
-            rospy.get_param("~lost_reacquire_iou_min", p.lost_reacquire_iou_min)
-        )
-        p.miss_retry_inflate = float(rospy.get_param("~miss_retry_inflate", p.miss_retry_inflate))
-        p.tracking_switch_confirm_frames = int(
-            rospy.get_param(
-                "~tracking_switch_confirm_frames",
-                p.tracking_switch_confirm_frames,
-            )
-        )
-        p.tracking_switch_dist_ratio = float(
-            rospy.get_param("~tracking_switch_dist_ratio", p.tracking_switch_dist_ratio)
-        )
-        p.tracking_switch_dist_abs_min = float(
-            rospy.get_param(
-                "~tracking_switch_dist_abs_min",
-                p.tracking_switch_dist_abs_min,
-            )
-        )
-        p.tracking_switch_iou_min = float(
-            rospy.get_param("~tracking_switch_iou_min", p.tracking_switch_iou_min)
-        )
-        p.tracking_switch_candidate_iou_min = float(
-            rospy.get_param(
-                "~tracking_switch_candidate_iou_min",
-                p.tracking_switch_candidate_iou_min,
-            )
-        )
-        p.tracking_switch_candidate_dist_ratio = float(
-            rospy.get_param(
-                "~tracking_switch_candidate_dist_ratio",
-                p.tracking_switch_candidate_dist_ratio,
-            )
-        )
-        p.tracking_switch_candidate_dist_abs_min = float(
-            rospy.get_param(
-                "~tracking_switch_candidate_dist_abs_min",
-                p.tracking_switch_candidate_dist_abs_min,
-            )
-        )
-        p.tracking_far_candidate_enable = self._as_bool(
-            rospy.get_param(
-                "~tracking_far_candidate_enable",
-                p.tracking_far_candidate_enable,
-            )
-        )
-        p.tracking_far_candidate_conf_min = float(
-            rospy.get_param(
-                "~tracking_far_candidate_conf_min",
-                p.tracking_far_candidate_conf_min,
-            )
-        )
-        p.tracking_far_candidate_hist_dist = float(
-            rospy.get_param(
-                "~tracking_far_candidate_hist_dist",
-                p.tracking_far_candidate_hist_dist,
-            )
-        )
-        p.init_strategy = str(rospy.get_param("~init_strategy", p.init_strategy))
-        p.init_conf_threshold = float(rospy.get_param("~init_conf_threshold", p.init_conf_threshold))
-        p.init_candidate_max_missed = int(
-            rospy.get_param("~init_candidate_max_missed", p.init_candidate_max_missed)
-        )
-        p.use_velocity = self._as_bool(rospy.get_param("~use_velocity", p.use_velocity))
-        p.velocity_lr = float(rospy.get_param("~velocity_lr", p.velocity_lr))
-        return p
+        return load_tracker_params(rospy.get_param, AssocParams())
 
     def _effective_detection_enabled(self) -> bool:
         return bool(self.detection_enabled) and bool(self.route_enabled)
@@ -663,18 +574,27 @@ class FusedAssocTrackerNode:
                 return
             detections = self._detections_to_assoc(det, bgr.shape[:2])
 
-            # --- Classifier filter: keep only enemy (baji), filter out friendly (ours) ---
+            # --- Classifier filter: keep enemy (baji), filter out friendly (ours) ---
+            # mobilenet 模式下，面积 < 300 的框全部保留不做分类
             if self.classifier is not None and detections:
                 t_cls = time.time()
                 filtered: List[Detection] = []
+                is_mobilenet = (self.classifier_type == "mobilenet")
+                small_kept = 0
                 for d in detections:
+                    area = (d.xmax - d.xmin) * (d.ymax - d.ymin)
+                    # mobilenet: 小框直接保留不分类
+                    if is_mobilenet and area < 300.0:
+                        filtered.append(d)
+                        small_kept += 1
+                        continue
                     try:
                         x1 = int(max(0, d.xmin))
                         y1 = int(max(0, d.ymin))
                         x2 = int(min(bgr.shape[1], d.xmax))
                         y2 = int(min(bgr.shape[0], d.ymax))
                         if x2 <= x1 or y2 <= y1:
-                            filtered.append(d)  # invalid crop, keep
+                            filtered.append(d)
                             continue
                         crop = bgr[y1:y2, x1:x2]
                         label, _conf = self.classifier.predict(crop)
@@ -688,13 +608,16 @@ class FusedAssocTrackerNode:
                 n_total = len(detections)
                 n_kept = len(filtered)
                 n_dropped = n_total - n_kept
-                if n_dropped > 0:
+                if n_dropped > 0 or small_kept > 0:
                     rospy.loginfo_throttle(
                         1.0,
-                        "[Classifier(%s)] dropped %d ours, kept %d baji of %d dets (%.1f ms)",
+                        "[Classifier(%s)] type=%s kept %d (small=%d baji=%d) dropped %d ours of %d dets (%.1f ms)",
                         self.cam_tag,
-                        n_dropped,
+                        self.classifier_type,
                         n_kept,
+                        small_kept,
+                        n_kept - small_kept,
+                        n_dropped,
                         n_total,
                         elapsed_ms,
                     )

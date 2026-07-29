@@ -1,0 +1,8 @@
+prefix=/home/ubuntu/catkin_ws/devel
+
+Name: mobilenet
+Description: Description of mobilenet
+Version: 0.0.1
+Cflags: 
+Libs: -L${prefix}/lib 
+Requires: 

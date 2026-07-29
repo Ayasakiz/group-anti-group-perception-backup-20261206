@@ -1,0 +1,106 @@
+<launch>
+    <!--
+      Complete opt-in stack:
+        short multi tracker + long multi tracker + one camera_manager + recovery policy.
+
+      Existing launch/scripts are included without modification. The two route
+      outputs are remapped back to camera_manager's internal error topics.
+    -->
+    <arg name="short_image_topic" default="/camera0/camera_node/image_raw" />
+    <arg name="long_image_topic" default="/camera1/camera_node/image_raw" />
+    <arg name="short_yolo_weights" default="/home/ubuntu/catkin_ws/src/yolov5_ros/xiaobaji_yolov5s_best_2k_1280_int8.engine" />
+    <arg name="long_yolo_weights" default="/home/ubuntu/catkin_ws/src/yolov5_ros/xiaobaji_yolov5s_best_2k_1280_int8.engine" />
+    <arg name="yolo_data" default="$(find yolov5_ros)/data.yaml" />
+    <arg name="short_yolo_conf" default="0.3" />
+    <arg name="long_yolo_conf" default="0.3" />
+    <arg name="yolo_device" default="0" />
+    <arg name="start_short_detector" default="true" />
+    <arg name="start_long_detector" default="true" />
+    <arg name="start_short_tracker" default="true" />
+    <arg name="start_long_tracker" default="true" />
+    <arg name="initial_tracking_enable" default="true" />
+    <arg name="initial_detection_enable" default="true" />
+    <arg name="publish_result_image" default="false" />
+    <arg name="stream_result_h264" default="false" />
+    <arg name="result_stream_host" default="127.0.0.1" />
+    <arg name="switch_gimbal_to_target_on_external_selection" default="false" />
+    <arg name="multi_target_publish_min_age_frames" default="10" />
+
+    <arg name="status_source" default="tracks" />
+    <arg name="short_stable_frames" default="10" />
+    <arg name="short_stable_sec" default="0.5" />
+    <arg name="long_lost_confirm_frames" default="5" />
+    <arg name="long_lost_confirm_sec" default="0.3" />
+    <arg name="long_startup_grace_sec" default="2.0" />
+    <arg name="route_timeout_sec" default="1.0" />
+
+    <group>
+        <remap from="/gimbal/target_error" to="/tracker_short/target_error_internal" />
+        <include file="$(find assoc_tracker_dual)/launch/multi_assoc_tracker.launch">
+            <arg name="single_camera" value="short" />
+            <arg name="use_manager" value="false" />
+            <arg name="start_detector" value="$(arg start_short_detector)" />
+            <arg name="start_tracker" value="$(arg start_short_tracker)" />
+            <arg name="image_topic" value="$(arg short_image_topic)" />
+            <arg name="yolo_weights" value="$(arg short_yolo_weights)" />
+            <arg name="yolo_data" value="$(arg yolo_data)" />
+            <arg name="yolo_conf" value="$(arg short_yolo_conf)" />
+            <arg name="yolo_device" value="$(arg yolo_device)" />
+            <arg name="tracking_enable_topic" value="/tracker_short/enable" />
+            <arg name="tracking_state_topic" value="" />
+            <arg name="initial_tracking_enable" value="$(arg initial_tracking_enable)" />
+            <arg name="initial_detection_enable" value="$(arg initial_detection_enable)" />
+            <arg name="publish_result_image" value="$(arg publish_result_image)" />
+            <arg name="stream_result_h264" value="$(arg stream_result_h264)" />
+            <arg name="result_stream_host" value="$(arg result_stream_host)" />
+            <arg name="switch_gimbal_to_target_on_external_selection" value="$(arg switch_gimbal_to_target_on_external_selection)" />
+            <arg name="multi_target_publish_min_age_frames" value="$(arg multi_target_publish_min_age_frames)" />
+        </include>
+    </group>
+
+    <group>
+        <remap from="/gimbal/target_error" to="/tracker_long/target_error_internal" />
+        <include file="$(find assoc_tracker_dual)/launch/multi_assoc_tracker.launch">
+            <arg name="single_camera" value="long" />
+            <arg name="use_manager" value="false" />
+            <arg name="start_detector" value="$(arg start_long_detector)" />
+            <arg name="start_tracker" value="$(arg start_long_tracker)" />
+            <arg name="image_topic" value="$(arg long_image_topic)" />
+            <arg name="yolo_weights" value="$(arg long_yolo_weights)" />
+            <arg name="yolo_data" value="$(arg yolo_data)" />
+            <arg name="yolo_conf" value="$(arg long_yolo_conf)" />
+            <arg name="yolo_device" value="$(arg yolo_device)" />
+            <arg name="tracking_enable_topic" value="/tracker_long/enable" />
+            <arg name="tracking_state_topic" value="" />
+            <arg name="initial_tracking_enable" value="$(arg initial_tracking_enable)" />
+            <arg name="initial_detection_enable" value="$(arg initial_detection_enable)" />
+            <arg name="publish_result_image" value="$(arg publish_result_image)" />
+            <arg name="stream_result_h264" value="$(arg stream_result_h264)" />
+            <arg name="result_stream_host" value="$(arg result_stream_host)" />
+            <arg name="switch_gimbal_to_target_on_external_selection" value="$(arg switch_gimbal_to_target_on_external_selection)" />
+            <arg name="multi_target_publish_min_age_frames" value="$(arg multi_target_publish_min_age_frames)" />
+        </include>
+    </group>
+
+    <!-- Reuse the existing launch to start only one camera_manager in long mode. -->
+    <include file="$(find assoc_tracker_dual)/launch/multi_assoc_tracker.launch">
+        <arg name="single_camera" value="long" />
+        <arg name="use_manager" value="true" />
+        <arg name="start_detector" value="false" />
+        <arg name="start_tracker" value="false" />
+        <arg name="initial_tracking_enable" value="$(arg initial_tracking_enable)" />
+        <arg name="initial_detection_enable" value="$(arg initial_detection_enable)" />
+    </include>
+
+    <include file="$(find assoc_tracker_dual)/launch/short_long_recovery.launch">
+        <arg name="status_source" value="$(arg status_source)" />
+        <arg name="initial_mode" value="long" />
+        <arg name="initial_tracking_enable" value="$(arg initial_tracking_enable)" />
+        <arg name="short_stable_frames" value="$(arg short_stable_frames)" />
+        <arg name="short_stable_sec" value="$(arg short_stable_sec)" />
+        <arg name="long_lost_confirm_frames" value="$(arg long_lost_confirm_frames)" />
+        <arg name="long_lost_confirm_sec" value="$(arg long_lost_confirm_sec)" />
+        <arg name="long_startup_grace_sec" value="$(arg long_startup_grace_sec)" />
+        <arg name="route_timeout_sec" value="$(arg route_timeout_sec)" />
+    </include>
+</launch>

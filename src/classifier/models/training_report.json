@@ -1,0 +1,45 @@
+{
+  "train_accuracy": 0.9440562741950713,
+  "test_accuracy": 0.9378776435045317,
+  "train_samples": 21182,
+  "test_samples": 5296,
+  "inference_time_ms": 0.076,
+  "confusion_matrix": [
+    [
+      1232,
+      166
+    ],
+    [
+      163,
+      3735
+    ]
+  ],
+  "feature_importances": {
+    "gradient_mean": 0.5245025860197167,
+    "aspect_ratio": 0.38932797402345387,
+    "gradient_std": 0.08147617155164992,
+    "elongation": 0.0033792606601935698,
+    "extent": 0.001314007744986013
+  },
+  "feature_names": [
+    "aspect_ratio",
+    "compactness",
+    "solidity",
+    "extent",
+    "elongation",
+    "contour_complexity",
+    "gradient_mean",
+    "gradient_std"
+  ],
+  "version": "v4_no_area",
+  "removed_from_v3": [
+    "area"
+  ],
+  "excluded_features": [
+    "area",
+    "intensity_mean/median/std/min/max",
+    "dark_ratio_50/80",
+    "mid_ratio",
+    "bright_ratio"
+  ]
+}

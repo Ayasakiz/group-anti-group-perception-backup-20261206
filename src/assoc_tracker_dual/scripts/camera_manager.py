@@ -616,7 +616,10 @@ class CameraManager:
         if len(data) < 9:
             return True
         try:
-            return float(data[8]) >= 0.5
+            # Single-target fused output has validity at index 8. Multi-target
+            # output keeps its established target_id at 8 and appends validity.
+            index = 9 if len(data) >= 10 else 8
+            return float(data[index]) >= 0.5
         except (TypeError, ValueError, OverflowError):
             return False
 

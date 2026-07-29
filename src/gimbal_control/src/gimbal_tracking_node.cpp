@@ -53,6 +53,9 @@ public:
                                                legacy_target_state_auto_switch_interface_enabled_(false),
                                                last_target_state_(std::numeric_limits<int>::min()),
                                                point_tracking_active_(false),
+                                               target_rearm_pending_(false),
+                                               target_mode_entered_time_(ros::Time()),
+                                               last_valid_target_error_time_(ros::Time()),
                                                last_target_error_time_(ros::Time()) {
         // 获取基础参数
         nh_.param("serial_port", serial_port_, std::string("/dev/ttyUSB0"));
@@ -178,7 +181,10 @@ public:
             auto_switch_state_pub_ = nh_.advertise<std_msgs::Bool>(auto_switch_state_topic_, 1, true);
         }
         manual_timer_ = nh_.createTimer(ros::Duration(0.02), &GimbalTrackingNode::manualTimerCallback, this);
-        target_rearm_timer_ = nh_.createTimer(ros::Duration(std::max(point_tracking_auto_rearm_delay_, 0.001)),
+        target_rearm_timer_ = nh_.createTimer(ros::Duration(std::max(
+                                                  std::max(point_tracking_restart_interval_,
+                                                           point_tracking_auto_rearm_delay_),
+                                                  0.001)),
                                               &GimbalTrackingNode::targetRearmTimerCallback,
                                               this, true, false);
         publishEnabledState();
@@ -232,8 +238,8 @@ public:
             if (!is_enabled_) {
                 stopMotionAndReset();
             } else if (control_mode_ == ControlMode::TARGET) {
-                startTargetTrackingIfReady(true);
-                scheduleTargetTrackingRearm();
+                target_mode_entered_time_ = ros::Time::now();
+                restartPointTracking();
             }
         } else {
             ROS_ERROR("Failed to open serial port: %s", serial_port_.c_str());
@@ -304,6 +310,7 @@ private:
     int target_state_target_min_value_;
     int last_target_state_;
     bool point_tracking_active_;
+    bool target_rearm_pending_;
     int point_tracking_max_x_;
     int point_tracking_max_y_;
     double point_tracking_restart_interval_;
@@ -311,6 +318,8 @@ private:
     int point_tracking_start_repeat_;
     double point_tracking_start_interval_;
     double point_tracking_rearm_gap_;
+    ros::Time target_mode_entered_time_;
+    ros::Time last_valid_target_error_time_;
     ros::Time last_target_error_time_;
     
     // PID Parameters
@@ -499,23 +508,43 @@ private:
     }
 
     void restartPointTracking() {
+        target_rearm_timer_.stop();
+        target_rearm_pending_ = false;
+        last_valid_target_error_time_ = ros::Time();
         sendStopTracking(true);
+
+        // The gimbal accepts the point-tracking command only after the stop
+        // command has settled. Keep the original startup sequence: wait for
+        // the configured gap and arm once on every real mode transition.
         if (!send_point_tracking_on_start_) {
             return;
         }
-
         ros::Duration(std::max(point_tracking_restart_interval_, 0.0)).sleep();
         startTargetTrackingIfReady(true);
     }
 
     void scheduleTargetTrackingRearm() {
-        if (point_tracking_auto_rearm_delay_ <= 0.0) {
+        if (target_rearm_pending_) {
+            return;
+        }
+
+        const double delay = std::max(
+            point_tracking_restart_interval_,
+            point_tracking_auto_rearm_delay_);
+        if (delay <= 0.0) {
+            startTargetTrackingIfReady(true);
             return;
         }
 
         target_rearm_timer_.stop();
-        target_rearm_timer_.setPeriod(ros::Duration(point_tracking_auto_rearm_delay_), true);
+        target_rearm_timer_.setPeriod(ros::Duration(delay), true);
+        target_rearm_pending_ = true;
         target_rearm_timer_.start();
+    }
+
+    void cancelTargetTrackingRearm() {
+        target_rearm_timer_.stop();
+        target_rearm_pending_ = false;
     }
 
     void sendVelocityStop() {
@@ -533,15 +562,19 @@ private:
     }
 
     void setControlMode(ControlMode mode) {
-        //if (control_mode_ == mode) {
-        //    if (mode == ControlMode::TARGET) {
-                //resetPointTrackingState();
-        //        sendStopTracking();
-        //        startTargetTrackingIfReady();
-        //    }
-        //    publishControlModeState();
-        //    return;
-        //}
+        // Ground station commands are sent in bursts for UDP reliability. A
+        // repeated mode command is an acknowledgement, not a new transition.
+        if (control_mode_ == mode) {
+            publishControlModeState();
+            if (mode == ControlMode::TARGET
+                && is_enabled_
+                && !point_tracking_active_
+                && !target_rearm_pending_
+                && !last_valid_target_error_time_.isZero()) {
+                scheduleTargetTrackingRearm();
+            }
+            return;
+        }
 
         manual_yaw_velocity_ = 0.0;
         manual_pitch_velocity_ = 0.0;
@@ -552,10 +585,10 @@ private:
         //resetPointTrackingState();
 
         if (mode == ControlMode::KEYBOARD) {
-            target_rearm_timer_.stop();
+            cancelTargetTrackingRearm();
             sendStopTracking(true);
         } else if (mode == ControlMode::HEADING) {
-            target_rearm_timer_.stop();
+            cancelTargetTrackingRearm();
             sendStopTracking(true);
             sendVelocityStopBurst(3);
         } else {
@@ -569,8 +602,8 @@ private:
         if (control_mode_ == ControlMode::HEADING) {
             trySendHeadingCommand(true);
         }  else if (control_mode_ == ControlMode::TARGET) {
+            target_mode_entered_time_ = ros::Time::now();
             restartPointTracking();
-            scheduleTargetTrackingRearm();
         }
     }
 
@@ -580,7 +613,7 @@ private:
         manual_yaw_velocity_ = 0.0;
         manual_pitch_velocity_ = 0.0;
         //resetPointTrackingState();
-        target_rearm_timer_.stop();
+        cancelTargetTrackingRearm();
         sendStopTracking(true);
         sendVelocityStopBurst(3);
     }
@@ -599,8 +632,10 @@ private:
             ROS_DEBUG("Servo tracking enabled.");
             pid_yaw_->reset();
             pid_pitch_->reset();
-            startTargetTrackingIfReady(true);
-            scheduleTargetTrackingRearm();
+            if (control_mode_ == ControlMode::TARGET) {
+                target_mode_entered_time_ = ros::Time::now();
+                restartPointTracking();
+            }
         }
         publishEnabledState();
     }
@@ -662,11 +697,11 @@ private:
             ROS_DEBUG("Target state %d reached target threshold %d. Switching gimbal control mode to target.",
                      state, target_state_target_min_value_);
             setControlMode(ControlMode::TARGET);
-            scheduleTargetTrackingRearm();
         }
     }
 
     void targetRearmTimerCallback(const ros::TimerEvent&) {
+        target_rearm_pending_ = false;
         if (!is_enabled_ || control_mode_ != ControlMode::TARGET) {
             return;
         }
@@ -674,8 +709,13 @@ private:
             && last_target_state_ < target_state_target_min_value_) {
             return;
         }
+        if (last_valid_target_error_time_.isZero()
+            || last_valid_target_error_time_ < target_mode_entered_time_) {
+            ROS_DEBUG("Point tracking rearm deferred until a valid target measurement arrives.");
+            return;
+        }
 
-        ROS_DEBUG("Re-arming point tracking after target mode switch or recovery.");
+        ROS_DEBUG("Starting point tracking after target/error stabilization delay.");
         startTargetTrackingIfReady(true);
     }
 
@@ -902,7 +942,7 @@ private:
     
     void errorCallback(const geometry_msgs::Quaternion::ConstPtr& msg) {
         static int last_state = -1;
-        // 0 tracking, 1 lost, 2 initializing
+        // 0 tracking, 1 lost, 2 initializing (still usable for follow/rearm)
         if (control_mode_ != ControlMode::TARGET) {
             ROS_DEBUG_THROTTLE(2.0, "Ignoring target error while gimbal control mode is %s.",
                               controlModeName(control_mode_));
@@ -913,7 +953,7 @@ private:
         }
         const ros::Time now = ros::Time::now();
         const bool target_error_resumed =
-            last_target_error_time_.isValid()
+            !last_target_error_time_.isZero()
             && point_tracking_rearm_gap_ > 0.0
             && (now - last_target_error_time_).toSec() >= point_tracking_rearm_gap_;
         last_target_error_time_ = now;
@@ -949,34 +989,38 @@ private:
         // 方向反转
         if (invert_x_) error_x = -error_x;
         if (invert_y_) error_y = -error_y;
-        int current_state = static_cast<uint8_t>(msg->z);
-        const bool target_lost = (static_cast<uint8_t>(msg->z) == 1);
-        
-        if (target_lost) {
-            target_rearm_timer_.stop();
-            sendStopTracking(true);
-            //if (point_tracking_active_) {
-            //    sendStopTracking();
-                //sendVelocityStopBurst(3);
-                //resetPointTrackingState();
-            //}
-            //if (target_state_auto_switch_enabled_) {
-            //    ROS_WARN_THROTTLE(1.0, "Target error reports lost. Switching gimbal control mode to heading.");
-                //setControlMode(ControlMode::HEADING);
-            //}
-            ROS_DEBUG_THROTTLE(1.0, "Target lost. Stop tracking and hold current gimbal position.");
+        const int current_state = static_cast<uint8_t>(msg->z);
+
+        if (current_state == 1) {
+            const bool stop_required = point_tracking_active_ || target_rearm_pending_;
+            cancelTargetTrackingRearm();
+            last_valid_target_error_time_ = ros::Time();
+            if (stop_required) {
+                sendStopTracking(true);
+            } else {
+                resetPointTrackingState();
+            }
+            ROS_DEBUG_THROTTLE(1.0,
+                               "Target lost (state=%d). Stop tracking and hold current gimbal position.",
+                               current_state);
             last_state = current_state;
             return;
         }
 
-        const bool recovered_from_lost = (last_state == 1);
+        last_valid_target_error_time_ = now;
+
         const bool point_tracking_was_inactive = !point_tracking_active_;
+        const bool recovered_from_lost = (last_state == 1);
         const bool tracker_reinitializing = (current_state == 2 && last_state != 2);
         if (recovered_from_lost || point_tracking_was_inactive || tracker_reinitializing || target_error_resumed) {
             startTargetTrackingIfReady(true);
             scheduleTargetTrackingRearm();
         } else {
             startTargetTrackingIfReady();
+        }
+        if (!point_tracking_active_) {
+            last_state = current_state;
+            return;
         }
         
         last_state = current_state;

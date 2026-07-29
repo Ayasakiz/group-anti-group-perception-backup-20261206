@@ -31,8 +31,8 @@
   <arg name="send_point_tracking_on_start" default="true" />
   <arg name="point_tracking_max_x" default="960" />
   <arg name="point_tracking_max_y" default="540" />
-  <arg name="point_tracking_restart_interval" default="0.05" />
-  <arg name="point_tracking_auto_rearm_delay" default="0.05" />
+  <arg name="point_tracking_restart_interval" default="0.20" />
+  <arg name="point_tracking_auto_rearm_delay" default="0.20" />
   <arg name="point_tracking_start_repeat" default="1" />
   <arg name="point_tracking_start_interval" default="0.03" />
   <arg name="point_tracking_rearm_gap" default="0.20" />

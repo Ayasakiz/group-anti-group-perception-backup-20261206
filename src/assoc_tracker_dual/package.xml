@@ -3,8 +3,8 @@
   <name>assoc_tracker_dual</name>
   <version>0.1.0</version>
   <description>
-    Dual-camera association tracker: runs YOLO detections, association tracker
-    nodes, and the camera route manager from this package.
+    Unified single- and multi-target dual-camera association tracker, including
+    YOLO integration, route management, recovery policies, and offline tools.
   </description>
 
   <maintainer email="ubuntu@todo.todo">ubuntu</maintainer>

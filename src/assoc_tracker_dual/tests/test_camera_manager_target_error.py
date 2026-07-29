@@ -76,6 +76,12 @@ class CameraManagerTargetErrorTest(unittest.TestCase):
         self.assertFalse(
             self.manager.tracking_rect_measurement_valid([0.0] * 8 + [0.0])
         )
+        self.assertTrue(
+            self.manager.tracking_rect_measurement_valid([0.0] * 8 + [7.0, 1.0])
+        )
+        self.assertFalse(
+            self.manager.tracking_rect_measurement_valid([0.0] * 8 + [7.0, 0.0])
+        )
 
 
 if __name__ == "__main__":

@@ -26,9 +26,9 @@
 
 from __future__ import annotations
 
-from dataclasses import dataclass, field
+from dataclasses import dataclass, field, fields
 from enum import IntEnum
-from typing import List, Optional, Sequence, Tuple
+from typing import Any, Callable, List, Optional, Sequence, Tuple, TypeVar
 
 import cv2
 import numpy as np
@@ -225,6 +225,42 @@ class AssocParams:
     velocity_lr: float = 0.3        # 速度 EMA 学习率：越大对新位移越敏感
 
 
+_ParamsT = TypeVar("_ParamsT", bound=AssocParams)
+_ROS_PARAM_ALIASES = {
+    "s_min": "hist_s_min",
+    "v_min": "hist_v_min",
+    "v_max": "hist_v_max",
+}
+
+
+def _coerce_param_value(value: Any, default: Any) -> Any:
+    if isinstance(default, bool):
+        if isinstance(value, str):
+            return value.strip().lower() in ("1", "true", "yes", "on")
+        return bool(value)
+    if isinstance(default, int):
+        return int(value)
+    if isinstance(default, float):
+        return float(value)
+    if isinstance(default, str):
+        return str(value)
+    return value
+
+
+def load_tracker_params(
+    get_param: Callable[[str, Any], Any],
+    params: _ParamsT,
+    prefix: str = "~",
+) -> _ParamsT:
+    """Load the shared single- and multi-target ROS parameter contract."""
+    for item in fields(params):
+        default = getattr(params, item.name)
+        ros_name = _ROS_PARAM_ALIASES.get(item.name, item.name)
+        value = get_param("%s%s" % (prefix, ros_name), default)
+        setattr(params, item.name, _coerce_param_value(value, default))
+    return params
+
+
 # ---------------------------------------------------------------------------
 # Feature extraction / 特征提取
 # ---------------------------------------------------------------------------
@@ -324,6 +360,54 @@ def bbox_iou_xywh(
     if union <= 1e-6:
         return 0.0
     return float(inter / union)
+
+
+def candidate_boxes_are_stable(
+    old_box: Tuple[float, float, float, float],
+    new_box: Tuple[float, float, float, float],
+    iou_min: float,
+    dist_ratio: float = 2.0,
+    dist_abs_min: float = 12.0,
+) -> bool:
+    """Shared continuity gate for pending single- and multi-target candidates."""
+    iou = bbox_iou_xywh(old_box, new_box)
+    old_cx = old_box[0] + 0.5 * old_box[2]
+    old_cy = old_box[1] + 0.5 * old_box[3]
+    new_cx = new_box[0] + 0.5 * new_box[2]
+    new_cy = new_box[1] + 0.5 * new_box[3]
+    center_dist = float(np.hypot(new_cx - old_cx, new_cy - old_cy))
+    old_diag = float(np.hypot(old_box[2], old_box[3]))
+    new_diag = float(np.hypot(new_box[2], new_box[3]))
+    max_center_step = max(
+        float(dist_abs_min),
+        float(dist_ratio) * max(old_diag, new_diag),
+    )
+    old_area = max(1.0, old_box[2] * old_box[3])
+    new_area = max(1.0, new_box[2] * new_box[3])
+    area_ratio = new_area / old_area
+    area_ok = 0.4 <= area_ratio <= 2.5
+    min_iou = max(0.0, float(iou_min))
+    iou_ok = (iou > 0.0) if min_iou <= 0.0 else (iou >= min_iou)
+    return bool(iou_ok or (area_ok and center_dist <= max_center_step))
+
+
+def updated_candidate_velocity(
+    previous_velocity: np.ndarray,
+    old_box: Tuple[float, float, float, float],
+    new_box: Tuple[float, float, float, float],
+    velocity_lr: float,
+) -> np.ndarray:
+    """Update the motion estimate carried by a pending candidate trajectory."""
+    old_center = np.array(
+        [old_box[0] + 0.5 * old_box[2], old_box[1] + 0.5 * old_box[3]],
+        dtype=np.float32,
+    )
+    new_center = np.array(
+        [new_box[0] + 0.5 * new_box[2], new_box[1] + 0.5 * new_box[3]],
+        dtype=np.float32,
+    )
+    lr = min(1.0, max(0.0, float(velocity_lr)))
+    return (1.0 - lr) * previous_velocity + lr * (new_center - old_center)
 
 
 # ---------------------------------------------------------------------------
@@ -534,27 +618,13 @@ class AssocTracker:
         dist_abs_min: float,
     ) -> bool:
         """Whether two pending candidate boxes likely describe the same object."""
-        iou = bbox_iou_xywh(old_box, new_box)
-
-        old_cx = old_box[0] + 0.5 * old_box[2]
-        old_cy = old_box[1] + 0.5 * old_box[3]
-        new_cx = new_box[0] + 0.5 * new_box[2]
-        new_cy = new_box[1] + 0.5 * new_box[3]
-        center_dist = float(np.hypot(new_cx - old_cx, new_cy - old_cy))
-        old_diag = float(np.hypot(old_box[2], old_box[3]))
-        new_diag = float(np.hypot(new_box[2], new_box[3]))
-        max_center_step = max(
-            float(dist_abs_min),
-            float(dist_ratio) * max(old_diag, new_diag),
+        return candidate_boxes_are_stable(
+            old_box,
+            new_box,
+            iou_min,
+            dist_ratio,
+            dist_abs_min,
         )
-        old_area = max(1.0, old_box[2] * old_box[3])
-        new_area = max(1.0, new_box[2] * new_box[3])
-        area_ratio = new_area / old_area
-        area_ok = 0.4 <= area_ratio <= 2.5
-
-        iou_min = max(0.0, float(iou_min))
-        iou_ok = (iou > 0.0) if iou_min <= 0.0 else (iou >= iou_min)
-        return bool(iou_ok or (area_ok and center_dist <= max_center_step))
 
     def _updated_candidate_velocity(
         self,
@@ -562,16 +632,12 @@ class AssocTracker:
         old_box: Tuple[float, float, float, float],
         new_box: Tuple[float, float, float, float],
     ) -> np.ndarray:
-        old_center = np.array(
-            [old_box[0] + 0.5 * old_box[2], old_box[1] + 0.5 * old_box[3]],
-            dtype=np.float32,
+        return updated_candidate_velocity(
+            previous_velocity,
+            old_box,
+            new_box,
+            self.p.velocity_lr,
         )
-        new_center = np.array(
-            [new_box[0] + 0.5 * new_box[2], new_box[1] + 0.5 * new_box[3]],
-            dtype=np.float32,
-        )
-        lr = min(1.0, max(0.0, float(self.p.velocity_lr)))
-        return (1.0 - lr) * previous_velocity + lr * (new_center - old_center)
 
     def _far_candidate_is_plausible(
         self,

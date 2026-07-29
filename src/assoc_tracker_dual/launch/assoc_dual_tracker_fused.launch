@@ -201,10 +201,13 @@
     <arg name="enable_video_recording" default="false" />
 
     <!-- 敌我分类器参数：
-         classifier_enable：是否启用决策树敌我分类过滤，默认关闭。
-         classifier_model_path：决策树模型 pkl 文件路径。 -->
+         classifier_enable：是否启用敌我分类过滤，默认关闭。
+         classifier_type：分类器类型，"mobilenet" 或 "decision_tree"，默认 mobilenet。
+         classifier_model_path：模型文件路径。 -->
     <arg name="classifier_enable" default="false" />
-    <arg name="classifier_model_path" default="/home/ubuntu/catkin_ws/src/classifier/models/drone_classifier_tree.pkl" />
+    <arg name="classifier_type" default="mobilenet" />
+    <arg name="classifier_model_path"
+         default="$(eval '/home/ubuntu/catkin_ws/src/classifier/best_mobilenetv3_small_64x64.pt' if arg('classifier_type') == 'mobilenet' else '/home/ubuntu/catkin_ws/src/classifier/models/drone_classifier_tree.npz')" />
 
     <!-- 目标外观直方图：
          hist_h_bins/hist_s_bins：H/S 通道直方图 bin 数。
@@ -292,8 +295,6 @@
 
     <group ns="tracker_short">
         <node pkg="assoc_tracker_dual" name="node" type="fused_assoc_tracker_node.py" output="log">
-            <!-- 预加载 sklearn 捆绑的 libgomp，解决 ARM64 静态 TLS 分配问题（仅 preload sklearn 版本,不加系统库避免 GPU 冲突） -->
-            <env name="LD_PRELOAD" value="/home/ubuntu/.local/lib/python3.8/site-packages/scikit_learn.libs/libgomp-d22c30c5.so.1.0.0" />
             <!-- 短焦 fused tracker 基础输入/控制：
                  input_image_topic 是短焦图像输入；camera_type=0 表示短焦。
                  enable_topic 是 tracker 自身开关，位于 /tracker_short/enable。
@@ -346,6 +347,7 @@
             <param name="video_recording_state_topic"  value="$(arg video_recording_state_topic)" />
             <param name="enable_video_recording" value="$(arg enable_video_recording)" />
             <param name="classifier_enable"      value="$(arg classifier_enable)" />
+            <param name="classifier_type"       value="$(arg classifier_type)" />
             <param name="classifier_model_path"  value="$(arg classifier_model_path)" />
             <param name="target_error_width"     value="$(arg target_error_width)" />
             <param name="target_error_height"    value="$(arg target_error_height)" />
@@ -407,8 +409,6 @@
 
     <group ns="tracker_long">
         <node pkg="assoc_tracker_dual" name="node" type="fused_assoc_tracker_node.py" output="log">
-            <!-- 预加载 sklearn 捆绑的 libgomp，解决 ARM64 静态 TLS 分配问题（仅 preload sklearn 版本,不加系统库避免 GPU 冲突） -->
-            <env name="LD_PRELOAD" value="/home/ubuntu/.local/lib/python3.8/site-packages/scikit_learn.libs/libgomp-d22c30c5.so.1.0.0" />
             <!-- 长焦 fused tracker 基础输入/控制：
                  input_image_topic 是长焦图像输入；camera_type=1 表示长焦。
                  其它控制语义与短焦节点相同，但使用 /tracker_long 命名空间和长焦路由话题。 -->
@@ -460,6 +460,7 @@
             <param name="video_recording_state_topic"  value="$(arg video_recording_state_topic)" />
             <param name="enable_video_recording" value="$(arg enable_video_recording)" />
             <param name="classifier_enable"      value="$(arg classifier_enable)" />
+            <param name="classifier_type"        value="$(arg classifier_type)" />
             <param name="classifier_model_path"  value="$(arg classifier_model_path)" />
             <param name="target_error_width"     value="$(arg target_error_width)" />
             <param name="target_error_height"    value="$(arg target_error_height)" />

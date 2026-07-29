@@ -82,6 +82,7 @@ from assoc_tracker_core import (
     AssocTracker,
     Detection,
     TrackerState,
+    load_tracker_params,
 )
 
 
@@ -389,77 +390,7 @@ class AssocTrackerNode:
         # 字段名与 AssocParams 的 dataclass 字段名严格一致；这样在 launch 里
         # 改参数 == 在离线 test_video.py 里改参数，不会出现"改了一个忘了同步
         # 另一个"的踩坑。
-        p = AssocParams()
-        p.hist_h_bins = int(rospy.get_param("~hist_h_bins", p.hist_h_bins))
-        p.hist_s_bins = int(rospy.get_param("~hist_s_bins", p.hist_s_bins))
-        p.hist_inner_ratio = float(rospy.get_param("~hist_inner_ratio", p.hist_inner_ratio))
-        p.s_min = int(rospy.get_param("~hist_s_min", p.s_min))
-        p.v_min = int(rospy.get_param("~hist_v_min", p.v_min))
-        p.v_max = int(rospy.get_param("~hist_v_max", p.v_max))
-
-        p.gate_dist_ratio = float(rospy.get_param("~gate_dist_ratio", p.gate_dist_ratio))
-        p.gate_dist_abs_min = float(rospy.get_param("~gate_dist_abs_min", p.gate_dist_abs_min))
-        p.gate_area_ratio_min = float(rospy.get_param("~gate_area_ratio_min", p.gate_area_ratio_min))
-        p.gate_area_ratio_max = float(rospy.get_param("~gate_area_ratio_max", p.gate_area_ratio_max))
-        p.gate_iou_min = float(rospy.get_param("~gate_iou_min", p.gate_iou_min))
-        p.gate_hist_dist = float(rospy.get_param("~gate_hist_dist", p.gate_hist_dist))
-
-        p.w_dist = float(rospy.get_param("~w_dist", p.w_dist))
-        p.w_area = float(rospy.get_param("~w_area", p.w_area))
-        p.w_hist = float(rospy.get_param("~w_hist", p.w_hist))
-        p.w_iou = float(rospy.get_param("~w_iou", p.w_iou))
-
-        p.box_blend_alpha = float(rospy.get_param("~box_blend_alpha", p.box_blend_alpha))
-        p.hist_blend_beta = float(rospy.get_param("~hist_blend_beta", p.hist_blend_beta))
-        p.hist_update_cost_th = float(rospy.get_param("~hist_update_cost_th", p.hist_update_cost_th))
-
-        p.init_confirm_frames = int(rospy.get_param("~init_confirm_frames", p.init_confirm_frames))
-        # 新增：滑动窗口初始化判据。
-        # init_required_hits=0 时关闭滑窗，回退到老的"连续命中"逻辑（向后兼容）。
-        p.init_window_size = int(rospy.get_param("~init_window_size", p.init_window_size))
-        p.init_required_hits = int(rospy.get_param("~init_required_hits", p.init_required_hits))
-        p.max_missed_tracking = int(rospy.get_param("~max_missed_tracking", p.max_missed_tracking))
-        p.max_lost_frames = int(rospy.get_param("~max_lost_frames", p.max_lost_frames))
-        p.lost_gate_inflate = float(rospy.get_param("~lost_gate_inflate", p.lost_gate_inflate))
-        p.lost_gate_iou_min = float(rospy.get_param("~lost_gate_iou_min", p.lost_gate_iou_min))
-        p.lost_reacquire_confirm_frames = int(
-            rospy.get_param("~lost_reacquire_confirm_frames", p.lost_reacquire_confirm_frames)
-        )
-        p.lost_reacquire_iou_min = float(
-            rospy.get_param("~lost_reacquire_iou_min", p.lost_reacquire_iou_min)
-        )
-        p.miss_retry_inflate = float(rospy.get_param("~miss_retry_inflate", p.miss_retry_inflate))
-        p.tracking_switch_confirm_frames = int(
-            rospy.get_param(
-                "~tracking_switch_confirm_frames",
-                p.tracking_switch_confirm_frames,
-            )
-        )
-        p.tracking_switch_dist_ratio = float(
-            rospy.get_param("~tracking_switch_dist_ratio", p.tracking_switch_dist_ratio)
-        )
-        p.tracking_switch_dist_abs_min = float(
-            rospy.get_param(
-                "~tracking_switch_dist_abs_min",
-                p.tracking_switch_dist_abs_min,
-            )
-        )
-        p.tracking_switch_iou_min = float(
-            rospy.get_param("~tracking_switch_iou_min", p.tracking_switch_iou_min)
-        )
-        p.tracking_switch_candidate_iou_min = float(
-            rospy.get_param(
-                "~tracking_switch_candidate_iou_min",
-                p.tracking_switch_candidate_iou_min,
-            )
-        )
-        p.init_strategy = str(rospy.get_param("~init_strategy", p.init_strategy))
-        p.init_conf_threshold = float(rospy.get_param("~init_conf_threshold", p.init_conf_threshold))
-        p.init_candidate_max_missed = int(
-            rospy.get_param("~init_candidate_max_missed", p.init_candidate_max_missed)
-        )
-        p.use_velocity = self._as_bool(rospy.get_param("~use_velocity", p.use_velocity))
-        p.velocity_lr = float(rospy.get_param("~velocity_lr", p.velocity_lr))
+        p = load_tracker_params(rospy.get_param, AssocParams())
 
         self.params = p
         self.tracker = AssocTracker(p)

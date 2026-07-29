@@ -2,7 +2,7 @@
 <package format="2">
   <name>mul_track</name>
   <version>0.0.1</version>
-  <description>Multi-target association tracker built on assoc_tracker_dual.</description>
+  <description>Compatibility entry points for assoc_tracker_dual multi-target tracking.</description>
 
   <maintainer email="ubuntu@todo.todo">ubuntu</maintainer>
   <license>TODO</license>

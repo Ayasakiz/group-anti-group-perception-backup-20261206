@@ -1,0 +1,2 @@
+/usr/bin/ar qc /home/ubuntu/catkin_ws/devel/lib/libkcf_csrt_admm_cuda.a  CMakeFiles/kcf_csrt_admm_cuda.dir/src/embedded_csrt/csrt_admm_cuda.cu.o
+/usr/bin/ranlib /home/ubuntu/catkin_ws/devel/lib/libkcf_csrt_admm_cuda.a
