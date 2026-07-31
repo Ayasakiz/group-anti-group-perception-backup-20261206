@@ -1,5 +1,6 @@
-#weights
+#weights - ignore all .pt except classifier
 *.pt
+!src/classifier/*.pt
 *.engine
 *.onnx
 *.mp4
