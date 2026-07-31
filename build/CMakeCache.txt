@@ -37,7 +37,7 @@ CATKIN_SKIP_TESTING:BOOL=OFF
 CATKIN_SYMLINK_INSTALL:BOOL=OFF
 
 //List of ';' separated packages to build
-CATKIN_WHITELIST_PACKAGES:STRING=
+CATKIN_WHITELIST_PACKAGES:STRING=assoc_tracker_dual;detection_msgs
 
 //Path to a program.
 CMAKE_ADDR2LINE:FILEPATH=/usr/bin/addr2line
@@ -602,8 +602,7 @@ _gtest_SOURCES:FILEPATH=/usr/src/gtest/src/gtest.cc
 //Value Computed by CMake
 assoc_tracker_dual_BINARY_DIR:STATIC=/home/ubuntu/catkin_ws/build/assoc_tracker_dual
 
-//The directory containing a CMake configuration file for assoc_tracker_dual.
-assoc_tracker_dual_DIR:PATH=/home/ubuntu/catkin_ws/devel/share/assoc_tracker_dual/cmake
+assoc_tracker_dual_DIR:PATH=
 
 //Value Computed by CMake
 assoc_tracker_dual_SOURCE_DIR:STATIC=/home/ubuntu/catkin_ws/src/assoc_tracker_dual
@@ -721,7 +720,7 @@ kcf_csrt_track_dual_BINARY_DIR:STATIC=/home/ubuntu/catkin_ws/build/kcf_csrt_trac
 kcf_csrt_track_dual_SOURCE_DIR:STATIC=/home/ubuntu/catkin_ws/src/kcf_csrt_track_dual
 
 //Path to a library.
-lib:FILEPATH=/opt/ros/noetic/lib/librostime.so
+lib:FILEPATH=/opt/ros/noetic/lib/librosconsole_backend_interface.so
 
 //The directory containing a CMake configuration file for message_filters.
 message_filters_DIR:PATH=/opt/ros/noetic/share/message_filters/cmake
@@ -973,7 +972,7 @@ CMAKE_MODULE_LINKER_FLAGS_RELWITHDEBINFO-ADVANCED:INTERNAL=1
 //ADVANCED property for variable: CMAKE_NM
 CMAKE_NM-ADVANCED:INTERNAL=1
 //number of local generators
-CMAKE_NUMBER_OF_MAKEFILES:INTERNAL=15
+CMAKE_NUMBER_OF_MAKEFILES:INTERNAL=6
 //ADVANCED property for variable: CMAKE_OBJCOPY
 CMAKE_OBJCOPY-ADVANCED:INTERNAL=1
 //ADVANCED property for variable: CMAKE_OBJDUMP

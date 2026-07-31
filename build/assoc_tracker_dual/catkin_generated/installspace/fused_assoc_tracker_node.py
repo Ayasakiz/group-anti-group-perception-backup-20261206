@@ -409,16 +409,27 @@ class FusedAssocTrackerNode:
 
         # --- Classifier for friend/foe identification ---
         self.classifier_enable = self._as_bool(rospy.get_param("~classifier_enable", False))
-        self.classifier_type = str(rospy.get_param("~classifier_type", "mobilenet"))
-        self.classifier_model_path = rospy.get_param(
-            "~classifier_model_path",
-            "/home/ubuntu/catkin_ws/src/classifier/models/drone_classifier_tree.npz",
-        )
+        self.classifier_type = str(rospy.get_param("~classifier_type", "0"))
+        self.classifier_model_path = str(rospy.get_param("~classifier_model_path", "") or "")
+        # 若未显式指定模型路径，根据 classifier_type 自动推导默认路径
+        if not self.classifier_model_path:
+            _BASE = "/home/ubuntu/catkin_ws/src/classifier"
+            _DEFAULT_PATHS = {
+                "0": _BASE + "/mobilenetv3_small_pure.pt",
+                "1": _BASE + "/shufflenetv2_pure.pt",
+                "2": _BASE + "/efficientnet_lite0_pure.pt",
+                "3": _BASE + "/models/drone_classifier_tree.npz",
+            }
+            self.classifier_model_path = _DEFAULT_PATHS.get(
+                self.classifier_type,
+                _BASE + "/models/drone_classifier_tree.npz",
+            )
         self.classifier = None
         if self.classifier_enable and DroneClassifier is not None:
             try:
+                model_path = self.classifier_model_path if self.classifier_model_path else None
                 self.classifier = DroneClassifier(
-                    model_path=self.classifier_model_path,
+                    model_path=model_path,
                     classifier_type=self.classifier_type,
                 )
                 rospy.loginfo(
@@ -575,16 +586,16 @@ class FusedAssocTrackerNode:
             detections = self._detections_to_assoc(det, bgr.shape[:2])
 
             # --- Classifier filter: keep enemy (baji), filter out friendly (ours) ---
-            # mobilenet 模式下，面积 < 300 的框全部保留不做分类
+            # 深度学习模式 (0/1/2) 下，面积 < 300 的框全部保留不做分类
             if self.classifier is not None and detections:
                 t_cls = time.time()
                 filtered: List[Detection] = []
-                is_mobilenet = (self.classifier_type == "mobilenet")
+                is_deep = (self.classifier_type in ("0", "1", "2"))
                 small_kept = 0
                 for d in detections:
                     area = (d.xmax - d.xmin) * (d.ymax - d.ymin)
-                    # mobilenet: 小框直接保留不分类
-                    if is_mobilenet and area < 300.0:
+                    # 深度学习分类器 (0/1/2): 小框直接保留不分类
+                    if is_deep and area < 300.0:
                         filtered.append(d)
                         small_kept += 1
                         continue

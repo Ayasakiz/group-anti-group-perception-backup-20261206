@@ -133,10 +133,10 @@
     <arg name="max_detection_box_area_ratio" default="0.0" />
     <arg name="min_detection_aspect_ratio" default="0.2" />
     <arg name="max_detection_aspect_ratio" default="5.0" />
-    <arg name="classifier_enable" default="false" />
-    <arg name="classifier_type" default="mobilenet" />
-    <arg name="classifier_model_path"
-         default="$(eval '/home/ubuntu/catkin_ws/src/classifier/best_mobilenetv3_small_64x64.pt' if arg('classifier_type') == 'mobilenet' else '/home/ubuntu/catkin_ws/src/classifier/models/drone_classifier_tree.npz')" />
+    <arg name="classifier_enable" default="true" />
+    <arg name="classifier_type" default="0" />
+    <!-- classifier_model_path 留空时由节点根据 classifier_type 自动推导默认路径 -->
+    <arg name="classifier_model_path" default="" />
     <arg name="classifier_conf_threshold" default="0.0" />
 
     <arg name="selected_target_id_topic" default="selected_target_id" />

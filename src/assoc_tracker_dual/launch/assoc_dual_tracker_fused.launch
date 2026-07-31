@@ -202,12 +202,12 @@
 
     <!-- 敌我分类器参数：
          classifier_enable：是否启用敌我分类过滤，默认关闭。
-         classifier_type：分类器类型，"mobilenet" 或 "decision_tree"，默认 mobilenet。
+         classifier_type：分类器类型，0=mobilenet, 1=shufflenetv2, 2=efficientnet_lite0, 3=decision_tree，默认 0。
          classifier_model_path：模型文件路径。 -->
     <arg name="classifier_enable" default="false" />
-    <arg name="classifier_type" default="mobilenet" />
-    <arg name="classifier_model_path"
-         default="$(eval '/home/ubuntu/catkin_ws/src/classifier/best_mobilenetv3_small_64x64.pt' if arg('classifier_type') == 'mobilenet' else '/home/ubuntu/catkin_ws/src/classifier/models/drone_classifier_tree.npz')" />
+    <arg name="classifier_type" default="0" />
+    <!-- classifier_model_path 留空时由节点根据 classifier_type 自动推导默认路径 -->
+    <arg name="classifier_model_path" default="" />
 
     <!-- 目标外观直方图：
          hist_h_bins/hist_s_bins：H/S 通道直方图 bin 数。

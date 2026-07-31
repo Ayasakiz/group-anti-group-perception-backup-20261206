@@ -42,7 +42,7 @@ from predict import DroneClassifier
 # ═══════════════════════════════════════════════════════════════════════
 DEFAULT_ENGINE = "/home/ubuntu/catkin_ws/src/yolov5_ros/yolov5s_best_5.5w.pt"
 DEFAULT_DATA_YAML = "/home/ubuntu/catkin_ws/src/yolov5_ros/data.yaml"
-DEFAULT_MODEL_NPZ = "/home/ubuntu/catkin_ws/src/classifier/models/drone_classifier_tree.npz"
+DEFAULT_MODEL_PATH = None  # None 时 DroneClassifier 将根据 classifier_type 自动选择默认路径
 DEFAULT_INPUT_VIDEO = "/home/ubuntu/catkin_ws/src/classifier/dual_raw_bridge_camera0_19700101_081712.mp4"
 
 
@@ -57,7 +57,7 @@ def load_yolo(engine_path: str, data_yaml: str, imgsz=(704, 1280)):
     return model, device, stride
 
 
-def load_classifier(model_path: str, classifier_type: str = "decision_tree"):
+def load_classifier(model_path: str, classifier_type: str = "0"):
     """加载敌我分类器"""
     clf = DroneClassifier(model_path=model_path, classifier_type=classifier_type, device="cuda:0")
     print(f"✅ 分类器加载成功 [{classifier_type}]: {model_path}")
@@ -233,11 +233,11 @@ def main():
                         help="实时预览 (需要 GUI)")
     parser.add_argument("--engine", default=DEFAULT_ENGINE,
                         help="YOLO TensorRT 引擎路径")
-    parser.add_argument("--model", default=DEFAULT_MODEL_NPZ,
-                        help="分类器模型路径")
-    parser.add_argument("--classifier-type", default="decision_tree",
-                        choices=("decision_tree", "mobilenet"),
-                        help="分类器类型 (默认: decision_tree)")
+    parser.add_argument("--model", default=None,
+                        help="分类器模型路径 (默认根据 classifier_type 自动选择)")
+    parser.add_argument("--classifier-type", default="0",
+                        choices=("0", "1", "2", "3"),
+                        help="分类器类型: 0=mobilenet, 1=shufflenetv2, 2=efficientnet_lite0, 3=decision_tree (默认: 0)")
     args = parser.parse_args()
 
     input_path = args.input

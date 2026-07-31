@@ -457,21 +457,30 @@ class MultiAssocTrackerNode:
             rospy.get_param("~classifier_enable", False)
         )
         self.classifier_type = str(
-            rospy.get_param("~classifier_type", "mobilenet")
+            rospy.get_param("~classifier_type", "0")
         )
-        self.classifier_model_path = str(
-            rospy.get_param(
-                "~classifier_model_path",
-                "/home/ubuntu/catkin_ws/src/classifier/models/drone_classifier_tree.npz",
+        self.classifier_model_path = str(rospy.get_param("~classifier_model_path", "") or "")
+        # 若未显式指定模型路径，根据 classifier_type 自动推导默认路径
+        if not self.classifier_model_path:
+            _BASE = "/home/ubuntu/catkin_ws/src/classifier"
+            _DEFAULT_PATHS = {
+                "0": _BASE + "/mobilenetv3_small_pure.pt",
+                "1": _BASE + "/shufflenetv2_pure.pt",
+                "2": _BASE + "/efficientnet_lite0_pure.pt",
+                "3": _BASE + "/models/drone_classifier_tree.npz",
+            }
+            self.classifier_model_path = _DEFAULT_PATHS.get(
+                self.classifier_type,
+                _BASE + "/models/drone_classifier_tree.npz",
             )
-        )
         self.classifier_conf_threshold = float(
             rospy.get_param("~classifier_conf_threshold", 0.0)
         )
         self.classifier_filter: Optional[ClassifierFilter] = None
         if self.classifier_enabled:
+            model_path = self.classifier_model_path if self.classifier_model_path else ""
             self.classifier_filter = ClassifierFilter(
-                model_path=self.classifier_model_path,
+                model_path=model_path,
                 conf_threshold=self.classifier_conf_threshold,
                 classifier_type=self.classifier_type,
             )

@@ -2,7 +2,11 @@
 推理模块
 支持单张图片、批量文件夹、单次调用的敌我分类预测。
 
-支持 decision_tree (纯 NumPy) 和 mobilenet (PyTorch MobileNetV3-Small) 两种后端。
+支持四种后端（全数字类型）：
+  0: mobilenet_v3_small (PyTorch)
+  1: shufflenet_v2_x1_0 (PyTorch)
+  2: efficientnet_lite0 (timm)
+  3: decision_tree (纯 NumPy)
 """
 import sys
 import os
@@ -17,8 +21,10 @@ import numpy as np
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 
 MODEL_DIR = Path(__file__).resolve().parent / "models"
-MODEL_PATH = MODEL_DIR / "drone_classifier_tree.npz"
-MOBILENET_MODEL_PATH = MODEL_DIR.parent / "best_mobilenetv3_small_64x64.pt"
+TREE_MODEL_PATH = MODEL_DIR / "drone_classifier_tree.npz"
+MOBILENET_MODEL_PATH = MODEL_DIR.parent / "mobilenetv3_small_pure.pt"
+SHUFFLENET_MODEL_PATH = MODEL_DIR.parent / "shufflenetv2_pure.pt"
+EFFICIENTNET_MODEL_PATH = MODEL_DIR.parent / "efficientnet_lite0_pure.pt"
 
 # ImageNet 归一化参数
 _IMAGENET_MEAN = (0.485, 0.456, 0.406)
@@ -52,36 +58,70 @@ class PureTreeClassifier:
         return counts / counts.sum()
 
 
-# ---- MobileNetV3-Small 推理（PyTorch）----
+# ---- 通用深度学习分类器（MobileNetV3-Small / ShuffleNetV2 / EfficientNet-Lite0）----
 
-class MobileNetClassifier:
-    """PyTorch MobileNetV3-Small 敌我分类器，惰性加载模型。"""
+class DeepClassifier:
+    """通用 PyTorch 深度学习敌我分类器，惰性加载模型。
 
-    def __init__(self, model_path: Optional[str] = None, device: str = "cuda:0"):
-        if model_path is None:
-            model_path = str(MOBILENET_MODEL_PATH)
+    支持架构:
+        "0" -> mobilenet_v3_small (torchvision)
+        "1" -> shufflenet_v2_x1_0 (torchvision)
+        "2" -> tf_efficientnet_lite0 (timm)
+    """
 
+    _ARCH_MAP = {
+        "0": "mobilenet_v3_small",
+        "1": "shufflenet_v2_x1_0",
+        "2": "tf_efficientnet_lite0",
+    }
+
+    def __init__(
+        self,
+        model_path: str,
+        classifier_type: str,
+        device: str = "cuda:0",
+    ):
         try:
             import torch
         except ImportError:
-            raise ImportError("MobileNet classifier requires PyTorch (torch).")
+            raise ImportError("Deep classifier requires PyTorch (torch).")
 
-        try:
-            import torchvision
-        except ImportError:
-            raise ImportError("MobileNet classifier requires torchvision.")
+        arch = self._ARCH_MAP[classifier_type]
 
         ckpt = torch.load(model_path, map_location="cpu")
         self._class_to_idx = ckpt["class_to_idx"]  # {'baji': 0, 'ours': 1}
         self._idx_to_class = {v: k for k, v in self._class_to_idx.items()}
         self._labels = list(self._class_to_idx.keys())
 
-        m = torchvision.models.mobilenet_v3_small(num_classes=2)
+        if arch == "tf_efficientnet_lite0":
+            try:
+                import timm
+            except ImportError:
+                raise ImportError(
+                    "EfficientNet-Lite0 classifier requires timm. Install: pip install timm"
+                )
+            m = timm.create_model("tf_efficientnet_lite0", pretrained=False, num_classes=2)
+        elif arch == "shufflenet_v2_x1_0":
+            try:
+                import torchvision
+            except ImportError:
+                raise ImportError("ShuffleNetV2 classifier requires torchvision.")
+            m = torchvision.models.shufflenet_v2_x1_0(num_classes=2)
+        elif arch == "mobilenet_v3_small":
+            try:
+                import torchvision
+            except ImportError:
+                raise ImportError("MobileNet classifier requires torchvision.")
+            m = torchvision.models.mobilenet_v3_small(num_classes=2)
+        else:
+            raise ValueError(f"Unknown architecture: {arch}")
+
         m.load_state_dict(ckpt["model_state_dict"])
         m.to(device)
         m.eval()
         self._model = m
         self._device = device
+        self._arch = arch
 
         from torchvision import transforms as T
 
@@ -128,23 +168,41 @@ class MobileNetClassifier:
         return label, 0.5
 
 
+# ---- DroneClassifier 顶层封装 ----
+
 class DroneClassifier:
     """
     无人机敌我分类器。
 
     用法:
-        clf = DroneClassifier()                                   # 默认决策树
-        clf = DroneClassifier(classifier_type="mobilenet")        # MobileNet
-        clf = DroneClassifier(classifier_type="decision_tree")    # 决策树
+        clf = DroneClassifier()                                   # 默认 mobilenet (0)
+        clf = DroneClassifier(classifier_type="0")                # MobileNetV3-Small
+        clf = DroneClassifier(classifier_type="1")                # ShuffleNetV2
+        clf = DroneClassifier(classifier_type="2")                # EfficientNet-Lite0
+        clf = DroneClassifier(classifier_type="3")                # 决策树
         label, conf = clf.predict("path/to/drone_patch.jpg")
     """
 
-    VALID_TYPES = ("decision_tree", "mobilenet")
+    VALID_TYPES = ("0", "1", "2", "3")
+
+    _DEFAULT_PATHS = {
+        "0": str(MOBILENET_MODEL_PATH),
+        "1": str(SHUFFLENET_MODEL_PATH),
+        "2": str(EFFICIENTNET_MODEL_PATH),
+        "3": str(TREE_MODEL_PATH),
+    }
+
+    _TYPE_NAMES = {
+        "0": "mobilenet_v3_small",
+        "1": "shufflenet_v2_x1_0",
+        "2": "efficientnet_lite0",
+        "3": "decision_tree",
+    }
 
     def __init__(
         self,
         model_path: Optional[str] = None,
-        classifier_type: str = "decision_tree",
+        classifier_type: str = "0",
         device: str = "cuda:0",
     ):
         if classifier_type not in self.VALID_TYPES:
@@ -154,8 +212,15 @@ class DroneClassifier:
 
         self._type = classifier_type
 
-        if self._type == "mobilenet":
-            self._backend = MobileNetClassifier(model_path=model_path, device=device)
+        if classifier_type in ("0", "1", "2"):
+            # 深度学习分类器
+            if model_path is None:
+                model_path = self._DEFAULT_PATHS[classifier_type]
+            self._backend = DeepClassifier(
+                model_path=model_path,
+                classifier_type=classifier_type,
+                device=device,
+            )
             self._label_names = {
                 i: self._backend._labels[i]
                 for i in range(len(self._backend._labels))
@@ -163,9 +228,9 @@ class DroneClassifier:
             self._feature_names = []
             self._labels = list(self._backend._labels)
         else:
-            # 决策树（默认）
+            # 决策树 (3)
             if model_path is None:
-                model_path = str(MODEL_PATH)
+                model_path = str(TREE_MODEL_PATH)
 
             data = np.load(model_path, allow_pickle=True)
 
@@ -209,13 +274,13 @@ class DroneClassifier:
         else:
             raise TypeError("image 必须是 str 路径 或 numpy 数组")
 
-        if self._type == "mobilenet":
+        if self._type in ("0", "1", "2"):
             label, confidence = self._backend.predict(img)
             if return_features:
                 return label, confidence, {}
             return label, confidence
 
-        # 决策树
+        # 决策树 (3)
         feats = extract_features(img)
         vec = np.array([[feats[name] for name in self._feature_names]], dtype=np.float64)
 
@@ -292,9 +357,9 @@ def main():
     p_single.add_argument("path", help="图片路径")
     p_single.add_argument("--model", default=None, help="模型路径")
     p_single.add_argument(
-        "--classifier-type", default="decision_tree",
-        choices=("decision_tree", "mobilenet"),
-        help="分类器类型 (默认: decision_tree)",
+        "--classifier-type", default="0",
+        choices=("0", "1", "2", "3"),
+        help="分类器类型: 0=mobilenet, 1=shufflenetv2, 2=efficientnet_lite0, 3=decision_tree (默认: 0)",
     )
     p_single.add_argument("--features", action="store_true", help="同时输出特征值")
 
@@ -303,16 +368,16 @@ def main():
     p_batch.add_argument("dir", help="图片目录")
     p_batch.add_argument("--model", default=None, help="模型路径")
     p_batch.add_argument(
-        "--classifier-type", default="decision_tree",
-        choices=("decision_tree", "mobilenet"),
-        help="分类器类型 (默认: decision_tree)",
+        "--classifier-type", default="0",
+        choices=("0", "1", "2", "3"),
+        help="分类器类型: 0=mobilenet, 1=shufflenetv2, 2=efficientnet_lite0, 3=decision_tree (默认: 0)",
     )
     p_batch.add_argument("--summary-only", action="store_true", help="只显示汇总统计")
 
     args = parser.parse_args()
     clf = DroneClassifier(
         model_path=args.model,
-        classifier_type=getattr(args, "classifier_type", "decision_tree"),
+        classifier_type=getattr(args, "classifier_type", "0"),
     )
 
     if args.mode == "single":
