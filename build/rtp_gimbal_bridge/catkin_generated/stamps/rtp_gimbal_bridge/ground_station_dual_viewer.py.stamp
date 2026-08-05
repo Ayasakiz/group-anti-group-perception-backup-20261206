@@ -16,7 +16,7 @@ from pynput import keyboard
 
 DEFAULT_SPEED = 150
 SPEED_STEP = 50
-DEFAULT_TARGET_HOST = "192.168.2.125"
+DEFAULT_TARGET_HOST = "192.168.50.111"
 DEFAULT_TARGET_PORT = 6000
 DEFAULT_REFRESH_HZ = 10.0
 DEFAULT_STATUS_PERIOD_SEC = 1.0
@@ -703,12 +703,19 @@ class NxControlClient:
     def set_auto_select_target(self, enabled):
         enabled = bool(enabled)
         with self.lock:
+            gimbal_mode = normalize_gimbal_control_mode(
+                self.state.get("gimbal_control_mode", "target")
+            )
+            gimbal_auto_switch = bool(self.state.get("gimbal_auto_switch", False))
             self.state["auto_select_target"] = enabled
             self.state["short_auto_select_target"] = enabled
             self.state["long_auto_select_target"] = enabled
-            if not enabled:
-                self.state["gimbal_control_mode"] = "heading"
         self._send_json_burst({"cmd": "auto_select_target", "enable": enabled})
+
+        # The remote bridge couples AutoPick to the gimbal auto/mode controls.
+        # Restore both values so this button only changes target selection.
+        self.set_gimbal_control_mode(gimbal_mode)
+        self.set_gimbal_auto_switch(gimbal_auto_switch)
         return enabled
 
     def toggle_auto_select_target(self):
@@ -716,23 +723,36 @@ class NxControlClient:
             current = bool(self.state.get("auto_select_target", True))
         return self.set_auto_select_target(not current)
 
-    def set_selected_target_id(self, target_id, route="active"):
+    def set_selected_target_id(self, target_id, route="active", force=False):
         target_id = int(target_id)
         if target_id <= 0:
             raise ValueError("selected target id must be positive; use reset_multi_select")
         route = normalize_target_route(route)
         with self.lock:
+            # Same id + same route is already the current selection; keep local
+            # state in sync, but avoid re-sending the UDP burst.
+            same_selection = (
+                int(self.state.get("selected_target_id", 0)) == target_id
+                and normalize_target_route(self.state.get("selected_target_route", "active"))
+                == route
+            )
             self.state["selected_target_id"] = target_id
             self.state["selected_target_route"] = route
             if target_id > 0:
                 self.state["gimbal_control_mode"] = "target"
                 self.state["gimbal_auto_switch"] = False
+        if same_selection and not force:
+            return target_id, route
         self._send_json_burst({"cmd": "selected_target_id", "id": target_id, "route": route})
         return target_id, route
 
     def reset_multi_select(self, route="both"):
         route = normalize_target_route(route)
         with self.lock:
+            gimbal_mode = normalize_gimbal_control_mode(
+                self.state.get("gimbal_control_mode", "target")
+            )
+            gimbal_auto_switch = bool(self.state.get("gimbal_auto_switch", False))
             self.state["selected_target_id"] = 0
             self.state["selected_target_route"] = route
             if route == "short":
@@ -744,12 +764,11 @@ class NxControlClient:
             self.state["selected_target_routes"] = list(routes)
             for key in routes:
                 self.state[f"{key}_selected_target_id"] = 0
-            if bool(self.state.get("auto_select_target", True)):
-                self.state["gimbal_auto_switch"] = True
-            else:
-                self.state["gimbal_auto_switch"] = False
-                self.state["gimbal_control_mode"] = "heading"
         self._send_json_burst({"cmd": "reset_multi_select", "route": route})
+
+        # Resetting target selection must not change the gimbal control row.
+        self.set_gimbal_control_mode(gimbal_mode)
+        self.set_gimbal_auto_switch(gimbal_auto_switch)
         return route, routes
 
     def adjust_l2s_threshold(self, delta):
@@ -2080,7 +2099,7 @@ def main():
                     if enabled:
                         print(">>> AutoPick ON: allow highest-confidence selection <<<")
                     else:
-                        print(">>> AutoPick OFF: heading until target id command <<<")
+                        print(">>> AutoPick OFF: manual target selection only <<<")
                 elif action == "nx_record":
                     new_state = nx_control.toggle_video_recording()
                     print(f">>> NX recording {'ON' if new_state else 'OFF'} <<<")

@@ -37,7 +37,7 @@ CATKIN_SKIP_TESTING:BOOL=OFF
 CATKIN_SYMLINK_INSTALL:BOOL=OFF
 
 //List of ';' separated packages to build
-CATKIN_WHITELIST_PACKAGES:STRING=assoc_tracker_dual;detection_msgs
+CATKIN_WHITELIST_PACKAGES:STRING=
 
 //Path to a program.
 CMAKE_ADDR2LINE:FILEPATH=/usr/bin/addr2line
@@ -505,12 +505,6 @@ GTEST_MAIN_LIBRARY_DEBUG:FILEPATH=GTEST_MAIN_LIBRARY_DEBUG-NOTFOUND
 //The directory containing a CMake configuration file for GTest.
 GTest_DIR:PATH=GTest_DIR-NOTFOUND
 
-//Value Computed by CMake
-HiT_BINARY_DIR:STATIC=/home/ubuntu/catkin_ws/build/HiT
-
-//Value Computed by CMake
-HiT_SOURCE_DIR:STATIC=/home/ubuntu/catkin_ws/src/HiT
-
 //Enable installation of googletest. (Projects embedding googletest
 // may want to turn this OFF.)
 INSTALL_GTEST:BOOL=OFF
@@ -527,8 +521,8 @@ LSB_RELEASE_EXECUTABLE:FILEPATH=/usr/bin/lsb_release
 //Path to a program.
 NOSETESTS:FILEPATH=/usr/bin/nosetests3
 
-//Path to local patched OpenCV config
-OpenCV_DIR:PATH=/home/ubuntu/opencv-4.5.4/build
+//The directory containing a CMake configuration file for OpenCV.
+OpenCV_DIR:PATH=/usr/local/lib/cmake/opencv4
 
 //CXX compiler flags for OpenMP parallelization
 OpenMP_CXX_FLAGS:STRING=-fopenmp
@@ -602,7 +596,8 @@ _gtest_SOURCES:FILEPATH=/usr/src/gtest/src/gtest.cc
 //Value Computed by CMake
 assoc_tracker_dual_BINARY_DIR:STATIC=/home/ubuntu/catkin_ws/build/assoc_tracker_dual
 
-assoc_tracker_dual_DIR:PATH=
+//The directory containing a CMake configuration file for assoc_tracker_dual.
+assoc_tracker_dual_DIR:PATH=/home/ubuntu/catkin_ws/devel/share/assoc_tracker_dual/cmake
 
 //Value Computed by CMake
 assoc_tracker_dual_SOURCE_DIR:STATIC=/home/ubuntu/catkin_ws/src/assoc_tracker_dual
@@ -720,7 +715,7 @@ kcf_csrt_track_dual_BINARY_DIR:STATIC=/home/ubuntu/catkin_ws/build/kcf_csrt_trac
 kcf_csrt_track_dual_SOURCE_DIR:STATIC=/home/ubuntu/catkin_ws/src/kcf_csrt_track_dual
 
 //Path to a library.
-lib:FILEPATH=/opt/ros/noetic/lib/librosconsole_backend_interface.so
+lib:FILEPATH=/opt/ros/noetic/lib/librostime.so
 
 //The directory containing a CMake configuration file for message_filters.
 message_filters_DIR:PATH=/opt/ros/noetic/share/message_filters/cmake
@@ -730,12 +725,6 @@ message_generation_DIR:PATH=/opt/ros/noetic/share/message_generation/cmake
 
 //The directory containing a CMake configuration file for message_runtime.
 message_runtime_DIR:PATH=/opt/ros/noetic/share/message_runtime/cmake
-
-//Value Computed by CMake
-mobilenet_BINARY_DIR:STATIC=/home/ubuntu/catkin_ws/build/mobilenet
-
-//Value Computed by CMake
-mobilenet_SOURCE_DIR:STATIC=/home/ubuntu/catkin_ws/src/mobilenet
 
 //Value Computed by CMake
 mul_track_BINARY_DIR:STATIC=/home/ubuntu/catkin_ws/build/mul_track
@@ -972,7 +961,7 @@ CMAKE_MODULE_LINKER_FLAGS_RELWITHDEBINFO-ADVANCED:INTERNAL=1
 //ADVANCED property for variable: CMAKE_NM
 CMAKE_NM-ADVANCED:INTERNAL=1
 //number of local generators
-CMAKE_NUMBER_OF_MAKEFILES:INTERNAL=6
+CMAKE_NUMBER_OF_MAKEFILES:INTERNAL=15
 //ADVANCED property for variable: CMAKE_OBJCOPY
 CMAKE_OBJCOPY-ADVANCED:INTERNAL=1
 //ADVANCED property for variable: CMAKE_OBJDUMP
@@ -1117,13 +1106,13 @@ CUDA_run_nvcc:INTERNAL=/usr/share/cmake-3.16/Modules/FindCUDA/run_nvcc.cmake
 //Details about finding CUDA
 FIND_PACKAGE_MESSAGE_DETAILS_CUDA:INTERNAL=[/usr/local/cuda-11.4][/usr/local/cuda-11.4/bin/nvcc][/usr/local/cuda-11.4/include][/usr/local/cuda-11.4/lib64/libcudart_static.a][v11.4(11.4)]
 //Details about finding OpenCV
-FIND_PACKAGE_MESSAGE_DETAILS_OpenCV:INTERNAL=[/home/ubuntu/opencv-4.5.4/build][cfound components: core imgproc highgui videoio tracking ][v4.5.4(4)]
+FIND_PACKAGE_MESSAGE_DETAILS_OpenCV:INTERNAL=[/usr/local][cfound components: core imgproc highgui videoio tracking ][v4.5.4(4)]
 //Details about finding OpenMP
-FIND_PACKAGE_MESSAGE_DETAILS_OpenMP:INTERNAL=[TRUE][TRUE][c ][v()]
+FIND_PACKAGE_MESSAGE_DETAILS_OpenMP:INTERNAL=[TRUE][TRUE][c ][v4.5()]
 //Details about finding OpenMP_C
-FIND_PACKAGE_MESSAGE_DETAILS_OpenMP_C:INTERNAL=[-fopenmp][/usr/lib/gcc/aarch64-linux-gnu/9/libgomp.so][/usr/lib/aarch64-linux-gnu/libpthread.so][v()]
+FIND_PACKAGE_MESSAGE_DETAILS_OpenMP_C:INTERNAL=[-fopenmp][/usr/lib/gcc/aarch64-linux-gnu/9/libgomp.so][/usr/lib/aarch64-linux-gnu/libpthread.so][v4.5()]
 //Details about finding OpenMP_CXX
-FIND_PACKAGE_MESSAGE_DETAILS_OpenMP_CXX:INTERNAL=[-fopenmp][/usr/lib/gcc/aarch64-linux-gnu/9/libgomp.so][/usr/lib/aarch64-linux-gnu/libpthread.so][v()]
+FIND_PACKAGE_MESSAGE_DETAILS_OpenMP_CXX:INTERNAL=[-fopenmp][/usr/lib/gcc/aarch64-linux-gnu/9/libgomp.so][/usr/lib/aarch64-linux-gnu/libpthread.so][v4.5()]
 //Details about finding PY_em
 FIND_PACKAGE_MESSAGE_DETAILS_PY_em:INTERNAL=[/usr/lib/python3/dist-packages/em.py][v()]
 //Details about finding PythonInterp

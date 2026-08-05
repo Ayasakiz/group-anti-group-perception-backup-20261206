@@ -457,21 +457,30 @@ class MultiAssocTrackerNode:
             rospy.get_param("~classifier_enable", False)
         )
         self.classifier_type = str(
-            rospy.get_param("~classifier_type", "mobilenet")
+            rospy.get_param("~classifier_type", "0")
         )
-        self.classifier_model_path = str(
-            rospy.get_param(
-                "~classifier_model_path",
-                "/home/ubuntu/catkin_ws/src/classifier/models/drone_classifier_tree.npz",
+        self.classifier_model_path = str(rospy.get_param("~classifier_model_path", "") or "")
+        # 若未显式指定模型路径，根据 classifier_type 自动推导默认路径
+        if not self.classifier_model_path:
+            _BASE = "/home/ubuntu/catkin_ws/src/classifier"
+            _DEFAULT_PATHS = {
+                "0": _BASE + "/mobilenetv3_small_pure.pt",
+                "1": _BASE + "/shufflenetv2_pure.pt",
+                "2": _BASE + "/efficientnet_lite0_pure.pt",
+                "3": _BASE + "/models/drone_classifier_tree.npz",
+            }
+            self.classifier_model_path = _DEFAULT_PATHS.get(
+                self.classifier_type,
+                _BASE + "/models/drone_classifier_tree.npz",
             )
-        )
         self.classifier_conf_threshold = float(
             rospy.get_param("~classifier_conf_threshold", 0.0)
         )
         self.classifier_filter: Optional[ClassifierFilter] = None
         if self.classifier_enabled:
+            model_path = self.classifier_model_path if self.classifier_model_path else ""
             self.classifier_filter = ClassifierFilter(
-                model_path=self.classifier_model_path,
+                model_path=model_path,
                 conf_threshold=self.classifier_conf_threshold,
                 classifier_type=self.classifier_type,
             )
@@ -948,6 +957,12 @@ class MultiAssocTrackerNode:
 
         with self.tracker_lock:
             previous_id = int(self.requested_target_id)
+            if requested_id == previous_id:
+                # Repeated publishes for the same target id are treated as
+                # acknowledgements. They must not restart the single-target
+                # lock or the gimbal handover path.
+                self._publish_selected_target_id_state(requested_id)
+                return
             requested_track = self.tracker.track_by_id(requested_id)
             if not self._track_is_selectable(requested_track):
                 rospy.logwarn(
@@ -959,8 +974,7 @@ class MultiAssocTrackerNode:
             self.requested_target_id = requested_id
             self.active_target_id = requested_id
             self._lock_single_target_locked(requested_id, "requested")
-            if requested_id != previous_id:
-                self._reset_single_tracker_locked(requested_id)
+            self._reset_single_tracker_locked(requested_id)
         rospy.loginfo("[MultiAssocTracker] requested target id -> %d", requested_id)
         self.target_error_frame_locker.reset()
         self._publish_selected_target_id_state()
@@ -1478,16 +1492,18 @@ class MultiAssocTrackerNode:
           3. otherwise choose the currently TRACKING target with highest confidence.
         """
         if self.requested_target_id > 0:
-            requested = self.tracker.track_by_id(self.requested_target_id)
+            requested_id = int(self.requested_target_id)
+            requested = self.tracker.track_by_id(requested_id)
             if self._track_is_selectable(requested):
-                self.active_target_id = int(self.requested_target_id)
+                self.active_target_id = requested_id
                 return requested, "requested"
             rospy.logwarn_throttle(
                 1.0,
-                "[MultiAssocTracker] requested target id %d is unavailable; keeping previous output",
-                int(self.requested_target_id),
+                "[MultiAssocTracker] requested target id %d is unavailable; keeping the requested target active",
+                requested_id,
             )
-            self.requested_target_id = 0
+            self.active_target_id = requested_id
+            return None, "requested"
 
         if not self.auto_select_target:
             self.active_target_id = 0

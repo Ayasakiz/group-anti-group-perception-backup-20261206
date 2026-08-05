@@ -532,82 +532,17 @@ detection_msgs_geneus/fast:
 .PHONY : detection_msgs_geneus/fast
 
 #=============================================================================
-# Target rules for targets named sensor_msgs_generate_messages_cpp
+# Target rules for targets named gimbal_tracking_node
 
 # Build rule for target.
-sensor_msgs_generate_messages_cpp: cmake_check_build_system
-	$(MAKE) -f CMakeFiles/Makefile2 sensor_msgs_generate_messages_cpp
-.PHONY : sensor_msgs_generate_messages_cpp
+gimbal_tracking_node: cmake_check_build_system
+	$(MAKE) -f CMakeFiles/Makefile2 gimbal_tracking_node
+.PHONY : gimbal_tracking_node
 
 # fast build rule for target.
-sensor_msgs_generate_messages_cpp/fast:
-	$(MAKE) -f assoc_tracker_dual/CMakeFiles/sensor_msgs_generate_messages_cpp.dir/build.make assoc_tracker_dual/CMakeFiles/sensor_msgs_generate_messages_cpp.dir/build
-.PHONY : sensor_msgs_generate_messages_cpp/fast
-
-#=============================================================================
-# Target rules for targets named sensor_msgs_generate_messages_eus
-
-# Build rule for target.
-sensor_msgs_generate_messages_eus: cmake_check_build_system
-	$(MAKE) -f CMakeFiles/Makefile2 sensor_msgs_generate_messages_eus
-.PHONY : sensor_msgs_generate_messages_eus
-
-# fast build rule for target.
-sensor_msgs_generate_messages_eus/fast:
-	$(MAKE) -f assoc_tracker_dual/CMakeFiles/sensor_msgs_generate_messages_eus.dir/build.make assoc_tracker_dual/CMakeFiles/sensor_msgs_generate_messages_eus.dir/build
-.PHONY : sensor_msgs_generate_messages_eus/fast
-
-#=============================================================================
-# Target rules for targets named geometry_msgs_generate_messages_eus
-
-# Build rule for target.
-geometry_msgs_generate_messages_eus: cmake_check_build_system
-	$(MAKE) -f CMakeFiles/Makefile2 geometry_msgs_generate_messages_eus
-.PHONY : geometry_msgs_generate_messages_eus
-
-# fast build rule for target.
-geometry_msgs_generate_messages_eus/fast:
-	$(MAKE) -f assoc_tracker_dual/CMakeFiles/geometry_msgs_generate_messages_eus.dir/build.make assoc_tracker_dual/CMakeFiles/geometry_msgs_generate_messages_eus.dir/build
-.PHONY : geometry_msgs_generate_messages_eus/fast
-
-#=============================================================================
-# Target rules for targets named geometry_msgs_generate_messages_lisp
-
-# Build rule for target.
-geometry_msgs_generate_messages_lisp: cmake_check_build_system
-	$(MAKE) -f CMakeFiles/Makefile2 geometry_msgs_generate_messages_lisp
-.PHONY : geometry_msgs_generate_messages_lisp
-
-# fast build rule for target.
-geometry_msgs_generate_messages_lisp/fast:
-	$(MAKE) -f assoc_tracker_dual/CMakeFiles/geometry_msgs_generate_messages_lisp.dir/build.make assoc_tracker_dual/CMakeFiles/geometry_msgs_generate_messages_lisp.dir/build
-.PHONY : geometry_msgs_generate_messages_lisp/fast
-
-#=============================================================================
-# Target rules for targets named sensor_msgs_generate_messages_lisp
-
-# Build rule for target.
-sensor_msgs_generate_messages_lisp: cmake_check_build_system
-	$(MAKE) -f CMakeFiles/Makefile2 sensor_msgs_generate_messages_lisp
-.PHONY : sensor_msgs_generate_messages_lisp
-
-# fast build rule for target.
-sensor_msgs_generate_messages_lisp/fast:
-	$(MAKE) -f assoc_tracker_dual/CMakeFiles/sensor_msgs_generate_messages_lisp.dir/build.make assoc_tracker_dual/CMakeFiles/sensor_msgs_generate_messages_lisp.dir/build
-.PHONY : sensor_msgs_generate_messages_lisp/fast
-
-#=============================================================================
-# Target rules for targets named sensor_msgs_generate_messages_nodejs
-
-# Build rule for target.
-sensor_msgs_generate_messages_nodejs: cmake_check_build_system
-	$(MAKE) -f CMakeFiles/Makefile2 sensor_msgs_generate_messages_nodejs
-.PHONY : sensor_msgs_generate_messages_nodejs
-
-# fast build rule for target.
-sensor_msgs_generate_messages_nodejs/fast:
-	$(MAKE) -f assoc_tracker_dual/CMakeFiles/sensor_msgs_generate_messages_nodejs.dir/build.make assoc_tracker_dual/CMakeFiles/sensor_msgs_generate_messages_nodejs.dir/build
-.PHONY : sensor_msgs_generate_messages_nodejs/fast
+gimbal_tracking_node/fast:
+	$(MAKE) -f gimbal_control/CMakeFiles/gimbal_tracking_node.dir/build.make gimbal_control/CMakeFiles/gimbal_tracking_node.dir/build
+.PHONY : gimbal_tracking_node/fast
 
 #=============================================================================
 # Target rules for targets named geometry_msgs_generate_messages_py
@@ -619,8 +554,190 @@ geometry_msgs_generate_messages_py: cmake_check_build_system
 
 # fast build rule for target.
 geometry_msgs_generate_messages_py/fast:
-	$(MAKE) -f assoc_tracker_dual/CMakeFiles/geometry_msgs_generate_messages_py.dir/build.make assoc_tracker_dual/CMakeFiles/geometry_msgs_generate_messages_py.dir/build
+	$(MAKE) -f gimbal_control/CMakeFiles/geometry_msgs_generate_messages_py.dir/build.make gimbal_control/CMakeFiles/geometry_msgs_generate_messages_py.dir/build
 .PHONY : geometry_msgs_generate_messages_py/fast
+
+#=============================================================================
+# Target rules for targets named roscpp_generate_messages_cpp
+
+# Build rule for target.
+roscpp_generate_messages_cpp: cmake_check_build_system
+	$(MAKE) -f CMakeFiles/Makefile2 roscpp_generate_messages_cpp
+.PHONY : roscpp_generate_messages_cpp
+
+# fast build rule for target.
+roscpp_generate_messages_cpp/fast:
+	$(MAKE) -f gimbal_control/CMakeFiles/roscpp_generate_messages_cpp.dir/build.make gimbal_control/CMakeFiles/roscpp_generate_messages_cpp.dir/build
+.PHONY : roscpp_generate_messages_cpp/fast
+
+#=============================================================================
+# Target rules for targets named roscpp_generate_messages_eus
+
+# Build rule for target.
+roscpp_generate_messages_eus: cmake_check_build_system
+	$(MAKE) -f CMakeFiles/Makefile2 roscpp_generate_messages_eus
+.PHONY : roscpp_generate_messages_eus
+
+# fast build rule for target.
+roscpp_generate_messages_eus/fast:
+	$(MAKE) -f gimbal_control/CMakeFiles/roscpp_generate_messages_eus.dir/build.make gimbal_control/CMakeFiles/roscpp_generate_messages_eus.dir/build
+.PHONY : roscpp_generate_messages_eus/fast
+
+#=============================================================================
+# Target rules for targets named rosgraph_msgs_generate_messages_nodejs
+
+# Build rule for target.
+rosgraph_msgs_generate_messages_nodejs: cmake_check_build_system
+	$(MAKE) -f CMakeFiles/Makefile2 rosgraph_msgs_generate_messages_nodejs
+.PHONY : rosgraph_msgs_generate_messages_nodejs
+
+# fast build rule for target.
+rosgraph_msgs_generate_messages_nodejs/fast:
+	$(MAKE) -f gimbal_control/CMakeFiles/rosgraph_msgs_generate_messages_nodejs.dir/build.make gimbal_control/CMakeFiles/rosgraph_msgs_generate_messages_nodejs.dir/build
+.PHONY : rosgraph_msgs_generate_messages_nodejs/fast
+
+#=============================================================================
+# Target rules for targets named roscpp_generate_messages_py
+
+# Build rule for target.
+roscpp_generate_messages_py: cmake_check_build_system
+	$(MAKE) -f CMakeFiles/Makefile2 roscpp_generate_messages_py
+.PHONY : roscpp_generate_messages_py
+
+# fast build rule for target.
+roscpp_generate_messages_py/fast:
+	$(MAKE) -f gimbal_control/CMakeFiles/roscpp_generate_messages_py.dir/build.make gimbal_control/CMakeFiles/roscpp_generate_messages_py.dir/build
+.PHONY : roscpp_generate_messages_py/fast
+
+#=============================================================================
+# Target rules for targets named roscpp_generate_messages_nodejs
+
+# Build rule for target.
+roscpp_generate_messages_nodejs: cmake_check_build_system
+	$(MAKE) -f CMakeFiles/Makefile2 roscpp_generate_messages_nodejs
+.PHONY : roscpp_generate_messages_nodejs
+
+# fast build rule for target.
+roscpp_generate_messages_nodejs/fast:
+	$(MAKE) -f gimbal_control/CMakeFiles/roscpp_generate_messages_nodejs.dir/build.make gimbal_control/CMakeFiles/roscpp_generate_messages_nodejs.dir/build
+.PHONY : roscpp_generate_messages_nodejs/fast
+
+#=============================================================================
+# Target rules for targets named geometry_msgs_generate_messages_lisp
+
+# Build rule for target.
+geometry_msgs_generate_messages_lisp: cmake_check_build_system
+	$(MAKE) -f CMakeFiles/Makefile2 geometry_msgs_generate_messages_lisp
+.PHONY : geometry_msgs_generate_messages_lisp
+
+# fast build rule for target.
+geometry_msgs_generate_messages_lisp/fast:
+	$(MAKE) -f gimbal_control/CMakeFiles/geometry_msgs_generate_messages_lisp.dir/build.make gimbal_control/CMakeFiles/geometry_msgs_generate_messages_lisp.dir/build
+.PHONY : geometry_msgs_generate_messages_lisp/fast
+
+#=============================================================================
+# Target rules for targets named rosgraph_msgs_generate_messages_cpp
+
+# Build rule for target.
+rosgraph_msgs_generate_messages_cpp: cmake_check_build_system
+	$(MAKE) -f CMakeFiles/Makefile2 rosgraph_msgs_generate_messages_cpp
+.PHONY : rosgraph_msgs_generate_messages_cpp
+
+# fast build rule for target.
+rosgraph_msgs_generate_messages_cpp/fast:
+	$(MAKE) -f gimbal_control/CMakeFiles/rosgraph_msgs_generate_messages_cpp.dir/build.make gimbal_control/CMakeFiles/rosgraph_msgs_generate_messages_cpp.dir/build
+.PHONY : rosgraph_msgs_generate_messages_cpp/fast
+
+#=============================================================================
+# Target rules for targets named rosgraph_msgs_generate_messages_eus
+
+# Build rule for target.
+rosgraph_msgs_generate_messages_eus: cmake_check_build_system
+	$(MAKE) -f CMakeFiles/Makefile2 rosgraph_msgs_generate_messages_eus
+.PHONY : rosgraph_msgs_generate_messages_eus
+
+# fast build rule for target.
+rosgraph_msgs_generate_messages_eus/fast:
+	$(MAKE) -f gimbal_control/CMakeFiles/rosgraph_msgs_generate_messages_eus.dir/build.make gimbal_control/CMakeFiles/rosgraph_msgs_generate_messages_eus.dir/build
+.PHONY : rosgraph_msgs_generate_messages_eus/fast
+
+#=============================================================================
+# Target rules for targets named rosgraph_msgs_generate_messages_lisp
+
+# Build rule for target.
+rosgraph_msgs_generate_messages_lisp: cmake_check_build_system
+	$(MAKE) -f CMakeFiles/Makefile2 rosgraph_msgs_generate_messages_lisp
+.PHONY : rosgraph_msgs_generate_messages_lisp
+
+# fast build rule for target.
+rosgraph_msgs_generate_messages_lisp/fast:
+	$(MAKE) -f gimbal_control/CMakeFiles/rosgraph_msgs_generate_messages_lisp.dir/build.make gimbal_control/CMakeFiles/rosgraph_msgs_generate_messages_lisp.dir/build
+.PHONY : rosgraph_msgs_generate_messages_lisp/fast
+
+#=============================================================================
+# Target rules for targets named geometry_msgs_generate_messages_nodejs
+
+# Build rule for target.
+geometry_msgs_generate_messages_nodejs: cmake_check_build_system
+	$(MAKE) -f CMakeFiles/Makefile2 geometry_msgs_generate_messages_nodejs
+.PHONY : geometry_msgs_generate_messages_nodejs
+
+# fast build rule for target.
+geometry_msgs_generate_messages_nodejs/fast:
+	$(MAKE) -f gimbal_control/CMakeFiles/geometry_msgs_generate_messages_nodejs.dir/build.make gimbal_control/CMakeFiles/geometry_msgs_generate_messages_nodejs.dir/build
+.PHONY : geometry_msgs_generate_messages_nodejs/fast
+
+#=============================================================================
+# Target rules for targets named geometry_msgs_generate_messages_cpp
+
+# Build rule for target.
+geometry_msgs_generate_messages_cpp: cmake_check_build_system
+	$(MAKE) -f CMakeFiles/Makefile2 geometry_msgs_generate_messages_cpp
+.PHONY : geometry_msgs_generate_messages_cpp
+
+# fast build rule for target.
+geometry_msgs_generate_messages_cpp/fast:
+	$(MAKE) -f gimbal_control/CMakeFiles/geometry_msgs_generate_messages_cpp.dir/build.make gimbal_control/CMakeFiles/geometry_msgs_generate_messages_cpp.dir/build
+.PHONY : geometry_msgs_generate_messages_cpp/fast
+
+#=============================================================================
+# Target rules for targets named roscpp_generate_messages_lisp
+
+# Build rule for target.
+roscpp_generate_messages_lisp: cmake_check_build_system
+	$(MAKE) -f CMakeFiles/Makefile2 roscpp_generate_messages_lisp
+.PHONY : roscpp_generate_messages_lisp
+
+# fast build rule for target.
+roscpp_generate_messages_lisp/fast:
+	$(MAKE) -f gimbal_control/CMakeFiles/roscpp_generate_messages_lisp.dir/build.make gimbal_control/CMakeFiles/roscpp_generate_messages_lisp.dir/build
+.PHONY : roscpp_generate_messages_lisp/fast
+
+#=============================================================================
+# Target rules for targets named rosgraph_msgs_generate_messages_py
+
+# Build rule for target.
+rosgraph_msgs_generate_messages_py: cmake_check_build_system
+	$(MAKE) -f CMakeFiles/Makefile2 rosgraph_msgs_generate_messages_py
+.PHONY : rosgraph_msgs_generate_messages_py
+
+# fast build rule for target.
+rosgraph_msgs_generate_messages_py/fast:
+	$(MAKE) -f gimbal_control/CMakeFiles/rosgraph_msgs_generate_messages_py.dir/build.make gimbal_control/CMakeFiles/rosgraph_msgs_generate_messages_py.dir/build
+.PHONY : rosgraph_msgs_generate_messages_py/fast
+
+#=============================================================================
+# Target rules for targets named geometry_msgs_generate_messages_eus
+
+# Build rule for target.
+geometry_msgs_generate_messages_eus: cmake_check_build_system
+	$(MAKE) -f CMakeFiles/Makefile2 geometry_msgs_generate_messages_eus
+.PHONY : geometry_msgs_generate_messages_eus
+
+# fast build rule for target.
+geometry_msgs_generate_messages_eus/fast:
+	$(MAKE) -f gimbal_control/CMakeFiles/geometry_msgs_generate_messages_eus.dir/build.make gimbal_control/CMakeFiles/geometry_msgs_generate_messages_eus.dir/build
+.PHONY : geometry_msgs_generate_messages_eus/fast
 
 #=============================================================================
 # Target rules for targets named sensor_msgs_generate_messages_py
@@ -636,30 +753,303 @@ sensor_msgs_generate_messages_py/fast:
 .PHONY : sensor_msgs_generate_messages_py/fast
 
 #=============================================================================
-# Target rules for targets named geometry_msgs_generate_messages_cpp
+# Target rules for targets named sensor_msgs_generate_messages_nodejs
 
 # Build rule for target.
-geometry_msgs_generate_messages_cpp: cmake_check_build_system
-	$(MAKE) -f CMakeFiles/Makefile2 geometry_msgs_generate_messages_cpp
-.PHONY : geometry_msgs_generate_messages_cpp
+sensor_msgs_generate_messages_nodejs: cmake_check_build_system
+	$(MAKE) -f CMakeFiles/Makefile2 sensor_msgs_generate_messages_nodejs
+.PHONY : sensor_msgs_generate_messages_nodejs
 
 # fast build rule for target.
-geometry_msgs_generate_messages_cpp/fast:
-	$(MAKE) -f assoc_tracker_dual/CMakeFiles/geometry_msgs_generate_messages_cpp.dir/build.make assoc_tracker_dual/CMakeFiles/geometry_msgs_generate_messages_cpp.dir/build
-.PHONY : geometry_msgs_generate_messages_cpp/fast
+sensor_msgs_generate_messages_nodejs/fast:
+	$(MAKE) -f assoc_tracker_dual/CMakeFiles/sensor_msgs_generate_messages_nodejs.dir/build.make assoc_tracker_dual/CMakeFiles/sensor_msgs_generate_messages_nodejs.dir/build
+.PHONY : sensor_msgs_generate_messages_nodejs/fast
 
 #=============================================================================
-# Target rules for targets named geometry_msgs_generate_messages_nodejs
+# Target rules for targets named sensor_msgs_generate_messages_lisp
 
 # Build rule for target.
-geometry_msgs_generate_messages_nodejs: cmake_check_build_system
-	$(MAKE) -f CMakeFiles/Makefile2 geometry_msgs_generate_messages_nodejs
-.PHONY : geometry_msgs_generate_messages_nodejs
+sensor_msgs_generate_messages_lisp: cmake_check_build_system
+	$(MAKE) -f CMakeFiles/Makefile2 sensor_msgs_generate_messages_lisp
+.PHONY : sensor_msgs_generate_messages_lisp
 
 # fast build rule for target.
-geometry_msgs_generate_messages_nodejs/fast:
-	$(MAKE) -f assoc_tracker_dual/CMakeFiles/geometry_msgs_generate_messages_nodejs.dir/build.make assoc_tracker_dual/CMakeFiles/geometry_msgs_generate_messages_nodejs.dir/build
-.PHONY : geometry_msgs_generate_messages_nodejs/fast
+sensor_msgs_generate_messages_lisp/fast:
+	$(MAKE) -f assoc_tracker_dual/CMakeFiles/sensor_msgs_generate_messages_lisp.dir/build.make assoc_tracker_dual/CMakeFiles/sensor_msgs_generate_messages_lisp.dir/build
+.PHONY : sensor_msgs_generate_messages_lisp/fast
+
+#=============================================================================
+# Target rules for targets named sensor_msgs_generate_messages_eus
+
+# Build rule for target.
+sensor_msgs_generate_messages_eus: cmake_check_build_system
+	$(MAKE) -f CMakeFiles/Makefile2 sensor_msgs_generate_messages_eus
+.PHONY : sensor_msgs_generate_messages_eus
+
+# fast build rule for target.
+sensor_msgs_generate_messages_eus/fast:
+	$(MAKE) -f assoc_tracker_dual/CMakeFiles/sensor_msgs_generate_messages_eus.dir/build.make assoc_tracker_dual/CMakeFiles/sensor_msgs_generate_messages_eus.dir/build
+.PHONY : sensor_msgs_generate_messages_eus/fast
+
+#=============================================================================
+# Target rules for targets named sensor_msgs_generate_messages_cpp
+
+# Build rule for target.
+sensor_msgs_generate_messages_cpp: cmake_check_build_system
+	$(MAKE) -f CMakeFiles/Makefile2 sensor_msgs_generate_messages_cpp
+.PHONY : sensor_msgs_generate_messages_cpp
+
+# fast build rule for target.
+sensor_msgs_generate_messages_cpp/fast:
+	$(MAKE) -f assoc_tracker_dual/CMakeFiles/sensor_msgs_generate_messages_cpp.dir/build.make assoc_tracker_dual/CMakeFiles/sensor_msgs_generate_messages_cpp.dir/build
+.PHONY : sensor_msgs_generate_messages_cpp/fast
+
+#=============================================================================
+# Target rules for targets named dual_camera_node
+
+# Build rule for target.
+dual_camera_node: cmake_check_build_system
+	$(MAKE) -f CMakeFiles/Makefile2 dual_camera_node
+.PHONY : dual_camera_node
+
+# fast build rule for target.
+dual_camera_node/fast:
+	$(MAKE) -f PLD80A-mipi/CMakeFiles/dual_camera_node.dir/build.make PLD80A-mipi/CMakeFiles/dual_camera_node.dir/build
+.PHONY : dual_camera_node/fast
+
+#=============================================================================
+# Target rules for targets named cpp_tracker_node_dual
+
+# Build rule for target.
+cpp_tracker_node_dual: cmake_check_build_system
+	$(MAKE) -f CMakeFiles/Makefile2 cpp_tracker_node_dual
+.PHONY : cpp_tracker_node_dual
+
+# fast build rule for target.
+cpp_tracker_node_dual/fast:
+	$(MAKE) -f kcf_csrt_track_dual/CMakeFiles/cpp_tracker_node_dual.dir/build.make kcf_csrt_track_dual/CMakeFiles/cpp_tracker_node_dual.dir/build
+.PHONY : cpp_tracker_node_dual/fast
+
+#=============================================================================
+# Target rules for targets named kcf_csrt_track_dual_genpy
+
+# Build rule for target.
+kcf_csrt_track_dual_genpy: cmake_check_build_system
+	$(MAKE) -f CMakeFiles/Makefile2 kcf_csrt_track_dual_genpy
+.PHONY : kcf_csrt_track_dual_genpy
+
+# fast build rule for target.
+kcf_csrt_track_dual_genpy/fast:
+	$(MAKE) -f kcf_csrt_track_dual/CMakeFiles/kcf_csrt_track_dual_genpy.dir/build.make kcf_csrt_track_dual/CMakeFiles/kcf_csrt_track_dual_genpy.dir/build
+.PHONY : kcf_csrt_track_dual_genpy/fast
+
+#=============================================================================
+# Target rules for targets named kcf_csrt_track_dual_generate_messages_py
+
+# Build rule for target.
+kcf_csrt_track_dual_generate_messages_py: cmake_check_build_system
+	$(MAKE) -f CMakeFiles/Makefile2 kcf_csrt_track_dual_generate_messages_py
+.PHONY : kcf_csrt_track_dual_generate_messages_py
+
+# fast build rule for target.
+kcf_csrt_track_dual_generate_messages_py/fast:
+	$(MAKE) -f kcf_csrt_track_dual/CMakeFiles/kcf_csrt_track_dual_generate_messages_py.dir/build.make kcf_csrt_track_dual/CMakeFiles/kcf_csrt_track_dual_generate_messages_py.dir/build
+.PHONY : kcf_csrt_track_dual_generate_messages_py/fast
+
+#=============================================================================
+# Target rules for targets named kcf_csrt_admm_cuda
+
+# Build rule for target.
+kcf_csrt_admm_cuda: cmake_check_build_system
+	$(MAKE) -f CMakeFiles/Makefile2 kcf_csrt_admm_cuda
+.PHONY : kcf_csrt_admm_cuda
+
+# fast build rule for target.
+kcf_csrt_admm_cuda/fast:
+	$(MAKE) -f kcf_csrt_track_dual/CMakeFiles/kcf_csrt_admm_cuda.dir/build.make kcf_csrt_track_dual/CMakeFiles/kcf_csrt_admm_cuda.dir/build
+.PHONY : kcf_csrt_admm_cuda/fast
+
+#=============================================================================
+# Target rules for targets named kcf_csrt_track_dual_genlisp
+
+# Build rule for target.
+kcf_csrt_track_dual_genlisp: cmake_check_build_system
+	$(MAKE) -f CMakeFiles/Makefile2 kcf_csrt_track_dual_genlisp
+.PHONY : kcf_csrt_track_dual_genlisp
+
+# fast build rule for target.
+kcf_csrt_track_dual_genlisp/fast:
+	$(MAKE) -f kcf_csrt_track_dual/CMakeFiles/kcf_csrt_track_dual_genlisp.dir/build.make kcf_csrt_track_dual/CMakeFiles/kcf_csrt_track_dual_genlisp.dir/build
+.PHONY : kcf_csrt_track_dual_genlisp/fast
+
+#=============================================================================
+# Target rules for targets named kcf_csrt_track_dual_generate_messages
+
+# Build rule for target.
+kcf_csrt_track_dual_generate_messages: cmake_check_build_system
+	$(MAKE) -f CMakeFiles/Makefile2 kcf_csrt_track_dual_generate_messages
+.PHONY : kcf_csrt_track_dual_generate_messages
+
+# fast build rule for target.
+kcf_csrt_track_dual_generate_messages/fast:
+	$(MAKE) -f kcf_csrt_track_dual/CMakeFiles/kcf_csrt_track_dual_generate_messages.dir/build.make kcf_csrt_track_dual/CMakeFiles/kcf_csrt_track_dual_generate_messages.dir/build
+.PHONY : kcf_csrt_track_dual_generate_messages/fast
+
+#=============================================================================
+# Target rules for targets named _kcf_csrt_track_dual_generate_messages_check_deps_YoloResult
+
+# Build rule for target.
+_kcf_csrt_track_dual_generate_messages_check_deps_YoloResult: cmake_check_build_system
+	$(MAKE) -f CMakeFiles/Makefile2 _kcf_csrt_track_dual_generate_messages_check_deps_YoloResult
+.PHONY : _kcf_csrt_track_dual_generate_messages_check_deps_YoloResult
+
+# fast build rule for target.
+_kcf_csrt_track_dual_generate_messages_check_deps_YoloResult/fast:
+	$(MAKE) -f kcf_csrt_track_dual/CMakeFiles/_kcf_csrt_track_dual_generate_messages_check_deps_YoloResult.dir/build.make kcf_csrt_track_dual/CMakeFiles/_kcf_csrt_track_dual_generate_messages_check_deps_YoloResult.dir/build
+.PHONY : _kcf_csrt_track_dual_generate_messages_check_deps_YoloResult/fast
+
+#=============================================================================
+# Target rules for targets named _kcf_csrt_track_dual_generate_messages_check_deps_YoloDetect
+
+# Build rule for target.
+_kcf_csrt_track_dual_generate_messages_check_deps_YoloDetect: cmake_check_build_system
+	$(MAKE) -f CMakeFiles/Makefile2 _kcf_csrt_track_dual_generate_messages_check_deps_YoloDetect
+.PHONY : _kcf_csrt_track_dual_generate_messages_check_deps_YoloDetect
+
+# fast build rule for target.
+_kcf_csrt_track_dual_generate_messages_check_deps_YoloDetect/fast:
+	$(MAKE) -f kcf_csrt_track_dual/CMakeFiles/_kcf_csrt_track_dual_generate_messages_check_deps_YoloDetect.dir/build.make kcf_csrt_track_dual/CMakeFiles/_kcf_csrt_track_dual_generate_messages_check_deps_YoloDetect.dir/build
+.PHONY : _kcf_csrt_track_dual_generate_messages_check_deps_YoloDetect/fast
+
+#=============================================================================
+# Target rules for targets named kcf_csrt_track_dual_generate_messages_cpp
+
+# Build rule for target.
+kcf_csrt_track_dual_generate_messages_cpp: cmake_check_build_system
+	$(MAKE) -f CMakeFiles/Makefile2 kcf_csrt_track_dual_generate_messages_cpp
+.PHONY : kcf_csrt_track_dual_generate_messages_cpp
+
+# fast build rule for target.
+kcf_csrt_track_dual_generate_messages_cpp/fast:
+	$(MAKE) -f kcf_csrt_track_dual/CMakeFiles/kcf_csrt_track_dual_generate_messages_cpp.dir/build.make kcf_csrt_track_dual/CMakeFiles/kcf_csrt_track_dual_generate_messages_cpp.dir/build
+.PHONY : kcf_csrt_track_dual_generate_messages_cpp/fast
+
+#=============================================================================
+# Target rules for targets named kcf_csrt_track_dual_gencpp
+
+# Build rule for target.
+kcf_csrt_track_dual_gencpp: cmake_check_build_system
+	$(MAKE) -f CMakeFiles/Makefile2 kcf_csrt_track_dual_gencpp
+.PHONY : kcf_csrt_track_dual_gencpp
+
+# fast build rule for target.
+kcf_csrt_track_dual_gencpp/fast:
+	$(MAKE) -f kcf_csrt_track_dual/CMakeFiles/kcf_csrt_track_dual_gencpp.dir/build.make kcf_csrt_track_dual/CMakeFiles/kcf_csrt_track_dual_gencpp.dir/build
+.PHONY : kcf_csrt_track_dual_gencpp/fast
+
+#=============================================================================
+# Target rules for targets named kcf_csrt_track_dual_generate_messages_eus
+
+# Build rule for target.
+kcf_csrt_track_dual_generate_messages_eus: cmake_check_build_system
+	$(MAKE) -f CMakeFiles/Makefile2 kcf_csrt_track_dual_generate_messages_eus
+.PHONY : kcf_csrt_track_dual_generate_messages_eus
+
+# fast build rule for target.
+kcf_csrt_track_dual_generate_messages_eus/fast:
+	$(MAKE) -f kcf_csrt_track_dual/CMakeFiles/kcf_csrt_track_dual_generate_messages_eus.dir/build.make kcf_csrt_track_dual/CMakeFiles/kcf_csrt_track_dual_generate_messages_eus.dir/build
+.PHONY : kcf_csrt_track_dual_generate_messages_eus/fast
+
+#=============================================================================
+# Target rules for targets named _kcf_csrt_track_dual_generate_messages_check_deps_YoloDetection
+
+# Build rule for target.
+_kcf_csrt_track_dual_generate_messages_check_deps_YoloDetection: cmake_check_build_system
+	$(MAKE) -f CMakeFiles/Makefile2 _kcf_csrt_track_dual_generate_messages_check_deps_YoloDetection
+.PHONY : _kcf_csrt_track_dual_generate_messages_check_deps_YoloDetection
+
+# fast build rule for target.
+_kcf_csrt_track_dual_generate_messages_check_deps_YoloDetection/fast:
+	$(MAKE) -f kcf_csrt_track_dual/CMakeFiles/_kcf_csrt_track_dual_generate_messages_check_deps_YoloDetection.dir/build.make kcf_csrt_track_dual/CMakeFiles/_kcf_csrt_track_dual_generate_messages_check_deps_YoloDetection.dir/build
+.PHONY : _kcf_csrt_track_dual_generate_messages_check_deps_YoloDetection/fast
+
+#=============================================================================
+# Target rules for targets named kcf_csrt_track_dual_gennodejs
+
+# Build rule for target.
+kcf_csrt_track_dual_gennodejs: cmake_check_build_system
+	$(MAKE) -f CMakeFiles/Makefile2 kcf_csrt_track_dual_gennodejs
+.PHONY : kcf_csrt_track_dual_gennodejs
+
+# fast build rule for target.
+kcf_csrt_track_dual_gennodejs/fast:
+	$(MAKE) -f kcf_csrt_track_dual/CMakeFiles/kcf_csrt_track_dual_gennodejs.dir/build.make kcf_csrt_track_dual/CMakeFiles/kcf_csrt_track_dual_gennodejs.dir/build
+.PHONY : kcf_csrt_track_dual_gennodejs/fast
+
+#=============================================================================
+# Target rules for targets named kcf_csrt_track_dual_generate_messages_lisp
+
+# Build rule for target.
+kcf_csrt_track_dual_generate_messages_lisp: cmake_check_build_system
+	$(MAKE) -f CMakeFiles/Makefile2 kcf_csrt_track_dual_generate_messages_lisp
+.PHONY : kcf_csrt_track_dual_generate_messages_lisp
+
+# fast build rule for target.
+kcf_csrt_track_dual_generate_messages_lisp/fast:
+	$(MAKE) -f kcf_csrt_track_dual/CMakeFiles/kcf_csrt_track_dual_generate_messages_lisp.dir/build.make kcf_csrt_track_dual/CMakeFiles/kcf_csrt_track_dual_generate_messages_lisp.dir/build
+.PHONY : kcf_csrt_track_dual_generate_messages_lisp/fast
+
+#=============================================================================
+# Target rules for targets named bench_dsst_dual
+
+# Build rule for target.
+bench_dsst_dual: cmake_check_build_system
+	$(MAKE) -f CMakeFiles/Makefile2 bench_dsst_dual
+.PHONY : bench_dsst_dual
+
+# fast build rule for target.
+bench_dsst_dual/fast:
+	$(MAKE) -f kcf_csrt_track_dual/CMakeFiles/bench_dsst_dual.dir/build.make kcf_csrt_track_dual/CMakeFiles/bench_dsst_dual.dir/build
+.PHONY : bench_dsst_dual/fast
+
+#=============================================================================
+# Target rules for targets named kcf_csrt_track_dual_geneus
+
+# Build rule for target.
+kcf_csrt_track_dual_geneus: cmake_check_build_system
+	$(MAKE) -f CMakeFiles/Makefile2 kcf_csrt_track_dual_geneus
+.PHONY : kcf_csrt_track_dual_geneus
+
+# fast build rule for target.
+kcf_csrt_track_dual_geneus/fast:
+	$(MAKE) -f kcf_csrt_track_dual/CMakeFiles/kcf_csrt_track_dual_geneus.dir/build.make kcf_csrt_track_dual/CMakeFiles/kcf_csrt_track_dual_geneus.dir/build
+.PHONY : kcf_csrt_track_dual_geneus/fast
+
+#=============================================================================
+# Target rules for targets named kcf_csrt_track_dual_generate_messages_nodejs
+
+# Build rule for target.
+kcf_csrt_track_dual_generate_messages_nodejs: cmake_check_build_system
+	$(MAKE) -f CMakeFiles/Makefile2 kcf_csrt_track_dual_generate_messages_nodejs
+.PHONY : kcf_csrt_track_dual_generate_messages_nodejs
+
+# fast build rule for target.
+kcf_csrt_track_dual_generate_messages_nodejs/fast:
+	$(MAKE) -f kcf_csrt_track_dual/CMakeFiles/kcf_csrt_track_dual_generate_messages_nodejs.dir/build.make kcf_csrt_track_dual/CMakeFiles/kcf_csrt_track_dual_generate_messages_nodejs.dir/build
+.PHONY : kcf_csrt_track_dual_generate_messages_nodejs/fast
+
+#=============================================================================
+# Target rules for targets named _catkin_empty_exported_target
+
+# Build rule for target.
+_catkin_empty_exported_target: cmake_check_build_system
+	$(MAKE) -f CMakeFiles/Makefile2 _catkin_empty_exported_target
+.PHONY : _catkin_empty_exported_target
+
+# fast build rule for target.
+_catkin_empty_exported_target/fast:
+	$(MAKE) -f yolov10_ros/CMakeFiles/_catkin_empty_exported_target.dir/build.make yolov10_ros/CMakeFiles/_catkin_empty_exported_target.dir/build
+.PHONY : _catkin_empty_exported_target/fast
 
 # Help Target
 help:
@@ -702,16 +1092,46 @@ help:
 	@echo "... detection_msgs_generate_messages_eus"
 	@echo "... std_msgs_generate_messages_lisp"
 	@echo "... detection_msgs_geneus"
-	@echo "... sensor_msgs_generate_messages_cpp"
-	@echo "... sensor_msgs_generate_messages_eus"
-	@echo "... geometry_msgs_generate_messages_eus"
-	@echo "... geometry_msgs_generate_messages_lisp"
-	@echo "... sensor_msgs_generate_messages_lisp"
-	@echo "... sensor_msgs_generate_messages_nodejs"
+	@echo "... gimbal_tracking_node"
 	@echo "... geometry_msgs_generate_messages_py"
-	@echo "... sensor_msgs_generate_messages_py"
-	@echo "... geometry_msgs_generate_messages_cpp"
+	@echo "... roscpp_generate_messages_cpp"
+	@echo "... roscpp_generate_messages_eus"
+	@echo "... rosgraph_msgs_generate_messages_nodejs"
+	@echo "... roscpp_generate_messages_py"
+	@echo "... roscpp_generate_messages_nodejs"
+	@echo "... geometry_msgs_generate_messages_lisp"
+	@echo "... rosgraph_msgs_generate_messages_cpp"
+	@echo "... rosgraph_msgs_generate_messages_eus"
+	@echo "... rosgraph_msgs_generate_messages_lisp"
 	@echo "... geometry_msgs_generate_messages_nodejs"
+	@echo "... geometry_msgs_generate_messages_cpp"
+	@echo "... roscpp_generate_messages_lisp"
+	@echo "... rosgraph_msgs_generate_messages_py"
+	@echo "... geometry_msgs_generate_messages_eus"
+	@echo "... sensor_msgs_generate_messages_py"
+	@echo "... sensor_msgs_generate_messages_nodejs"
+	@echo "... sensor_msgs_generate_messages_lisp"
+	@echo "... sensor_msgs_generate_messages_eus"
+	@echo "... sensor_msgs_generate_messages_cpp"
+	@echo "... dual_camera_node"
+	@echo "... cpp_tracker_node_dual"
+	@echo "... kcf_csrt_track_dual_genpy"
+	@echo "... kcf_csrt_track_dual_generate_messages_py"
+	@echo "... kcf_csrt_admm_cuda"
+	@echo "... kcf_csrt_track_dual_genlisp"
+	@echo "... kcf_csrt_track_dual_generate_messages"
+	@echo "... _kcf_csrt_track_dual_generate_messages_check_deps_YoloResult"
+	@echo "... _kcf_csrt_track_dual_generate_messages_check_deps_YoloDetect"
+	@echo "... kcf_csrt_track_dual_generate_messages_cpp"
+	@echo "... kcf_csrt_track_dual_gencpp"
+	@echo "... kcf_csrt_track_dual_generate_messages_eus"
+	@echo "... _kcf_csrt_track_dual_generate_messages_check_deps_YoloDetection"
+	@echo "... kcf_csrt_track_dual_gennodejs"
+	@echo "... kcf_csrt_track_dual_generate_messages_lisp"
+	@echo "... bench_dsst_dual"
+	@echo "... kcf_csrt_track_dual_geneus"
+	@echo "... kcf_csrt_track_dual_generate_messages_nodejs"
+	@echo "... _catkin_empty_exported_target"
 .PHONY : help
 
 

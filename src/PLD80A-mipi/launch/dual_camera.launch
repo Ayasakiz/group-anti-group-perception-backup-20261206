@@ -11,7 +11,7 @@
   <arg name="cap_buffers" default="8" />
   <arg name="video_device0" default="/dev/video0" />
   <arg name="video_device1" default="/dev/video1" />
-  <arg name="serial_port" default="/dev/ttyUSB0" />
+  <arg name="serial_port" default="/dev/ttyTHS1" />
   <arg name="baudrate" default="115200" />
   <!-- 相机启动开关，不是运行时长短焦切换参数。
        约定 camera0 为短焦图像源，camera1 为长焦图像源；camera_manager 只通过 tracker/detector

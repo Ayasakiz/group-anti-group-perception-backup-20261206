@@ -1,7 +1,7 @@
 <?xml version="1.0"?>
 <launch>
   <!-- 串口参数 -->
-  <arg name="serial_port" default="/dev/ttyUSB0" />
+  <arg name="serial_port" default="/dev/ttyTHS1" />
   <arg name="baudrate" default="115200" />
   <arg name="node_output" default="log" />
 

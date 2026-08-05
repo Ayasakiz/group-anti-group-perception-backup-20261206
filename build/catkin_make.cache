@@ -1,2 +1,2 @@
-assoc_tracker_dual:detection_msgs
--DCATKIN_DEVEL_PREFIX=/home/ubuntu/catkin_ws/devel -DCMAKE_INSTALL_PREFIX=/home/ubuntu/catkin_ws/install -DCATKIN_WHITELIST_PACKAGES=assoc_tracker_dual;detection_msgs -G Unix Makefiles
+PLD80A-mipi:assoc_tracker_dual:detection_msgs:gimbal_control:kcf_csrt_track_dual:mul_track:rtp_gimbal_bridge:yolov10_ros:yolov5_ros:yolov5_tph_ros:yolov6_ros
+-DCATKIN_DEVEL_PREFIX=/home/ubuntu/catkin_ws/devel -DCMAKE_INSTALL_PREFIX=/home/ubuntu/catkin_ws/install -G Unix Makefiles

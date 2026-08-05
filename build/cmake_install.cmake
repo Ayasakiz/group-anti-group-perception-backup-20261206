@@ -147,7 +147,16 @@ if(NOT CMAKE_INSTALL_LOCAL_ONLY)
   # Include the install script for each subdirectory.
   include("/home/ubuntu/catkin_ws/build/gtest/cmake_install.cmake")
   include("/home/ubuntu/catkin_ws/build/detection_msgs/cmake_install.cmake")
+  include("/home/ubuntu/catkin_ws/build/gimbal_control/cmake_install.cmake")
   include("/home/ubuntu/catkin_ws/build/assoc_tracker_dual/cmake_install.cmake")
+  include("/home/ubuntu/catkin_ws/build/PLD80A-mipi/cmake_install.cmake")
+  include("/home/ubuntu/catkin_ws/build/kcf_csrt_track_dual/cmake_install.cmake")
+  include("/home/ubuntu/catkin_ws/build/mul_track/cmake_install.cmake")
+  include("/home/ubuntu/catkin_ws/build/rtp_gimbal_bridge/cmake_install.cmake")
+  include("/home/ubuntu/catkin_ws/build/yolov10_ros/cmake_install.cmake")
+  include("/home/ubuntu/catkin_ws/build/yolov5_ros/cmake_install.cmake")
+  include("/home/ubuntu/catkin_ws/build/yolov5_tph_ros/cmake_install.cmake")
+  include("/home/ubuntu/catkin_ws/build/yolov6_ros/cmake_install.cmake")
 
 endif()
 
