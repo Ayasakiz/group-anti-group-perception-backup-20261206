@@ -278,8 +278,8 @@ qtcreator-*
 
 # Catkin custom files
 CATKIN_IGNORE
-# **/build/
-# **/devel/
+**/build/
+**/devel/
 **/install/
 **/logs/
 *.bag

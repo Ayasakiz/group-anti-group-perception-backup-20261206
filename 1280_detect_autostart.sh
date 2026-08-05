@@ -30,16 +30,16 @@ sleep 4
 
 run_window "tracker" "roslaunch assoc_tracker_dual assoc_dual_tracker_fused.launch \
 yolo_pkg:=yolov5_ros \
-yolo_weights:=/home/ubuntu/catkin_ws/src/yolov5_ros/yolov5s_nwd24_best_1280_6.2w_int8.engine \
+yolo_weights:=/home/ubuntu/catkin_ws/src/yolov5_ros/yolov5s_best_nwd24_1280_5.9w_without_fixed_int8.engine \
 yolo_infer_w:=1280 \
 yolo_infer_h:=704 \
 publish_result_image:=false \
-stream_result_h264:=true \
-result_stream_host:=192.168.1.83 \
+stream_result_h264:=false \
+result_stream_host:=192.168.1.212 \
 classifier_enable:=true \
 target_selection_enabled:=true"
 
-run_window "video" "roslaunch rtp_gimbal_bridge dual_stream_gimbal_bridge.launch target_host:=192.168.1.83"
+run_window "video" "roslaunch rtp_gimbal_bridge dual_stream_gimbal_bridge.launch target_host:=192.168.1.212"
 
 run_window "gimbal_control" "roslaunch gimbal_control 1280_gimbal_tracking.launch"
 
