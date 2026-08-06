@@ -53,39 +53,11 @@ if("x${CMAKE_INSTALL_COMPONENT}x" STREQUAL "xUnspecifiedx" OR NOT CMAKE_INSTALL_
 endif()
 
 if("x${CMAKE_INSTALL_COMPONENT}x" STREQUAL "xUnspecifiedx" OR NOT CMAKE_INSTALL_COMPONENT)
-  file(INSTALL DESTINATION "${CMAKE_INSTALL_PREFIX}/lib/assoc_tracker_dual" TYPE PROGRAM FILES "/home/ubuntu/catkin_ws/build/assoc_tracker_dual/catkin_generated/installspace/assoc_tracker_node.py")
-endif()
-
-if("x${CMAKE_INSTALL_COMPONENT}x" STREQUAL "xUnspecifiedx" OR NOT CMAKE_INSTALL_COMPONENT)
   file(INSTALL DESTINATION "${CMAKE_INSTALL_PREFIX}/lib/assoc_tracker_dual" TYPE PROGRAM FILES "/home/ubuntu/catkin_ws/build/assoc_tracker_dual/catkin_generated/installspace/fused_assoc_tracker_node.py")
 endif()
 
 if("x${CMAKE_INSTALL_COMPONENT}x" STREQUAL "xUnspecifiedx" OR NOT CMAKE_INSTALL_COMPONENT)
-  file(INSTALL DESTINATION "${CMAKE_INSTALL_PREFIX}/lib/assoc_tracker_dual" TYPE PROGRAM FILES "/home/ubuntu/catkin_ws/build/assoc_tracker_dual/catkin_generated/installspace/camera_manager.py")
-endif()
-
-if("x${CMAKE_INSTALL_COMPONENT}x" STREQUAL "xUnspecifiedx" OR NOT CMAKE_INSTALL_COMPONENT)
-  file(INSTALL DESTINATION "${CMAKE_INSTALL_PREFIX}/lib/assoc_tracker_dual" TYPE PROGRAM FILES "/home/ubuntu/catkin_ws/build/assoc_tracker_dual/catkin_generated/installspace/roi_crop_node.py")
-endif()
-
-if("x${CMAKE_INSTALL_COMPONENT}x" STREQUAL "xUnspecifiedx" OR NOT CMAKE_INSTALL_COMPONENT)
-  file(INSTALL DESTINATION "${CMAKE_INSTALL_PREFIX}/lib/assoc_tracker_dual" TYPE PROGRAM FILES "/home/ubuntu/catkin_ws/build/assoc_tracker_dual/catkin_generated/installspace/two_stage_detector_node.py")
-endif()
-
-if("x${CMAKE_INSTALL_COMPONENT}x" STREQUAL "xUnspecifiedx" OR NOT CMAKE_INSTALL_COMPONENT)
-  file(INSTALL DESTINATION "${CMAKE_INSTALL_PREFIX}/lib/assoc_tracker_dual" TYPE PROGRAM FILES "/home/ubuntu/catkin_ws/build/assoc_tracker_dual/catkin_generated/installspace/integrated_two_stage_detector_node.py")
-endif()
-
-if("x${CMAKE_INSTALL_COMPONENT}x" STREQUAL "xUnspecifiedx" OR NOT CMAKE_INSTALL_COMPONENT)
-  file(INSTALL DESTINATION "${CMAKE_INSTALL_PREFIX}/lib/assoc_tracker_dual" TYPE PROGRAM FILES "/home/ubuntu/catkin_ws/build/assoc_tracker_dual/catkin_generated/installspace/embedded_yolo_detector_node.py")
-endif()
-
-if("x${CMAKE_INSTALL_COMPONENT}x" STREQUAL "xUnspecifiedx" OR NOT CMAKE_INSTALL_COMPONENT)
-  file(INSTALL DESTINATION "${CMAKE_INSTALL_PREFIX}/lib/assoc_tracker_dual" TYPE PROGRAM FILES "/home/ubuntu/catkin_ws/build/assoc_tracker_dual/catkin_generated/installspace/fused_two_stage_tracker_node.py")
-endif()
-
-if("x${CMAKE_INSTALL_COMPONENT}x" STREQUAL "xUnspecifiedx" OR NOT CMAKE_INSTALL_COMPONENT)
-  file(INSTALL DESTINATION "${CMAKE_INSTALL_PREFIX}/lib/assoc_tracker_dual" TYPE PROGRAM FILES "/home/ubuntu/catkin_ws/build/assoc_tracker_dual/catkin_generated/installspace/bench_assoc_tracker_video.py")
+  file(INSTALL DESTINATION "${CMAKE_INSTALL_PREFIX}/lib/assoc_tracker_dual" TYPE PROGRAM FILES "/home/ubuntu/catkin_ws/build/assoc_tracker_dual/catkin_generated/installspace/fused_multi_assoc_tracker_node.py")
 endif()
 
 if("x${CMAKE_INSTALL_COMPONENT}x" STREQUAL "xUnspecifiedx" OR NOT CMAKE_INSTALL_COMPONENT)
@@ -93,28 +65,18 @@ if("x${CMAKE_INSTALL_COMPONENT}x" STREQUAL "xUnspecifiedx" OR NOT CMAKE_INSTALL_
 endif()
 
 if("x${CMAKE_INSTALL_COMPONENT}x" STREQUAL "xUnspecifiedx" OR NOT CMAKE_INSTALL_COMPONENT)
-  file(INSTALL DESTINATION "${CMAKE_INSTALL_PREFIX}/lib/assoc_tracker_dual" TYPE PROGRAM FILES "/home/ubuntu/catkin_ws/build/assoc_tracker_dual/catkin_generated/installspace/multi_assoc_tracker_two_stage_node.py")
-endif()
-
-if("x${CMAKE_INSTALL_COMPONENT}x" STREQUAL "xUnspecifiedx" OR NOT CMAKE_INSTALL_COMPONENT)
-  file(INSTALL DESTINATION "${CMAKE_INSTALL_PREFIX}/lib/assoc_tracker_dual" TYPE PROGRAM FILES "/home/ubuntu/catkin_ws/build/assoc_tracker_dual/catkin_generated/installspace/multi_target_short_long_recovery_node.py")
-endif()
-
-if("x${CMAKE_INSTALL_COMPONENT}x" STREQUAL "xUnspecifiedx" OR NOT CMAKE_INSTALL_COMPONENT)
-  file(INSTALL DESTINATION "${CMAKE_INSTALL_PREFIX}/lib/assoc_tracker_dual" TYPE PROGRAM FILES "/home/ubuntu/catkin_ws/build/assoc_tracker_dual/catkin_generated/installspace/render_multi_assoc_tracker_video.py")
-endif()
-
-if("x${CMAKE_INSTALL_COMPONENT}x" STREQUAL "xUnspecifiedx" OR NOT CMAKE_INSTALL_COMPONENT)
-  file(INSTALL DESTINATION "${CMAKE_INSTALL_PREFIX}/lib/assoc_tracker_dual" TYPE PROGRAM FILES "/home/ubuntu/catkin_ws/build/assoc_tracker_dual/catkin_generated/installspace/render_multi_assoc_tracker_video_small_target.py")
+  file(INSTALL DESTINATION "${CMAKE_INSTALL_PREFIX}/lib/assoc_tracker_dual" TYPE PROGRAM FILES "/home/ubuntu/catkin_ws/build/assoc_tracker_dual/catkin_generated/installspace/camera_manager.py")
 endif()
 
 if("x${CMAKE_INSTALL_COMPONENT}x" STREQUAL "xUnspecifiedx" OR NOT CMAKE_INSTALL_COMPONENT)
   file(INSTALL DESTINATION "${CMAKE_INSTALL_PREFIX}/lib/assoc_tracker_dual" TYPE PROGRAM FILES
     "/home/ubuntu/catkin_ws/src/assoc_tracker_dual/scripts/assoc_topics.py"
+    "/home/ubuntu/catkin_ws/src/assoc_tracker_dual/scripts/assoc_tracker_core.py"
     "/home/ubuntu/catkin_ws/src/assoc_tracker_dual/scripts/classifier_filter.py"
+    "/home/ubuntu/catkin_ws/src/assoc_tracker_dual/scripts/embedded_yolo.py"
     "/home/ubuntu/catkin_ws/src/assoc_tracker_dual/scripts/multi_assoc_tracker_core.py"
-    "/home/ubuntu/catkin_ws/src/assoc_tracker_dual/scripts/multi_assoc_tracker_core_small_target.py"
-    "/home/ubuntu/catkin_ws/src/assoc_tracker_dual/scripts/short_long_recovery_core.py"
+    "/home/ubuntu/catkin_ws/src/assoc_tracker_dual/scripts/target_error_frame_lock.py"
+    "/home/ubuntu/catkin_ws/src/assoc_tracker_dual/scripts/tools.py"
     )
 endif()
 

@@ -102,7 +102,7 @@ YOLO 后端的默认行为保持不变。具体边界如下：
   `MultiScaleDeformableAttention` 能被导入。
 - `infer()` 的输入输出格式未改，仍返回 `Nx6` 的 `xyxy, conf, cls` numpy 数组。
 
-`scripts/integrated_two_stage_detector_node.py`
+`scripts/embedded_yolo.py`
 
 - `_backend_from_yolo_pkg()` 增加 `yolov8` / `yolov8_ir` 等别名。
 - `EmbeddedYolo.__init__()` 增加可选参数 `ultralytics_root=""`。

@@ -22,26 +22,21 @@ set(ASSOC_TRACKER_DUAL_SOURCE_DIR "${CMAKE_CURRENT_SOURCE_DIR}/../assoc_tracker_
 # source-tree symlinks.
 catkin_install_python(PROGRAMS
   ${ASSOC_TRACKER_DUAL_SOURCE_DIR}/scripts/multi_assoc_tracker_node.py
-  ${ASSOC_TRACKER_DUAL_SOURCE_DIR}/scripts/multi_assoc_tracker_two_stage_node.py
-  ${ASSOC_TRACKER_DUAL_SOURCE_DIR}/scripts/multi_target_short_long_recovery_node.py
-  ${ASSOC_TRACKER_DUAL_SOURCE_DIR}/scripts/render_multi_assoc_tracker_video.py
-  ${ASSOC_TRACKER_DUAL_SOURCE_DIR}/scripts/render_multi_assoc_tracker_video_small_target.py
   DESTINATION ${CATKIN_PACKAGE_BIN_DESTINATION}
 )
 
 install(PROGRAMS
+  ${ASSOC_TRACKER_DUAL_SOURCE_DIR}/scripts/assoc_topics.py
+  ${ASSOC_TRACKER_DUAL_SOURCE_DIR}/scripts/assoc_tracker_core.py
   ${ASSOC_TRACKER_DUAL_SOURCE_DIR}/scripts/classifier_filter.py
   ${ASSOC_TRACKER_DUAL_SOURCE_DIR}/scripts/multi_assoc_tracker_core.py
-  ${ASSOC_TRACKER_DUAL_SOURCE_DIR}/scripts/multi_assoc_tracker_core_small_target.py
-  ${ASSOC_TRACKER_DUAL_SOURCE_DIR}/scripts/short_long_recovery_core.py
+  ${ASSOC_TRACKER_DUAL_SOURCE_DIR}/scripts/target_error_frame_lock.py
+  ${ASSOC_TRACKER_DUAL_SOURCE_DIR}/scripts/tools.py
   DESTINATION ${CATKIN_PACKAGE_BIN_DESTINATION}
 )
 
 install(FILES
   ${ASSOC_TRACKER_DUAL_SOURCE_DIR}/launch/multi_assoc_tracker.launch
-  ${ASSOC_TRACKER_DUAL_SOURCE_DIR}/launch/multi_assoc_tracker_short_long_recovery.launch
-  ${ASSOC_TRACKER_DUAL_SOURCE_DIR}/launch/multi_assoc_tracker_two_stage.launch
-  ${ASSOC_TRACKER_DUAL_SOURCE_DIR}/launch/short_long_recovery.launch
   DESTINATION ${CATKIN_PACKAGE_SHARE_DESTINATION}/launch
 )
 

@@ -63,8 +63,8 @@ from assoc_tracker_core import (
     load_tracker_params,
     tracking_measurement_is_valid,
 )
-from integrated_two_stage_detector_node import EmbeddedYolo, _load_yolov5_modules
 from target_error_frame_lock import TargetErrorFrameLocker
+from embedded_yolo import EmbeddedYolo, _load_yolov5_modules
 
 
 STATE_COLORS = {

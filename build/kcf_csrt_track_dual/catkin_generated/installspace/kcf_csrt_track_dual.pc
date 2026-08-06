@@ -1,8 +1,0 @@
-prefix=/home/ubuntu/catkin_ws/install
-
-Name: kcf_csrt_track_dual
-Description: Description of kcf_csrt_track_dual
-Version: 0.0.0
-Cflags: -I${prefix}/include
-Libs: -L${prefix}/lib 
-Requires: rospy roscpp std_msgs sensor_msgs geometry_msgs detection_msgs message_runtime

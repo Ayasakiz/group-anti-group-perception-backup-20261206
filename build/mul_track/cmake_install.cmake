@@ -57,37 +57,18 @@ if("x${CMAKE_INSTALL_COMPONENT}x" STREQUAL "xUnspecifiedx" OR NOT CMAKE_INSTALL_
 endif()
 
 if("x${CMAKE_INSTALL_COMPONENT}x" STREQUAL "xUnspecifiedx" OR NOT CMAKE_INSTALL_COMPONENT)
-  file(INSTALL DESTINATION "${CMAKE_INSTALL_PREFIX}/lib/mul_track" TYPE PROGRAM FILES "/home/ubuntu/catkin_ws/build/mul_track/catkin_generated/installspace/multi_assoc_tracker_two_stage_node.py")
-endif()
-
-if("x${CMAKE_INSTALL_COMPONENT}x" STREQUAL "xUnspecifiedx" OR NOT CMAKE_INSTALL_COMPONENT)
-  file(INSTALL DESTINATION "${CMAKE_INSTALL_PREFIX}/lib/mul_track" TYPE PROGRAM FILES "/home/ubuntu/catkin_ws/build/mul_track/catkin_generated/installspace/multi_target_short_long_recovery_node.py")
-endif()
-
-if("x${CMAKE_INSTALL_COMPONENT}x" STREQUAL "xUnspecifiedx" OR NOT CMAKE_INSTALL_COMPONENT)
-  file(INSTALL DESTINATION "${CMAKE_INSTALL_PREFIX}/lib/mul_track" TYPE PROGRAM FILES "/home/ubuntu/catkin_ws/build/mul_track/catkin_generated/installspace/render_multi_assoc_tracker_video.py")
-endif()
-
-if("x${CMAKE_INSTALL_COMPONENT}x" STREQUAL "xUnspecifiedx" OR NOT CMAKE_INSTALL_COMPONENT)
-  file(INSTALL DESTINATION "${CMAKE_INSTALL_PREFIX}/lib/mul_track" TYPE PROGRAM FILES "/home/ubuntu/catkin_ws/build/mul_track/catkin_generated/installspace/render_multi_assoc_tracker_video_small_target.py")
-endif()
-
-if("x${CMAKE_INSTALL_COMPONENT}x" STREQUAL "xUnspecifiedx" OR NOT CMAKE_INSTALL_COMPONENT)
   file(INSTALL DESTINATION "${CMAKE_INSTALL_PREFIX}/lib/mul_track" TYPE PROGRAM FILES
+    "/home/ubuntu/catkin_ws/src/mul_track/../assoc_tracker_dual/scripts/assoc_topics.py"
+    "/home/ubuntu/catkin_ws/src/mul_track/../assoc_tracker_dual/scripts/assoc_tracker_core.py"
     "/home/ubuntu/catkin_ws/src/mul_track/../assoc_tracker_dual/scripts/classifier_filter.py"
     "/home/ubuntu/catkin_ws/src/mul_track/../assoc_tracker_dual/scripts/multi_assoc_tracker_core.py"
-    "/home/ubuntu/catkin_ws/src/mul_track/../assoc_tracker_dual/scripts/multi_assoc_tracker_core_small_target.py"
-    "/home/ubuntu/catkin_ws/src/mul_track/../assoc_tracker_dual/scripts/short_long_recovery_core.py"
+    "/home/ubuntu/catkin_ws/src/mul_track/../assoc_tracker_dual/scripts/target_error_frame_lock.py"
+    "/home/ubuntu/catkin_ws/src/mul_track/../assoc_tracker_dual/scripts/tools.py"
     )
 endif()
 
 if("x${CMAKE_INSTALL_COMPONENT}x" STREQUAL "xUnspecifiedx" OR NOT CMAKE_INSTALL_COMPONENT)
-  file(INSTALL DESTINATION "${CMAKE_INSTALL_PREFIX}/share/mul_track/launch" TYPE FILE FILES
-    "/home/ubuntu/catkin_ws/src/mul_track/../assoc_tracker_dual/launch/multi_assoc_tracker.launch"
-    "/home/ubuntu/catkin_ws/src/mul_track/../assoc_tracker_dual/launch/multi_assoc_tracker_short_long_recovery.launch"
-    "/home/ubuntu/catkin_ws/src/mul_track/../assoc_tracker_dual/launch/multi_assoc_tracker_two_stage.launch"
-    "/home/ubuntu/catkin_ws/src/mul_track/../assoc_tracker_dual/launch/short_long_recovery.launch"
-    )
+  file(INSTALL DESTINATION "${CMAKE_INSTALL_PREFIX}/share/mul_track/launch" TYPE FILE FILES "/home/ubuntu/catkin_ws/src/mul_track/../assoc_tracker_dual/launch/multi_assoc_tracker.launch")
 endif()
 
 if("x${CMAKE_INSTALL_COMPONENT}x" STREQUAL "xUnspecifiedx" OR NOT CMAKE_INSTALL_COMPONENT)

@@ -15,29 +15,21 @@ catkin_package(
 )
 
 catkin_install_python(PROGRAMS
-  scripts/assoc_tracker_node.py
   scripts/fused_assoc_tracker_node.py
-  scripts/camera_manager.py
-  scripts/roi_crop_node.py
-  scripts/two_stage_detector_node.py
-  scripts/integrated_two_stage_detector_node.py
-  scripts/embedded_yolo_detector_node.py
-  scripts/fused_two_stage_tracker_node.py
-  scripts/bench_assoc_tracker_video.py
+  scripts/fused_multi_assoc_tracker_node.py
   scripts/multi_assoc_tracker_node.py
-  scripts/multi_assoc_tracker_two_stage_node.py
-  scripts/multi_target_short_long_recovery_node.py
-  scripts/render_multi_assoc_tracker_video.py
-  scripts/render_multi_assoc_tracker_video_small_target.py
+  scripts/camera_manager.py
   DESTINATION ${CATKIN_PACKAGE_BIN_DESTINATION}
 )
 
 install(PROGRAMS
   scripts/assoc_topics.py
+  scripts/assoc_tracker_core.py
   scripts/classifier_filter.py
+  scripts/embedded_yolo.py
   scripts/multi_assoc_tracker_core.py
-  scripts/multi_assoc_tracker_core_small_target.py
-  scripts/short_long_recovery_core.py
+  scripts/target_error_frame_lock.py
+  scripts/tools.py
   DESTINATION ${CATKIN_PACKAGE_BIN_DESTINATION}
 )
 
