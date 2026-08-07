@@ -419,6 +419,8 @@ class FusedAssocTrackerNode:
                 "1": _BASE + "/shufflenetv2_pure.pt",
                 "2": _BASE + "/efficientnet_lite0_pure.pt",
                 "3": _BASE + "/models/drone_classifier_tree.npz",
+                "4": _BASE + "/best_arcface_pure.pt",
+                "5": _BASE + "/best_arcface_pure.pt",
             }
             self.classifier_model_path = _DEFAULT_PATHS.get(
                 self.classifier_type,
@@ -586,15 +588,15 @@ class FusedAssocTrackerNode:
             detections = self._detections_to_assoc(det, bgr.shape[:2])
 
             # --- Classifier filter: keep enemy (baji), filter out friendly (ours) ---
-            # 深度学习模式 (0/1/2) 下，面积 < 300 的框全部保留不做分类
+            # 深度学习模式 (0/1/2/4/5) 下，面积 < 300 的框全部保留不做分类
             if self.classifier is not None and detections:
                 t_cls = time.time()
                 filtered: List[Detection] = []
-                is_deep = (self.classifier_type in ("0", "1", "2"))
+                is_deep = (self.classifier_type in ("0", "1", "2", "4", "5"))
                 small_kept = 0
                 for d in detections:
                     area = (d.xmax - d.xmin) * (d.ymax - d.ymin)
-                    # 深度学习分类器 (0/1/2): 小框直接保留不分类
+                    # 深度学习分类器 (0/1/2/4/5): 小框直接保留不分类
                     if is_deep and area < 300.0:
                         filtered.append(d)
                         small_kept += 1

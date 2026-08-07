@@ -463,15 +463,17 @@ class MultiAssocTrackerNode:
         # 若未显式指定模型路径，根据 classifier_type 自动推导默认路径
         if not self.classifier_model_path:
             _BASE = "/home/ubuntu/catkin_ws/src/classifier"
+            _BEST = _BASE + "/export_best_models"
             _DEFAULT_PATHS = {
                 "0": _BASE + "/mobilenetv3_small_pure.pt",
-                "1": _BASE + "/shufflenetv2_pure.pt",
-                "2": _BASE + "/efficientnet_lite0_pure.pt",
-                "3": _BASE + "/models/drone_classifier_tree.npz",
+                "1": _BEST + "/grid_search_argmax_best/model_pure.pt",
+                "2": _BEST + "/grid_search_sim_best/model_pure.pt",
+                "3": _BEST + "/grid_search_arcface_argmax_best/model_pure.pt",
+                "4": _BEST + "/grid_search_arcface_sim_best/model_pure.pt",
             }
             self.classifier_model_path = _DEFAULT_PATHS.get(
                 self.classifier_type,
-                _BASE + "/models/drone_classifier_tree.npz",
+                _BASE + "/mobilenetv3_small_pure.pt",
             )
         self.classifier_conf_threshold = float(
             rospy.get_param("~classifier_conf_threshold", 0.0)

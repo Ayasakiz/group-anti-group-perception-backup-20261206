@@ -10,7 +10,7 @@
          tracking_rect + target_error_internal contract used by camera_manager.
     -->
 
-    <arg name="single_camera" default="long" />
+    <arg name="single_camera" default="short" />
     <arg name="use_long"
          default="$(eval str(arg('single_camera')).lower() in ['long', 'tele', 'telephoto', '1'])" />
     <arg name="single_camera_mode" value="short" if="$(arg use_long)" />
@@ -133,8 +133,8 @@
     <arg name="max_detection_box_area_ratio" default="0.0" />
     <arg name="min_detection_aspect_ratio" default="0.2" />
     <arg name="max_detection_aspect_ratio" default="5.0" />
-    <arg name="classifier_enable" default="false" />
-    <arg name="classifier_type" default="0" />
+    <arg name="classifier_enable" default="true" />
+    <arg name="classifier_type" default="4" doc="分类器类型: 0=mobilenet, 1=noarcface_logits, 2=noarcface_embedding, 3=arcface_logits, 4=arcface_embedding" />
     <!-- classifier_model_path 留空时由节点根据 classifier_type 自动推导默认路径 -->
     <arg name="classifier_model_path" default="" />
     <arg name="classifier_conf_threshold" default="0.0" />

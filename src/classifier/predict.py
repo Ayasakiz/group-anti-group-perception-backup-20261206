@@ -1,13 +1,15 @@
+# -*- coding: utf-8 -*-
 """
 推理模块
-支持单张图片、批量文件夹、单次调用的敌我分类预测。
+支持五种敌我分类预测方式：
 
-支持四种后端（全数字类型）：
-  0: mobilenet_v3_small (PyTorch)
-  1: shufflenet_v2_x1_0 (PyTorch)
-  2: efficientnet_lite0 (timm)
-  3: decision_tree (纯 NumPy)
+  0: mobilenet_v3_small (PyTorch, 纯分类)
+  1: noarcface_logits (无ArcFace训练, 分类头直接推理, logits.argmax())
+  2: noarcface_embedding (无ArcFace训练, 嵌入头 + 余弦相似度阈值推理, threshold=0.84)
+  3: arcface_logits (带ArcFace训练, 分类头直接推理, logits.argmax())
+  4: arcface_embedding (带ArcFace训练, 嵌入头 + 余弦相似度阈值推理, threshold=0.84)
 """
+
 import sys
 import os
 import time
@@ -20,108 +22,50 @@ import numpy as np
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 
-MODEL_DIR = Path(__file__).resolve().parent / "models"
-TREE_MODEL_PATH = MODEL_DIR / "drone_classifier_tree.npz"
-MOBILENET_MODEL_PATH = MODEL_DIR.parent / "mobilenetv3_small_pure.pt"
-SHUFFLENET_MODEL_PATH = MODEL_DIR.parent / "shufflenetv2_pure.pt"
-EFFICIENTNET_MODEL_PATH = MODEL_DIR.parent / "efficientnet_lite0_pure.pt"
+_MODEL_DIR = Path(__file__).resolve().parent
+_BEST_DIR = _MODEL_DIR / "export_best_models"
+MOBILENET_MODEL_PATH = _MODEL_DIR / "mobilenetv3_small_pure.pt"
+# 类型 1/2: 无 ArcFace 训练
+NOARCFACE_ARGMAX_MODEL_PATH = _BEST_DIR / "grid_search_argmax_best" / "model_pure.pt"
+NOARCFACE_SIM_MODEL_PATH = _BEST_DIR / "grid_search_sim_best" / "model_pure.pt"
+NOARCFACE_CENTER_PATH = _BEST_DIR / "grid_search_sim_best" / "interceptor_center.pt"
+# 类型 3/4: 带 ArcFace 训练
+ARCFACE_ARGMAX_MODEL_PATH = _BEST_DIR / "grid_search_arcface_argmax_best" / "model_pure.pt"
+ARCFACE_SIM_MODEL_PATH = _BEST_DIR / "grid_search_arcface_sim_best" / "model_pure.pt"
+ARCFACE_SIM_CENTER_PATH = _BEST_DIR / "grid_search_arcface_sim_best" / "interceptor_center.pt"
 
 # ImageNet 归一化参数
 _IMAGENET_MEAN = (0.485, 0.456, 0.406)
 _IMAGENET_STD = (0.229, 0.224, 0.225)
 
-# 导入特征提取（仅决策树使用）
-from features import extract_features
 
-
-# ---- 纯 NumPy 决策树推理 ----
-
-class PureTreeClassifier:
-    """纯 NumPy 决策树预测器，完全替代 sklearn.tree.DecisionTreeClassifier"""
-
-    def __init__(self, feature, threshold, children_left, children_right, value):
-        self._feature = feature
-        self._threshold = threshold
-        self._left = children_left
-        self._right = children_right
-        self._value = value
-
-    def predict_proba(self, x: np.ndarray) -> np.ndarray:
-        """单样本预测类别概率"""
-        node = 0
-        while self._feature[node] != -2:  # -2 表示叶子节点
-            if x[0, self._feature[node]] <= self._threshold[node]:
-                node = self._left[node]
-            else:
-                node = self._right[node]
-        counts = self._value[node][0]
-        return counts / counts.sum()
-
-
-# ---- 通用深度学习分类器（MobileNetV3-Small / ShuffleNetV2 / EfficientNet-Lite0）----
+# ---- MobileNetV3-Small 纯分类器 ----
 
 class DeepClassifier:
-    """通用 PyTorch 深度学习敌我分类器，惰性加载模型。
-
-    支持架构:
-        "0" -> mobilenet_v3_small (torchvision)
-        "1" -> shufflenet_v2_x1_0 (torchvision)
-        "2" -> tf_efficientnet_lite0 (timm)
-    """
-
-    _ARCH_MAP = {
-        "0": "mobilenet_v3_small",
-        "1": "shufflenet_v2_x1_0",
-        "2": "tf_efficientnet_lite0",
-    }
+    """MobileNetV3-Small 纯分类器（类型 0）。"""
 
     def __init__(
         self,
         model_path: str,
-        classifier_type: str,
         device: str = "cuda:0",
     ):
         try:
             import torch
+            import torchvision
         except ImportError:
-            raise ImportError("Deep classifier requires PyTorch (torch).")
-
-        arch = self._ARCH_MAP[classifier_type]
+            raise ImportError("Deep classifier requires PyTorch and torchvision.")
 
         ckpt = torch.load(model_path, map_location="cpu")
         self._class_to_idx = ckpt["class_to_idx"]  # {'baji': 0, 'ours': 1}
         self._idx_to_class = {v: k for k, v in self._class_to_idx.items()}
         self._labels = list(self._class_to_idx.keys())
 
-        if arch == "tf_efficientnet_lite0":
-            try:
-                import timm
-            except ImportError:
-                raise ImportError(
-                    "EfficientNet-Lite0 classifier requires timm. Install: pip install timm"
-                )
-            m = timm.create_model("tf_efficientnet_lite0", pretrained=False, num_classes=2)
-        elif arch == "shufflenet_v2_x1_0":
-            try:
-                import torchvision
-            except ImportError:
-                raise ImportError("ShuffleNetV2 classifier requires torchvision.")
-            m = torchvision.models.shufflenet_v2_x1_0(num_classes=2)
-        elif arch == "mobilenet_v3_small":
-            try:
-                import torchvision
-            except ImportError:
-                raise ImportError("MobileNet classifier requires torchvision.")
-            m = torchvision.models.mobilenet_v3_small(num_classes=2)
-        else:
-            raise ValueError(f"Unknown architecture: {arch}")
-
+        m = torchvision.models.mobilenet_v3_small(num_classes=2)
         m.load_state_dict(ckpt["model_state_dict"])
         m.to(device)
         m.eval()
         self._model = m
         self._device = device
-        self._arch = arch
 
         from torchvision import transforms as T
 
@@ -136,9 +80,6 @@ class DeepClassifier:
         """
         预测单张 BGR 图片。
 
-        Args:
-            image: numpy 数组 (H,W,3) BGR 格式
-
         Returns:
             (label: str, confidence: float)
         """
@@ -148,7 +89,7 @@ class DeepClassifier:
         rgb = cv2.cvtColor(image, cv2.COLOR_BGR2RGB)
         tensor = self._transform(rgb).unsqueeze(0).to(self._device)
 
-        # Jetson PyTorch 2.1.0a0 存在间歇性 NaN 问题，重试一次
+        # Jetson PyTorch NaN 重试
         for attempt in range(2):
             with torch.no_grad():
                 logits = self._model(tensor)
@@ -158,11 +99,160 @@ class DeepClassifier:
                 confidence = float(probs[0, pred_idx].item())
                 label = self._idx_to_class[pred_idx]
                 return label, confidence
-            # NaN detected, re-normalize and retry
             rgb = cv2.cvtColor(image, cv2.COLOR_BGR2RGB)
             tensor = self._transform(rgb).unsqueeze(0).to(self._device)
 
-        # 两次均失败，fallback 到等概率随机
+        import random
+        label = random.choice(self._labels)
+        return label, 0.5
+
+
+# ---- 度量学习分类器（MobileNetV3-Small + Embedding + FC）----
+
+class MetricClassifier:
+    """度量学习分类器（支持带/不带 ArcFace 训练），支持两种推理模式。
+
+    mode="logits" (类型1/3):
+        走模型的分类头 fc，logits.argmax() 直接输出类别。
+
+    mode="embedding" (类型2/4):
+        走模型的嵌入头 embedding，提取归一化特征向量，
+        计算与 ours_center 的余弦相似度，sim >= threshold 判定为 ours，否则为 baji。
+    """
+
+    _EMBEDDING_SIM_THRESHOLD = 0.84       # noarcface_embedding (类型2)
+    _ARCFACE_SIM_THRESHOLD = 0.9242       # arcface_embedding (类型4)
+
+    def __init__(
+        self,
+        model_path: str,
+        center_path: str,
+        mode: str,
+        device: str = "cuda:0",
+        use_arcface: bool = False,
+    ):
+        try:
+            import torch
+            import torch.nn as nn
+            import torchvision
+        except ImportError:
+            raise ImportError("Metric classifier requires PyTorch and torchvision.")
+
+        if mode not in ("logits", "embedding"):
+            raise ValueError(f"MetricClassifier mode must be 'logits' or 'embedding', got '{mode}'")
+
+        self._mode = mode
+        self._threshold = self._ARCFACE_SIM_THRESHOLD if use_arcface else self._EMBEDDING_SIM_THRESHOLD
+
+        # 加载 checkpoint
+        ckpt = torch.load(model_path, map_location="cpu")
+        self._class_to_idx = ckpt["class_to_idx"]  # {'baji': 0, 'ours': 1}
+        self._idx_to_class = {v: k for k, v in self._class_to_idx.items()}
+        self._labels = list(self._class_to_idx.keys())
+
+        # 构建模型：MobileNetV3-Small backbone + embedding head + fc
+        backbone = torchvision.models.mobilenet_v3_small()
+        self._features = backbone.features  # 输出 576 通道
+
+        # embedding: Linear(576→256) + Hardswish + Dropout + Linear(256→128)
+        self._embedding = nn.Sequential(
+            nn.Linear(576, 256),
+            nn.Hardswish(),
+            nn.Dropout(p=0.2),
+            nn.Linear(256, 128),
+        )
+        # fc 分类头: Linear(128→2)
+        self._fc = nn.Linear(128, 2, bias=False)
+
+        # 加载权重
+        state = ckpt["model_state_dict"]
+        self._features.load_state_dict(
+            {k[len("features."):]: v for k, v in state.items() if k.startswith("features.")}
+        )
+        self._embedding.load_state_dict(
+            {k[len("embedding."):]: v for k, v in state.items() if k.startswith("embedding.")}
+        )
+        self._fc.load_state_dict(
+            {k[len("fc."):]: v for k, v in state.items() if k.startswith("fc.")}
+        )
+
+        self._features.to(device)
+        self._embedding.to(device)
+        self._fc.to(device)
+        self._features.eval()
+        self._embedding.eval()
+        self._fc.eval()
+        self._device = device
+
+        # 加载 ours 中心向量（仅 embedding 模式使用）
+        if mode == "embedding":
+            center_data = torch.load(center_path, map_location="cpu")
+            center = center_data["interceptor_center"]  # (1, 128)
+            if center.dim() == 1:
+                center = center.unsqueeze(0)
+            self._ours_center = nn.functional.normalize(center, p=2, dim=1).to(device)
+        else:
+            self._ours_center = None
+
+        from torchvision import transforms as T
+
+        self._transform = T.Compose([
+            T.ToPILImage(),
+            T.Resize((64, 64)),
+            T.ToTensor(),
+            T.Normalize(mean=_IMAGENET_MEAN, std=_IMAGENET_STD),
+        ])
+
+    def predict(self, image):
+        """
+        预测单张 BGR 图片。
+
+        mode="logits":  返回 (label, confidence)，confidence 为 softmax 概率
+        mode="embedding": 返回 (label, similarity)，similarity 为与 ours_center 的余弦相似度
+        """
+        import torch
+        import torch.nn.functional as F
+
+        rgb = cv2.cvtColor(image, cv2.COLOR_BGR2RGB)
+        tensor = self._transform(rgb).unsqueeze(0).to(self._device)
+
+        # Jetson PyTorch NaN 重试
+        for attempt in range(2):
+            with torch.no_grad():
+                feat_map = self._features(tensor)
+                # 全局平均池化
+                pooled = F.adaptive_avg_pool2d(feat_map, (1, 1)).view(feat_map.size(0), -1)
+                embedding = self._embedding(pooled)
+                norm_embedding = F.normalize(embedding, p=2, dim=1)
+
+                if self._mode == "logits":
+                    logits = self._fc(norm_embedding)
+                else:
+                    # embedding 模式：直接算余弦相似度
+                    logits = self._fc(norm_embedding)  # 仅用于 NaN 检测
+                    sim = F.cosine_similarity(norm_embedding, self._ours_center, dim=1)
+
+            if not torch.isnan(norm_embedding).any():
+                if self._mode == "logits":
+                    logits = self._fc(norm_embedding)
+                    probs = F.softmax(logits, dim=1)
+                    pred_idx = int(torch.argmax(probs, dim=1).item())
+                    confidence = float(probs[0, pred_idx].item())
+                    label = self._idx_to_class[pred_idx]
+                else:
+                    sim_val = float(sim.item())
+                    if sim_val >= self._threshold:
+                        label = "ours"
+                    else:
+                        label = "baji"
+                    confidence = sim_val
+                return label, confidence
+
+            # NaN detected, retry
+            rgb = cv2.cvtColor(image, cv2.COLOR_BGR2RGB)
+            tensor = self._transform(rgb).unsqueeze(0).to(self._device)
+
+        # 两次均失败，fallback
         import random
         label = random.choice(self._labels)
         return label, 0.5
@@ -175,28 +265,35 @@ class DroneClassifier:
     无人机敌我分类器。
 
     用法:
-        clf = DroneClassifier()                                   # 默认 mobilenet (0)
-        clf = DroneClassifier(classifier_type="0")                # MobileNetV3-Small
-        clf = DroneClassifier(classifier_type="1")                # ShuffleNetV2
-        clf = DroneClassifier(classifier_type="2")                # EfficientNet-Lite0
-        clf = DroneClassifier(classifier_type="3")                # 决策树
+        clf = DroneClassifier(classifier_type="0")    # MobileNetV3-Small 纯分类
+        clf = DroneClassifier(classifier_type="1")    # NoArcFace 分类头 (logits)
+        clf = DroneClassifier(classifier_type="2")    # NoArcFace 嵌入头+阈值
+        clf = DroneClassifier(classifier_type="3")    # ArcFace 分类头 (logits)
+        clf = DroneClassifier(classifier_type="4")    # ArcFace 嵌入头+阈值
         label, conf = clf.predict("path/to/drone_patch.jpg")
     """
 
-    VALID_TYPES = ("0", "1", "2", "3")
+    VALID_TYPES = ("0", "1", "2", "3", "4")
 
     _DEFAULT_PATHS = {
         "0": str(MOBILENET_MODEL_PATH),
-        "1": str(SHUFFLENET_MODEL_PATH),
-        "2": str(EFFICIENTNET_MODEL_PATH),
-        "3": str(TREE_MODEL_PATH),
+        "1": str(NOARCFACE_ARGMAX_MODEL_PATH),
+        "2": str(NOARCFACE_SIM_MODEL_PATH),
+        "3": str(ARCFACE_ARGMAX_MODEL_PATH),
+        "4": str(ARCFACE_SIM_MODEL_PATH),
+    }
+
+    _DEFAULT_CENTERS = {
+        "2": str(NOARCFACE_CENTER_PATH),
+        "4": str(ARCFACE_SIM_CENTER_PATH),
     }
 
     _TYPE_NAMES = {
         "0": "mobilenet_v3_small",
-        "1": "shufflenet_v2_x1_0",
-        "2": "efficientnet_lite0",
-        "3": "decision_tree",
+        "1": "noarcface_logits",
+        "2": "noarcface_embedding",
+        "3": "arcface_logits",
+        "4": "arcface_embedding",
     }
 
     def __init__(
@@ -204,6 +301,7 @@ class DroneClassifier:
         model_path: Optional[str] = None,
         classifier_type: str = "0",
         device: str = "cuda:0",
+        center_path: Optional[str] = None,
     ):
         if classifier_type not in self.VALID_TYPES:
             raise ValueError(
@@ -212,43 +310,38 @@ class DroneClassifier:
 
         self._type = classifier_type
 
-        if classifier_type in ("0", "1", "2"):
-            # 深度学习分类器
+        if classifier_type == "0":
+            # MobileNetV3-Small 纯分类器
             if model_path is None:
                 model_path = self._DEFAULT_PATHS[classifier_type]
             self._backend = DeepClassifier(
                 model_path=model_path,
-                classifier_type=classifier_type,
                 device=device,
             )
-            self._label_names = {
-                i: self._backend._labels[i]
-                for i in range(len(self._backend._labels))
-            }
-            self._feature_names = []
-            self._labels = list(self._backend._labels)
         else:
-            # 决策树 (3)
+            # 度量学习分类器 (1/2/3/4)
+            mode = "logits" if classifier_type in ("1", "3") else "embedding"
             if model_path is None:
-                model_path = str(TREE_MODEL_PATH)
-
-            data = np.load(model_path, allow_pickle=True)
-
-            self._backend = PureTreeClassifier(
-                feature=data["feature"],
-                threshold=data["threshold"],
-                children_left=data["children_left"],
-                children_right=data["children_right"],
-                value=data["value"],
+                model_path = self._DEFAULT_PATHS[classifier_type]
+            if center_path is None:
+                center_path = self._DEFAULT_CENTERS.get(
+                    classifier_type,
+                    str(NOARCFACE_CENTER_PATH),
+                )
+            self._backend = MetricClassifier(
+                model_path=model_path,
+                center_path=center_path,
+                mode=mode,
+                device=device,
+                use_arcface=(classifier_type in ("3", "4")),
             )
-            self._feature_names = data["feature_names"].tolist()
-            self._labels = data["labels"].tolist()
-            self._version = data.get("version", np.array(["unknown"]))
 
-            self._label_names = {
-                0: self._labels[0],
-                1: self._labels[1],
-            }
+        self._label_names = {
+            i: self._backend._labels[i]
+            for i in range(len(self._backend._labels))
+        }
+        self._feature_names = []
+        self._labels = list(self._backend._labels)
 
     @property
     def classifier_type(self) -> str:
@@ -260,7 +353,7 @@ class DroneClassifier:
 
         Args:
             image: 图像路径(str) 或 numpy 数组 (H,W) / (H,W,3)
-            return_features: 是否同时返回特征字典（仅决策树支持）
+            return_features: 是否同时返回特征字典（始终返回空字典）
 
         Returns:
             (label: str, confidence: float)  或  (label, confidence, features_dict)
@@ -274,23 +367,9 @@ class DroneClassifier:
         else:
             raise TypeError("image 必须是 str 路径 或 numpy 数组")
 
-        if self._type in ("0", "1", "2"):
-            label, confidence = self._backend.predict(img)
-            if return_features:
-                return label, confidence, {}
-            return label, confidence
-
-        # 决策树 (3)
-        feats = extract_features(img)
-        vec = np.array([[feats[name] for name in self._feature_names]], dtype=np.float64)
-
-        proba = self._backend.predict_proba(vec)
-        pred = int(np.argmax(proba))
-        label = self._label_names[pred]
-        confidence = float(proba[pred])
-
+        label, confidence = self._backend.predict(img)
         if return_features:
-            return label, confidence, feats
+            return label, confidence, {}
         return label, confidence
 
     def predict_batch(self, image_paths: List[str], verbose: bool = True):
@@ -358,8 +437,8 @@ def main():
     p_single.add_argument("--model", default=None, help="模型路径")
     p_single.add_argument(
         "--classifier-type", default="0",
-        choices=("0", "1", "2", "3"),
-        help="分类器类型: 0=mobilenet, 1=shufflenetv2, 2=efficientnet_lite0, 3=decision_tree (默认: 0)",
+        choices=("0", "1", "2", "3", "4"),
+        help="分类器类型: 0=mobilenet, 1=noarcface_logits, 2=noarcface_embedding, 3=arcface_logits, 4=arcface_embedding (默认: 0)",
     )
     p_single.add_argument("--features", action="store_true", help="同时输出特征值")
 
@@ -369,8 +448,8 @@ def main():
     p_batch.add_argument("--model", default=None, help="模型路径")
     p_batch.add_argument(
         "--classifier-type", default="0",
-        choices=("0", "1", "2", "3"),
-        help="分类器类型: 0=mobilenet, 1=shufflenetv2, 2=efficientnet_lite0, 3=decision_tree (默认: 0)",
+        choices=("0", "1", "2", "3", "4"),
+        help="分类器类型: 0=mobilenet, 1=noarcface_logits, 2=noarcface_embedding, 3=arcface_logits, 4=arcface_embedding (默认: 0)",
     )
     p_batch.add_argument("--summary-only", action="store_true", help="只显示汇总统计")
 

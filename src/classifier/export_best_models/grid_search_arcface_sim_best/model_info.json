@@ -1,0 +1,6 @@
+{
+  "name": "grid_search_arcface_sim_best",
+  "source": "grid_search_arcface",
+  "description": "arc_m=0.7, arc_s=20.0, compact=1.0, repel_w=0.3, repel_m=-0.1",
+  "original_checkpoint": "/data1/sunyiru/drone_mobilenetv3_small_64x64_binary/outputs_grid_search_arcface/arcm0.7_arcs20.0_compact1.0_repel0.3_margin-0.1/best_arcface.pt"
+}

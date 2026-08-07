@@ -202,7 +202,7 @@
 
     <!-- 敌我分类器参数：
          classifier_enable：是否启用敌我分类过滤，默认关闭。
-         classifier_type：分类器类型，0=mobilenet, 1=shufflenetv2, 2=efficientnet_lite0, 3=decision_tree，默认 0。
+         classifier_type：分类器类型，0=mobilenet, 1=noarcface_logits, 2=noarcface_embedding, 3=arcface_logits, 4=arcface_embedding，默认 0。
          classifier_model_path：模型文件路径。 -->
     <arg name="classifier_enable" default="false" />
     <arg name="classifier_type" default="0" />

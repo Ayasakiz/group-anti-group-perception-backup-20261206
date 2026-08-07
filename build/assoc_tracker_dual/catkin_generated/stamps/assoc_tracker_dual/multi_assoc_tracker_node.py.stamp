@@ -468,6 +468,8 @@ class MultiAssocTrackerNode:
                 "1": _BASE + "/shufflenetv2_pure.pt",
                 "2": _BASE + "/efficientnet_lite0_pure.pt",
                 "3": _BASE + "/models/drone_classifier_tree.npz",
+                "4": _BASE + "/best_arcface_pure.pt",
+                "5": _BASE + "/best_arcface_pure.pt",
             }
             self.classifier_model_path = _DEFAULT_PATHS.get(
                 self.classifier_type,

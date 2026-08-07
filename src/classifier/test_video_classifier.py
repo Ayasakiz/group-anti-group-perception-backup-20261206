@@ -1,4 +1,5 @@
 #!/usr/bin/env python3
+# -*- coding: utf-8 -*-
 """
 离线视频分类器效果验证脚本。
 
@@ -43,7 +44,7 @@ from predict import DroneClassifier
 DEFAULT_ENGINE = "/home/ubuntu/catkin_ws/src/yolov5_ros/yolov5s_best_5.5w.pt"
 DEFAULT_DATA_YAML = "/home/ubuntu/catkin_ws/src/yolov5_ros/data.yaml"
 DEFAULT_MODEL_PATH = None  # None 时 DroneClassifier 将根据 classifier_type 自动选择默认路径
-DEFAULT_INPUT_VIDEO = "/home/ubuntu/catkin_ws/src/classifier/dual_raw_bridge_camera0_19700101_081712.mp4"
+DEFAULT_INPUT_VIDEO = "/home/ubuntu/catkin_ws/src/classifier/video_long_20260731_105444.mp4"
 
 
 def load_yolo(engine_path: str, data_yaml: str, imgsz=(704, 1280)):
@@ -236,8 +237,8 @@ def main():
     parser.add_argument("--model", default=None,
                         help="分类器模型路径 (默认根据 classifier_type 自动选择)")
     parser.add_argument("--classifier-type", default="0",
-                        choices=("0", "1", "2", "3"),
-                        help="分类器类型: 0=mobilenet, 1=shufflenetv2, 2=efficientnet_lite0, 3=decision_tree (默认: 0)")
+                        choices=("0", "1", "2", "3", "4"),
+                        help="分类器类型: 0=mobilenet, 1=noarcface_logits, 2=noarcface_embedding, 3=arcface_logits, 4=arcface_embedding (默认: 0)")
     args = parser.parse_args()
 
     input_path = args.input

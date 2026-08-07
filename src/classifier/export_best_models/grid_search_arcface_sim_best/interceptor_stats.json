@@ -1,0 +1,8 @@
+{
+  "num_samples": 14104,
+  "embed_dim": 128,
+  "similarity_mean": 0.9998270273208618,
+  "similarity_std": 0.0007915279711596668,
+  "similarity_min": 0.9338722229003906,
+  "similarity_max": 0.9999864101409912
+}

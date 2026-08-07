@@ -1,9 +1,8 @@
 #!/usr/bin/env python3
 """敌我分类过滤模块：对检测框进行敌我分类，仅保留敌方(baji)检测框。
 
-深度学习分类器（0/1/2）模式下，面积 < 300px 的框全部保留（不做分类），
+分类器类型 0/1/2/3/4 下，面积 < 300px 的框全部保留（不做分类），
 面积 >= 300px 的框才进入分类只保留 baji。
-decision_tree（3）模式下，全部分类，仅保留 baji。
 """
 
 from __future__ import annotations
@@ -26,18 +25,17 @@ if _CLASSIFIER_DIR not in sys.path:
 from predict import DroneClassifier  # noqa: E402
 from assoc_tracker_core import Detection  # noqa: E402
 
-# 深度学习分类器（0/1/2）模式下不分类直接保留的面积阈值（像素）
+# 分类器类型 0/1/2/3/4 下不分类直接保留的面积阈值（像素）
 _DEEP_SKIP_AREA_THRESH = 300.0
 
-# 使用面积<300跳过逻辑的深度学习分类器类型
-_DEEP_TYPES = ("0", "1", "2")
+# 使用面积<300跳过逻辑的分类器类型
+_DEEP_TYPES = ("0", "1", "2", "3", "4")
 
 
 class ClassifierFilter:
     """惰性加载 DroneClassifier，对检测框进行敌我分类。
 
-    - 深度学习分类器 (0/1/2): 面积 < 300 的框全部保留不做分类，>= 300 的仅保留 baji
-    - decision_tree (3): 全部分类，仅保留 baji（敌方）
+    - 类型 0/1/2/3/4: 面积 < 300 的框全部保留不做分类，>= 300 的仅保留 baji
     """
 
     def __init__(
@@ -100,9 +98,8 @@ class ClassifierFilter:
     ) -> Tuple[List[Detection], int]:
         """对每个检测框裁剪后分类。
 
-        深度学习模式 (0/1/2)：面积 < 300 的框全部保留不分类；
-                              面积 >= 300 的框分类后仅保留 baji（敌方）。
-        decision_tree 模式 (3)：全部分类，仅保留 baji。
+        类型 0/1/2/3/4：面积 < 300 的框全部保留不分类；
+                         面积 >= 300 的框分类后仅保留 baji（敌方）。
 
         Args:
             bgr: BGR 图像 (H, W, 3)
@@ -133,13 +130,13 @@ class ClassifierFilter:
         img_h, img_w = bgr.shape[:2]
         kept: List[Detection] = []
         filtered = 0
-        small_kept = 0  # 深度学习模式下因面积小被直接保留的
+        small_kept = 0  # 因面积小被直接保留的
         is_deep = self._classifier_type in _DEEP_TYPES
 
         for det in detections:
             area = (det.xmax - det.xmin) * (det.ymax - det.ymin)
 
-            # ── 深度学习模式 (0/1/2)：小框全部保留，不做分类 ──
+            # ── 类型 0/1/2/3/4：小框全部保留，不做分类 ──
             if is_deep and area < _DEEP_SKIP_AREA_THRESH:
                 kept.append(det)
                 small_kept += 1
