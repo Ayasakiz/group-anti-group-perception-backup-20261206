@@ -43,10 +43,13 @@ from assoc_tracker_core import (  # noqa: E402
     tracking_measurement_is_valid,
 )
 from classifier_filter import ClassifierFilter  # noqa: E402
+from background_context import classify_background  # noqa: E402
 from multi_assoc_tracker_core import MultiAssocParams, MultiAssocTracker  # noqa: E402
+from bytetrack_assoc_adapter import MultiAssocTrackerByteTrack  # noqa: E402
 
 from embedded_yolo import (  # noqa: E402
     EmbeddedYolo,
+    FastYoloInfer,
     _load_yolov5_modules,
 )
 
@@ -327,6 +330,7 @@ class MultiAssocTrackerNode:
         self.max_det = int(rospy.get_param("~maximum_detections", 1000))
         self.classes = rospy.get_param("~classes", None)
         self.letterbox_auto = self._as_bool(rospy.get_param("~letterbox_auto", False))
+        self._fast_infer = self._as_bool(rospy.get_param("~fast_infer", True))
         if self.detection_enabled:
             self._ensure_model_loaded()
 
@@ -532,6 +536,19 @@ class MultiAssocTrackerNode:
             0,
             int(rospy.get_param("~multi_target_publish_min_age_frames", 5)),
         )
+        # ---- sky / ground background filter ----
+        # When enabled, tracks whose background is consistently ground clutter
+        # (buildings, wires, terrain) are filtered out of the published tracks
+        # list and excluded from auto-selection.  Per-track sky ratio is tracked
+        # in a sliding window so a single misclassification does not drop a
+        # genuine sky target.
+        self.sky_filter_enable = self._as_bool(
+            rospy.get_param("~sky_filter_enable", False)
+        )
+        self.sky_filter_min_sky_ratio = 0.5
+        self.sky_filter_window = 20
+        # track_id -> list of bool (True = sky)
+        self._sky_stats: Dict[int, List[bool]] = {}
         self.publish_targets = self._as_bool(rospy.get_param("~publish_targets", True))
         self.initial_selected_target_id = max(
             0,
@@ -547,7 +564,16 @@ class MultiAssocTrackerNode:
         )
 
         self.params = self._load_params()
-        self.tracker = MultiAssocTracker(self.params)
+        self._multi_tracker_backend = str(
+            rospy.get_param("~multi_tracker_backend", "assoc")
+        ).strip().lower()
+        if self._multi_tracker_backend == "bytetrack":
+            self.tracker = MultiAssocTrackerByteTrack(self.params)
+            rospy.loginfo("[MultiAssocTracker] multi-target backend = bytetrack")
+        else:
+            self.tracker = MultiAssocTracker(self.params)
+            self._multi_tracker_backend = "assoc"
+            rospy.loginfo("[MultiAssocTracker] multi-target backend = assoc")
         self.single_tracker = AssocTracker(self.params)
         self.single_tracker_target_id = 0
         self.tracker_lock = threading.Lock()
@@ -746,6 +772,12 @@ class MultiAssocTrackerNode:
             int(self.selected_target_id),
         )
         rospy.loginfo(
+            "[MultiAssocTracker] sky_filter: enable=%s min_sky_ratio=%.2f window=%d",
+            bool(self.sky_filter_enable),
+            self.sky_filter_min_sky_ratio,
+            self.sky_filter_window,
+        )
+        rospy.loginfo(
             "[MultiAssocTracker] detection filters: classes=%s class_ids=%s min_conf=%.2f area=[%.1f, %.1f] max_area_ratio=%.3f aspect=[%.2f, %.2f]",
             ",".join(sorted(self.allowed_detection_classes)) or "<any>",
             ",".join(str(v) for v in sorted(self.allowed_detection_class_ids)) or "<any>",
@@ -895,6 +927,7 @@ class MultiAssocTrackerNode:
                 self.tracker.reset()
                 self.selected_target_id = -1
                 self._reset_single_tracker_locked()
+                self._sky_stats.clear()
             self.target_error_frame_locker.reset()
             self._publish_tracking_rect(None, 0.0, TrackerState.INITIALIZING, None)
             self._publish_tracks([])
@@ -958,6 +991,7 @@ class MultiAssocTrackerNode:
         with self.tracker_lock:
             self.selected_target_id = -1
             self._reset_single_tracker_locked()
+            self._sky_stats.clear()
         self.target_error_frame_locker.reset()
         self._publish_selected_target_id_state(0)
         rospy.loginfo("[MultiAssocTracker] reset to multi-target selection state")
@@ -1006,26 +1040,45 @@ class MultiAssocTrackerNode:
                 return True
             try:
                 device = self.modules["select_device"](self.device_name)
-                self.model = EmbeddedYolo(
-                    name="fused_multi",
-                    modules=self.modules,
-                    weights=self.weights,
-                    data=self.data,
-                    device=device,
-                    dnn=self.dnn,
-                    half=self.half,
-                    inference_size_h=self.inference_size_h,
-                    inference_size_w=self.inference_size_w,
-                    conf_thres=self.conf_thres,
-                    iou_thres=self.iou_thres,
-                    agnostic_nms=self.agnostic_nms,
-                    max_det=self.max_det,
-                    classes=self.classes,
-                    letterbox_auto=self.letterbox_auto,
-                    profile_infer=False,
-                    profile_sync_cuda=True,
-                    ultralytics_root=self.ultralytics_root,
-                )
+                if self._fast_infer:
+                    self.model = FastYoloInfer(
+                        modules=self.modules,
+                        weights=self.weights,
+                        data=self.data,
+                        device=device,
+                        dnn=self.dnn,
+                        half=self.half,
+                        inference_size_h=self.inference_size_h,
+                        inference_size_w=self.inference_size_w,
+                        conf_thres=self.conf_thres,
+                        iou_thres=self.iou_thres,
+                        agnostic_nms=self.agnostic_nms,
+                        max_det=self.max_det,
+                        classes=self.classes,
+                        letterbox_auto=self.letterbox_auto,
+                    )
+                    rospy.loginfo("[FusedMultiAssocTracker] fast inference backend enabled")
+                else:
+                    self.model = EmbeddedYolo(
+                        name="fused_multi",
+                        modules=self.modules,
+                        weights=self.weights,
+                        data=self.data,
+                        device=device,
+                        dnn=self.dnn,
+                        half=self.half,
+                        inference_size_h=self.inference_size_h,
+                        inference_size_w=self.inference_size_w,
+                        conf_thres=self.conf_thres,
+                        iou_thres=self.iou_thres,
+                        agnostic_nms=self.agnostic_nms,
+                        max_det=self.max_det,
+                        classes=self.classes,
+                        letterbox_auto=self.letterbox_auto,
+                        profile_infer=False,
+                        profile_sync_cuda=True,
+                        ultralytics_root=self.ultralytics_root,
+                    )
                 return True
             except Exception as exc:
                 rospy.logerr_throttle(2.0, "[FusedMultiAssocTracker] model load failed: %s", exc)
@@ -1143,6 +1196,49 @@ class MultiAssocTrackerNode:
             return True, True
         return True, False
 
+    def _update_sky_stats_locked(self, bgr: np.ndarray) -> None:
+        """Classify background for each TRACKING track and update sky stats.
+
+        Called once per frame after tracker.step(), before any publishing.
+        Only tracks with a box and state == TRACKING are classified — LOST
+        / INITIALIZING tracks keep their accumulated stats unchanged.
+        """
+        if not self.sky_filter_enable:
+            return
+        tracking_tracks = [
+            t for t in self.tracker.tracks
+            if t.has_box and t.state == TrackerState.TRACKING
+        ]
+        if not tracking_tracks:
+            return
+        boxes = [list(t.current_box_xywh()) for t in tracking_tracks]
+        # classify_background expects [x1, y1, x2, y2]
+        xyxy_boxes = [
+            [b[0], b[1], b[0] + b[2], b[1] + b[3]] for b in boxes
+        ]
+        labels = classify_background(bgr, xyxy_boxes)
+        for track, (label, _density) in zip(tracking_tracks, labels):
+            is_sky = label == "sky"
+            history = self._sky_stats.setdefault(int(track.id), [])
+            history.append(is_sky)
+            if len(history) > self.sky_filter_window:
+                del history[: len(history) - self.sky_filter_window]
+
+    def _track_is_sky_locked(self, track_id: int) -> bool:
+        """Return True if the track has enough history and is mostly ground.
+
+        A track is considered ground (non-sky) when the sky ratio falls below
+        ``sky_filter_min_sky_ratio`` AND we have at least a few samples.
+        Tracks without enough history are considered sky (not filtered).
+        """
+        if not self.sky_filter_enable:
+            return True  # filter disabled → treat all as sky (pass through)
+        history = self._sky_stats.get(int(track_id))
+        if not history or len(history) < 3:
+            return True  # not enough data yet → don't filter
+        sky_ratio = sum(history) / float(len(history))
+        return sky_ratio >= self.sky_filter_min_sky_ratio
+
     def _select_primary_track_locked(self):
         """Pick the best TRACKING multi-target track to seed/output.
 
@@ -1153,6 +1249,7 @@ class MultiAssocTrackerNode:
             track
             for track in self.tracker.tracks
             if track.has_box and track.state == TrackerState.TRACKING
+            and self._track_is_sky_locked(track.id)
         ]
         if not candidates:
             return None
@@ -1226,6 +1323,9 @@ class MultiAssocTrackerNode:
         with self.tracker_lock:
             # 1) Multi-target association always runs.
             self.tracker.step(bgr, detections, image_center=image_center)
+
+            # 1b) Update sky/ground background stats for TRACKING tracks.
+            self._update_sky_stats_locked(bgr)
 
             # 2) If the single tracker has no target yet (INITIALIZING), try to
             #    initialize it from the operator-selected id. The multi-target
@@ -1385,6 +1485,11 @@ class MultiAssocTrackerNode:
         snapshot: List[Dict[str, object]],
         img_wh: Optional[Tuple[int, int]] = None,
     ) -> None:
+        if self.sky_filter_enable:
+            snapshot = [
+                item for item in snapshot
+                if self._track_is_sky_locked(int(item["id"]))
+            ]
         min_age = int(self.multi_target_publish_min_age_frames)
         if min_age > 0 and not any(
             int(item.get("age", 0)) >= min_age

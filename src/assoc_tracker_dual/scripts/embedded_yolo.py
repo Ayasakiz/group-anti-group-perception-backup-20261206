@@ -10,9 +10,11 @@ import numpy as np
 
 np.bool = np.bool_  # compatibility with older TensorRT/NumPy combinations
 
+import cv2
 import rospkg
 import rospy
 import torch
+import torchvision
 
 from yolo_runtime.common import parse_classes
 
@@ -377,3 +379,130 @@ class EmbeddedYolo:
             if flag:
                 enabled.append(name)
         return "+".join(enabled) if enabled else "unknown"
+
+
+
+class FastYoloInfer:
+    """Optimized YOLOv5 inference: direct GPU upload + GPU NMS.
+
+    Mirrors example.py's YoloDetector pipeline:
+    * skips letterbox when input matches engine size (the common case)
+    * runs NMS on GPU (torchvision.ops.nms) instead of CPU non_max_suppression
+    * returns a (n,6) numpy array [x1,y1,x2,y2,conf,cls] in original image
+      coordinates, the same format as EmbeddedYolo.infer(), so the node's
+      _detections_to_assoc works unchanged.
+    """
+
+    def __init__(self, modules, weights, data, device, dnn, half,
+                 inference_size_h, inference_size_w, conf_thres, iou_thres,
+                 agnostic_nms, max_det, classes, letterbox_auto):
+        DetectMultiBackend = modules["DetectMultiBackend"]
+        check_img_size = modules["check_img_size"]
+        self.device = device
+        self.conf_thres = float(conf_thres)
+        self.iou_thres = float(iou_thres)
+        self.agnostic_nms = bool(agnostic_nms)
+        self.max_det = int(max_det)
+        self.classes = classes
+
+        self.model = DetectMultiBackend(weights, device=device, dnn=dnn, data=data)
+        self.names = self.model.names
+        self.stride = int(self.model.stride)
+        self.half = bool(half) and self.model.engine and device.type != "cpu"
+
+        self.img_size = [int(inference_size_h), int(inference_size_w)]
+        engine_size = self._static_engine_img_size()
+        if engine_size is not None:
+            if list(engine_size) != self.img_size:
+                rospy.logwarn(
+                    "[FastYolo] TensorRT engine fixed input %dx%d; overriding requested %dx%d",
+                    engine_size[1], engine_size[0], self.img_size[1], self.img_size[0],
+                )
+            self.img_size = list(engine_size)
+        else:
+            self.img_size = check_img_size(self.img_size, s=self.stride)
+
+        self.model.warmup(imgsz=(1, 3, self.img_size[0], self.img_size[1]))
+        rospy.loginfo(
+            "[FastYolo] ready: infer=%dx%d  half=%s  stride=%d",
+            self.img_size[1], self.img_size[0], self.half, self.stride,
+        )
+
+    def _static_engine_img_size(self):
+        if not getattr(self.model, "engine", False) or getattr(self.model, "dynamic", False):
+            return None
+        bindings = getattr(self.model, "bindings", None)
+        name = getattr(self.model, "trt_input_name", None)
+        if not bindings or not name or name not in bindings:
+            return None
+        shape = tuple(getattr(bindings[name], "shape", ()))
+        if len(shape) != 4 or shape[2] <= 0 or shape[3] <= 0:
+            return None
+        return int(shape[2]), int(shape[3])
+
+    def _preprocess(self, im0):
+        """Direct upload: permute + BGR->RGB + normalize on GPU.
+
+        Skips letterbox entirely when the frame already matches the engine's
+        fixed input size (the production case). Returns (tensor, gain, pad).
+        """
+        h0, w0 = im0.shape[:2]
+        ih, iw = self.img_size[0], self.img_size[1]
+
+        if h0 == ih and w0 == iw:
+            im = torch.from_numpy(im0).to(self.device, non_blocking=True)
+            im = im.permute(2, 0, 1).unsqueeze(0)[:, [2, 1, 0], :, :].contiguous()
+            im = im.half() if self.half else im.float()
+            im /= 255.0
+            return im, 1.0, 0.0, 0.0
+
+        r = min(ih / h0, iw / w0, 1.0)
+        nh, nw = int(round(h0 * r)), int(round(w0 * r))
+        im = cv2.resize(im0, (nw, nh), interpolation=cv2.INTER_LINEAR) if (nh, nw) != (h0, w0) else im0
+        dh, dw = ih - nh, iw - nw
+        top, left = dh // 2, dw // 2
+        if dw or dh:
+            im = cv2.copyMakeBorder(im, top, dh - top, left, dw - left, cv2.BORDER_CONSTANT, value=(114, 114, 114))
+        im = torch.from_numpy(im).to(self.device, non_blocking=True)
+        im = im.permute(2, 0, 1).unsqueeze(0)[:, [2, 1, 0], :, :].contiguous()
+        im = im.half() if self.half else im.float()
+        im /= 255.0
+        return im, r, dw / 2.0, dh / 2.0
+
+    def _fast_nms(self, pred):
+        """GPU NMS: conf filter -> decode -> torchvision.ops.nms."""
+        from utils.general import xywh2xyxy  # deferred: requires yolov5 on sys.path
+        x = pred[0]
+        x = x[x[:, 4] > self.conf_thres]
+        if x.shape[0] == 0:
+            return torch.zeros((0, 6), device=x.device)
+        x[:, 5:] *= x[:, 4:5]
+        box = xywh2xyxy(x[:, :4])
+        conf, j = x[:, 5:].max(1, keepdim=True)
+        x = torch.cat((box, conf, j.float()), 1)
+        x = x[conf.view(-1) > self.conf_thres]
+        if x.shape[0] == 0:
+            return torch.zeros((0, 6), device=pred.device)
+        i = torchvision.ops.nms(x[:, :4], x[:, 4], self.iou_thres)
+        if i.shape[0] > self.max_det:
+            i = i[:self.max_det]
+        return x[i]
+
+    def infer(self, bgr):
+        """Run inference. Returns (n,6) numpy array [x1,y1,x2,y2,conf,cls]."""
+        im, gain, pad_x, pad_y = self._preprocess(bgr)
+        pred = self.model(im, augment=False, visualize=False)
+        det = self._fast_nms(pred)
+        if det.shape[0] == 0:
+            return det.cpu().numpy()
+        if gain != 1.0 or pad_x or pad_y:
+            h0, w0 = bgr.shape[:2]
+            det = det.clone()
+            det[:, [0, 2]] -= pad_x
+            det[:, [1, 3]] -= pad_y
+            det[:, :4] /= gain
+            det[:, 0].clamp_(0, w0)
+            det[:, 1].clamp_(0, h0)
+            det[:, 2].clamp_(0, w0)
+            det[:, 3].clamp_(0, h0)
+        return det.cpu().numpy()

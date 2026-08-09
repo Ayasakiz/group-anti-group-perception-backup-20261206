@@ -28,6 +28,9 @@ install(PROGRAMS
   scripts/classifier_filter.py
   scripts/embedded_yolo.py
   scripts/multi_assoc_tracker_core.py
+  scripts/bytetrack_tracker.py
+  scripts/bytetrack_assoc_adapter.py
+  scripts/background_context.py
   scripts/target_error_frame_lock.py
   scripts/tools.py
   DESTINATION ${CATKIN_PACKAGE_BIN_DESTINATION}
