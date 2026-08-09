@@ -39,17 +39,16 @@
 
   <!-- 跟踪闭环参数(0xB3，脱靶量控制PID) -->
   <arg name="tracking_loop_set_params" default="true" />        <!-- true设置，false读取 -->
-
-  <!-- 非当前红外分路，保留参数接口但不作为红外1配置 -->
-  <arg name="tracking_loop_short_lens_id" default="0" />        <!-- 0:可见1, 1:可见2, 2:红外1, 3:红外2 -->
-  <arg name="tracking_loop_short_p" default="2400" />            <!-- P: 0~10000 -->
-  <arg name="tracking_loop_short_i" default="1300" />              <!-- I: 0~10000 -->
-  <arg name="tracking_loop_short_d" default="50" />              <!-- D: 0~10000 -->
-  <arg name="tracking_loop_short_integral_limit" default="50" /><!-- 积分限制: 0~100 -->
+  <!-- 红外1使用内部短焦分路；0xB3镜头ID 2为红外1 -->
+  <arg name="tracking_loop_short_lens_id" default="2" />        <!-- 0:可见1, 1:可见2, 2:红外1, 3:红外2 -->
+  <arg name="tracking_loop_short_p" default="2500" />            <!-- P: 0~10000 -->
+  <arg name="tracking_loop_short_i" default="1000" />              <!-- I: 0~10000 -->
+  <arg name="tracking_loop_short_d" default="0" />              <!-- D: 0~10000 -->
+  <arg name="tracking_loop_short_integral_limit" default="100" /><!-- 积分限制: 0~100 -->
   <arg name="tracking_loop_short_output_limit" default="100" />  <!-- 输出限制: 0~100 -->
 
-  <!-- 红外1使用内部长焦分路；0xB3镜头ID 2为红外1 -->
-  <arg name="tracking_loop_long_lens_id" default="2" />         <!-- 0:可见1, 1:可见2, 2:红外1, 3:红外2 -->
+  <!-- 非当前红外分路，保留参数接口但不作为红外1配置 -->
+  <arg name="tracking_loop_long_lens_id" default="1" />         <!-- 0:可见1, 1:可见2, 2:红外1, 3:红外2 -->
   <arg name="tracking_loop_long_p" default="600" />             <!-- P: 0~10000 -->
   <arg name="tracking_loop_long_i" default="300" />               <!-- I: 0~10000 -->
   <arg name="tracking_loop_long_d" default="0" />               <!-- D: 0~10000 -->

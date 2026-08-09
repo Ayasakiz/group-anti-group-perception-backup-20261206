@@ -5,10 +5,10 @@
   <arg name="video_device" default="/dev/video0" />
 
   <arg name="width" default="640" />
-  <arg name="height" default="640" />
+  <arg name="height" default="512" />
   <arg name="capture_width" default="640" />
   <arg name="capture_height" default="512" />
-  <arg name="fps" default="60" />
+  <arg name="fps" default="50" />
   <arg name="pixel_format" default="UYVY" />
   <arg name="source_backend" default="nvv4l2" />
   <arg name="v4l2_io_mode" default="auto" />
