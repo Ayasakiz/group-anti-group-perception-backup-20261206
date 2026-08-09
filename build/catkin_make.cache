@@ -1,2 +1,0 @@
-PLD80A-mipi:assoc_tracker_dual:detection_msgs:gimbal_control:mul_track:rtp_gimbal_bridge:yolov10_ros:yolov5_ros:yolov5_tph_ros:yolov6_ros
--DCATKIN_DEVEL_PREFIX=/home/ubuntu/catkin_ws/devel -DCMAKE_INSTALL_PREFIX=/home/ubuntu/catkin_ws/install -G Unix Makefiles
