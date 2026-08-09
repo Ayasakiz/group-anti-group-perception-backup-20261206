@@ -507,9 +507,6 @@ class MultiAssocTrackerNode:
         self.selected_target_id_topic = str(
             rospy.get_param("~selected_target_id_topic", "selected_target_id")
         )
-        self.selected_target_id_state_topic = str(
-            rospy.get_param("~selected_target_id_state_topic", "selected_target_id_state")
-        )
         self.enable_selected_target_topic = self._as_bool(
             rospy.get_param("~enable_selected_target_topic", True)
         )
@@ -545,8 +542,13 @@ class MultiAssocTrackerNode:
         self.sky_filter_enable = self._as_bool(
             rospy.get_param("~sky_filter_enable", False)
         )
-        self.sky_filter_min_sky_ratio = 0.5
-        self.sky_filter_window = 20
+        self.sky_filter_min_sky_ratio = float(
+            rospy.get_param("~sky_filter_min_sky_ratio", 0.5)
+        )
+        self.sky_filter_window = max(
+            1,
+            int(rospy.get_param("~sky_filter_window", 20)),
+        )
         # track_id -> list of bool (True = sky)
         self._sky_stats: Dict[int, List[bool]] = {}
         self.publish_targets = self._as_bool(rospy.get_param("~publish_targets", True))
@@ -620,16 +622,6 @@ class MultiAssocTrackerNode:
         self.pub_target_count = (
             rospy.Publisher(self.target_count_topic, Float32MultiArray, queue_size=1)
             if self.publish_targets and self.target_count_topic
-            else None
-        )
-        self.pub_selected_target_id_state = (
-            rospy.Publisher(
-                self.selected_target_id_state_topic,
-                Int32,
-                queue_size=1,
-                latch=True,
-            )
-            if self.selected_target_id_state_topic
             else None
         )
         self.pub_auto_select_target_state = (
@@ -757,7 +749,6 @@ class MultiAssocTrackerNode:
         rospy.on_shutdown(self._on_shutdown)
         self._publish_state()
         self._publish_video_recording_state()
-        self._publish_selected_target_id_state()
         self._publish_auto_select_target_state()
         rospy.loginfo(
             "[FusedMultiAssocTracker] ready. image=%s det=<internal> tracks=%s err=%s camera_type=%.0f max_tracks=%d primary=%s reseed_lost_frames=%d auto_select=%s selected_target_id=%d",
@@ -774,8 +765,8 @@ class MultiAssocTrackerNode:
         rospy.loginfo(
             "[MultiAssocTracker] sky_filter: enable=%s min_sky_ratio=%.2f window=%d",
             bool(self.sky_filter_enable),
-            self.sky_filter_min_sky_ratio,
-            self.sky_filter_window,
+            float(self.sky_filter_min_sky_ratio),
+            int(self.sky_filter_window),
         )
         rospy.loginfo(
             "[MultiAssocTracker] detection filters: classes=%s class_ids=%s min_conf=%.2f area=[%.1f, %.1f] max_area_ratio=%.3f aspect=[%.2f, %.2f]",
@@ -839,18 +830,6 @@ class MultiAssocTrackerNode:
             return True
         except Exception:
             return False
-
-    def _parse_detection_class(self, raw_value) -> Tuple[int, Optional[int], str]:
-        if raw_value is None:
-            return 0, None, ""
-        label = str(raw_value).strip()
-        if not label:
-            return 0, None, ""
-        try:
-            cls_id = int(float(label))
-            return cls_id, cls_id, label
-        except Exception:
-            return 0, None, label
 
     def _detection_passes_filters(
         self,
@@ -944,7 +923,6 @@ class MultiAssocTrackerNode:
                 "[MultiAssocTracker] ignored non-positive requested target id -> %d; use reset_multi_select to return to multi-target selection",
                 requested_id,
             )
-            self._publish_selected_target_id_state()
             return
 
         with self.tracker_lock:
@@ -954,9 +932,7 @@ class MultiAssocTrackerNode:
                 # not sync multi-target info to CameraManager, so a selection
                 # request should not arrive; ignore it. Only reset_multi_select
                 # can break out of single-target mode.
-                if requested_id == current:
-                    self._publish_selected_target_id_state(requested_id)
-                else:
+                if requested_id != current:
                     rospy.logwarn_throttle(
                         2.0,
                         "[MultiAssocTracker] already locked on id=%d; ignore selection -> %d "
@@ -964,14 +940,12 @@ class MultiAssocTrackerNode:
                         current,
                         requested_id,
                     )
-                    self._publish_selected_target_id_state(current)
                 return
             # No active single target: record the selection as an intent.
             # _process_frame seeds the single tracker on the next frame.
             self.selected_target_id = int(requested_id)
         rospy.loginfo("[MultiAssocTracker] requested target id -> %d", requested_id)
         self.target_error_frame_locker.reset()
-        self._publish_selected_target_id_state()
 
     def _cb_auto_select_target(self, msg: Bool) -> None:
         enabled = bool(msg.data)
@@ -993,7 +967,6 @@ class MultiAssocTrackerNode:
             self._reset_single_tracker_locked()
             self._sky_stats.clear()
         self.target_error_frame_locker.reset()
-        self._publish_selected_target_id_state(0)
         rospy.loginfo("[MultiAssocTracker] reset to multi-target selection state")
 
     def _cb_image(self, msg: Image) -> None:
@@ -1269,40 +1242,6 @@ class MultiAssocTrackerNode:
                 return None
         return box
 
-    def _single_tracker_snapshot_locked(
-        self,
-        target_id: int,
-        box: Optional[Tuple[float, float, float, float]],
-        state: TrackerState,
-        confidence: float,
-        lost_frames: int,
-    ) -> List[Dict[str, object]]:
-        output_box = self._box_for_output(box, state, lost_frames)
-        missed = lost_frames if state == TrackerState.LOST else int(self.single_tracker.missed_streak)
-        age = max(
-            int(self.single_tracker.consecutive_hits),
-            int(self.single_tracker.missed_streak) + int(self.single_tracker.lost_frames),
-            1,
-        )
-        return [
-            {
-                "id": int(target_id),
-                "state": int(state),
-                "state_name": state.name,
-                "box": output_box,
-                "confidence": float(confidence),
-                "cls": 0,
-                "age": age,
-                "hits": int(self.single_tracker.consecutive_hits),
-                "tracked_frames": int(self.single_tracker.consecutive_hits),
-                "missed_streak": int(missed),
-                "lost_frames": int(lost_frames),
-                "last_match_idx": int(self.single_tracker.last_match_idx),
-                "last_cost": float(self.single_tracker.last_cost),
-                "selected": 1,
-            }
-        ]
-
     def _process_frame(
         self,
         bgr: np.ndarray,
@@ -1390,7 +1329,6 @@ class MultiAssocTrackerNode:
         if primary_state == TrackerState.INITIALIZING:
             self._publish_tracks(snapshot, (width, height))
             self.tracks_publish_count += 1
-        self._publish_selected_target_id_state(primary_id)
 
         if primary_state == TrackerState.TRACKING and primary_box is not None:
             self._publish_target_error(
@@ -1640,25 +1578,6 @@ class MultiAssocTrackerNode:
     def _publish_video_recording_state(self) -> None:
         if self.pub_video_recording_state is not None:
             self.pub_video_recording_state.publish(Bool(data=self.video_writer is not None))
-
-    def _record_input_frame(self, bgr: np.ndarray) -> None:
-        writer = self.video_writer
-        if writer is not None:
-            writer.push(bgr.copy())
-
-    def _publish_selected_target_id_state(self, resolved_id: Optional[int] = None) -> None:
-        if self.pub_selected_target_id_state is None:
-            return
-        if resolved_id is None:
-            # No explicit value given: report the currently bound target if
-            # the single tracker is tracking, otherwise the pending intent.
-            if self.single_tracker.state == TrackerState.TRACKING:
-                value = int(self.single_tracker_target_id)
-            else:
-                value = int(self.selected_target_id)
-        else:
-            value = int(resolved_id)
-        self.pub_selected_target_id_state.publish(Int32(data=value))
 
     def _publish_auto_select_target_state(self) -> None:
         if self.pub_auto_select_target_state is None:
