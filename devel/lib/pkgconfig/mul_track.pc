@@ -1,8 +1,0 @@
-prefix=/home/ubuntu/catkin_ws/devel
-
-Name: mul_track
-Description: Description of mul_track
-Version: 0.0.1
-Cflags: 
-Libs: -L${prefix}/lib 
-Requires: rospy std_msgs sensor_msgs geometry_msgs cv_bridge detection_msgs assoc_tracker_dual
