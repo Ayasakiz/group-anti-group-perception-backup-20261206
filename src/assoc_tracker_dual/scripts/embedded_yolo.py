@@ -2,8 +2,10 @@
 
 from __future__ import annotations
 
+import os
 import sys
 import time
+import warnings
 from pathlib import Path
 
 import numpy as np
@@ -14,7 +16,10 @@ import cv2
 import rospkg
 import rospy
 import torch
+import torch.nn.functional as F
 import torchvision
+
+warnings.filterwarnings("ignore", category=DeprecationWarning)
 
 from yolo_runtime.common import parse_classes
 
@@ -382,6 +387,152 @@ class EmbeddedYolo:
 
 
 
+
+# ===========================================================================
+#  敌我识别 (IFF) — TensorRT 动态 batch engine
+# ===========================================================================
+_IFF_MEAN = [0.485, 0.456, 0.406]
+_IFF_STD = [0.229, 0.224, 0.225]
+_IFF_LABELS = ["ours", "baji"]  # 0=ours(我方), 1=baji(敌方)
+_IFF_SKIP_AREA = 300.0  # 面积小于此值默认 drone, 不走 IFF
+
+
+class TRTEngine:
+    """轻量级 TensorRT 封装: 缓存 set_binding_shape, 避免逐帧 reshape。"""
+
+    def __init__(self, engine_path, device):
+        import tensorrt as trt
+        self.device = device
+        logger = trt.Logger(trt.Logger.ERROR)
+        trt.init_libnvinfer_plugins(logger, "")
+        with open(engine_path, "rb") as f:
+            runtime = trt.Runtime(logger)
+            self.engine = runtime.deserialize_cuda_engine(f.read())
+        if self.engine is None:
+            raise RuntimeError("Failed to deserialize: %s" % engine_path)
+        self.context = self.engine.create_execution_context()
+
+        self.input_name = None
+        self.output_names = []
+        for i in range(self.engine.num_bindings):
+            name = self.engine.get_binding_name(i)
+            if self.engine.binding_is_input(i):
+                self.input_name = name
+            else:
+                self.output_names.append(name)
+
+        self._in_idx = self.engine.get_binding_index(self.input_name)
+        self._out_idx = self.engine.get_binding_index(self.output_names[0])
+
+        in_shape = tuple(self.engine.get_binding_shape(self._in_idx))
+        self._dynamic = (-1 in in_shape)
+
+        if self._dynamic:
+            self._max_batch = self.engine.get_profile_shape(0, self.input_name)[2][0]
+            out_dims = tuple(self.engine.get_binding_shape(self._out_idx))
+            out_shape = (self._max_batch,) + tuple(d for i, d in enumerate(out_dims) if i != 0)
+            self._out_gpu = torch.zeros(out_shape, dtype=torch.float32, device=device)
+            self._addrs = [0] * self.engine.num_bindings
+            self._addrs[self._out_idx] = int(self._out_gpu.data_ptr())
+            self._cached_n = -1
+            rospy.loginfo("[TRTEngine] dynamic  max_batch=%d", self._max_batch)
+        else:
+            self._max_batch = in_shape[0]
+            out_shape = tuple(self.engine.get_binding_shape(self._out_idx))
+            self._out_gpu = torch.zeros(out_shape, dtype=torch.float32, device=device)
+            self._addrs = [0] * self.engine.num_bindings
+            self._addrs[self._out_idx] = int(self._out_gpu.data_ptr())
+            rospy.loginfo("[TRTEngine] static  batch=%d", self._max_batch)
+
+    def infer(self, x):
+        n = x.shape[0]
+        if self._dynamic:
+            if n <= self._max_batch:
+                return self._infer_dyn(x)
+            outs = []
+            for i in range(0, n, self._max_batch):
+                outs.append(self._infer_dyn(x[i:i + self._max_batch]))
+            return torch.cat(outs)
+        outs = []
+        for i in range(n):
+            self._addrs[self._in_idx] = int(x[i:i + 1].data_ptr())
+            self.context.execute_v2(self._addrs)
+            outs.append(self._out_gpu[:1].clone())
+        return torch.cat(outs)
+
+    def _infer_dyn(self, x):
+        n = x.shape[0]
+        if n != self._cached_n:
+            self.context.set_binding_shape(self._in_idx, x.shape)
+            self._cached_n = n
+        self._addrs[self._in_idx] = int(x.data_ptr())
+        self.context.execute_v2(self._addrs)
+        return self._out_gpu[:n]
+
+
+class IFFClassifier:
+    """敌我识别分类器 (TensorRT FP16 动态 batch)。
+
+    crop/resize/normalize 全在 GPU 上完成。
+    """
+
+    def __init__(self, engine_path, device, size=128):
+        self.device = device
+        self.size = size
+        scale = torch.tensor([1.0 / (255.0 * s) for s in _IFF_STD], device=device)
+        bias = torch.tensor([-m / s for m, s in zip(_IFF_MEAN, _IFF_STD)], device=device)
+        self._norm_scale = scale.view(1, 3, 1, 1)
+        self._norm_bias = bias.view(1, 3, 1, 1)
+
+        if device.type == "cuda" and os.path.exists(engine_path):
+            self.model = TRTEngine(engine_path, device)
+            self.use_trt = True
+            dummy = torch.randn(1, 3, size, size, device=device)
+            for _ in range(3):
+                self.model.infer(dummy)
+            rospy.loginfo("[IFF] backend=TensorRT  engine=%s  size=%d", engine_path, size)
+        else:
+            jit_path = "/home/ubuntu/IFF/runs/exp_robust/best.pt.jit"
+            self.model = torch.jit.load(jit_path, map_location=device).to(device).eval()
+            self.use_trt = False
+            rospy.loginfo("[IFF] backend=TorchScript  weights=%s  size=%d", jit_path, size)
+
+    def classify(self, frame_gpu, det_np, width, height):
+        """返回 (iff_results, pre_ms, inf_ms)。"""
+        n = len(det_np)
+        if n == 0:
+            return [], 0.0, 0.0
+        boxes = []
+        for d in det_np:
+            x1 = max(0, int(d[0]))
+            y1 = max(0, int(d[1]))
+            x2 = min(width, int(d[2]))
+            y2 = min(height, int(d[3]))
+            boxes.append((x1, y1, x2, y2))
+
+        if self.device.type == "cuda":
+            torch.cuda.synchronize()
+
+        batch = torch.empty(n, 3, self.size, self.size, device=self.device)
+        for i, (x1, y1, x2, y2) in enumerate(boxes):
+            c = frame_gpu[:, y1:y2, x1:x2].unsqueeze(0)
+            batch[i:i + 1] = F.interpolate(
+                c, size=(self.size, self.size), mode="bilinear", align_corners=False)
+        batch = batch.mul_(self._norm_scale).add_(self._norm_bias)
+
+        with torch.no_grad():
+            out = self.model.infer(batch) if self.use_trt else self.model(batch)
+            probs = torch.softmax(out, 1)
+            confs, preds = probs.max(dim=1)
+            results_cpu = torch.stack([confs, preds], dim=1).cpu()
+
+        if self.device.type == "cuda":
+            torch.cuda.synchronize()
+
+        results = [(_IFF_LABELS[int(p)], float(c)) for c, p in results_cpu.tolist()]
+        return results
+
+
 class FastYoloInfer:
     """Optimized YOLOv5 inference: direct GPU upload + GPU NMS.
 
@@ -395,7 +546,7 @@ class FastYoloInfer:
 
     def __init__(self, modules, weights, data, device, dnn, half,
                  inference_size_h, inference_size_w, conf_thres, iou_thres,
-                 agnostic_nms, max_det, classes, letterbox_auto):
+                 agnostic_nms, max_det, classes, letterbox_auto, iff_engine="", iff_size=128):
         DetectMultiBackend = modules["DetectMultiBackend"]
         check_img_size = modules["check_img_size"]
         self.device = device
@@ -408,6 +559,12 @@ class FastYoloInfer:
         self.model = DetectMultiBackend(weights, device=device, dnn=dnn, data=data)
         self.names = self.model.names
         self.stride = int(self.model.stride)
+        self._iff = None
+        if iff_engine:
+            try:
+                self._iff = IFFClassifier(iff_engine, device, iff_size)
+            except Exception as exc:
+                rospy.logwarn("[FastYolo] IFF init failed: %s", exc)
         self.half = bool(half) and self.model.engine and device.type != "cpu"
 
         self.img_size = [int(inference_size_h), int(inference_size_w)]
@@ -489,14 +646,24 @@ class FastYoloInfer:
         return x[i]
 
     def infer(self, bgr):
-        """Run inference. Returns (n,6) numpy array [x1,y1,x2,y2,conf,cls]."""
+        """Run inference. Returns (n,6) numpy array [x1,y1,x2,y2,conf,cls].
+
+        When IFF is enabled, the original frame is uploaded to GPU once
+        (async H2D) at the start; the CPU letterbox in _preprocess overlaps
+        with that transfer, and IFF reuses the already-resident tensor
+        instead of uploading a second copy.
+        """
+        h0, w0 = bgr.shape[:2]
+        frame_gpu = None
+        if self._iff is not None:
+            frame_gpu = torch.from_numpy(bgr).to(self.device, non_blocking=True) \
+                .permute(2, 0, 1).flip(0).float().div_(255.0)
         im, gain, pad_x, pad_y = self._preprocess(bgr)
         pred = self.model(im, augment=False, visualize=False)
         det = self._fast_nms(pred)
         if det.shape[0] == 0:
-            return det.cpu().numpy()
+            return np.zeros((0, 6), dtype=np.float32)
         if gain != 1.0 or pad_x or pad_y:
-            h0, w0 = bgr.shape[:2]
             det = det.clone()
             det[:, [0, 2]] -= pad_x
             det[:, [1, 3]] -= pad_y
@@ -505,4 +672,24 @@ class FastYoloInfer:
             det[:, 1].clamp_(0, h0)
             det[:, 2].clamp_(0, w0)
             det[:, 3].clamp_(0, h0)
-        return det.cpu().numpy()
+        det = det.cpu().numpy()
+        return self._run_iff(frame_gpu, det, h0, w0)
+
+    def _run_iff(self, frame_gpu, det, h0, w0):
+        """如果 IFF 已启用, 对检测框做敌我分类, 合并到 cls。
+
+        frame_gpu 由 infer() 提前上传, 避免重复 H2D。
+        """
+        if self._iff is None or len(det) == 0:
+            return det
+        if frame_gpu is None:
+            raise RuntimeError("_run_iff called without frame_gpu but IFF is active")
+        areas = (det[:, 2] - det[:, 0]) * (det[:, 3] - det[:, 1])
+        mask = areas >= _IFF_SKIP_AREA
+        det = det.copy()
+        if mask.any():
+            large = det[mask]
+            results = self._iff.classify(frame_gpu, large, w0, h0)
+            for idx, iff_r in zip(np.where(mask)[0], results):
+                det[idx, 5] = 1.0 if iff_r[0] == "ours" else 0.0
+        return det

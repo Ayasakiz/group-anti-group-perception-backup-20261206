@@ -42,7 +42,6 @@ from assoc_tracker_core import (  # noqa: E402
     load_tracker_params,
     tracking_measurement_is_valid,
 )
-from classifier_filter import ClassifierFilter  # noqa: E402
 from background_context import classify_background  # noqa: E402
 from multi_assoc_tracker_core import MultiAssocParams, MultiAssocTracker  # noqa: E402
 from bytetrack_assoc_adapter import MultiAssocTrackerByteTrack  # noqa: E402
@@ -70,6 +69,9 @@ STATE_COLORS = {
     TrackerState.TRACKING: (0, 255, 0),
     TrackerState.LOST: (0, 0, 255),
 }
+
+IFF_COLOR_OURS = (0, 200, 0)     # 我方: 绿色
+IFF_COLOR_DRONE = (0, 0, 220)   # 敌方: 红色
 
 TRACK_ID_COLORS: List[Tuple[int, int, int]] = [
     (0, 200, 255),
@@ -117,6 +119,10 @@ def _color_for_id(track_id: int) -> Tuple[int, int, int]:
     if track_id <= 0:
         return (200, 200, 200)
     return TRACK_ID_COLORS[(track_id - 1) % len(TRACK_ID_COLORS)]
+
+def _iff_color(cls: int) -> Tuple[int, int, int]:
+    """根据 cls 返回敌我颜色: 0=drone(红), 1=ours(绿)。"""
+    return IFF_COLOR_OURS if cls == 1 else IFF_COLOR_DRONE
 
 
 class _NoopTargetErrorFrameLocker:
@@ -459,50 +465,14 @@ class MultiAssocTrackerNode:
             rospy.get_param("~max_detection_aspect_ratio", 5.0)
         )
 
-        # ── 敌我分类过滤 ──
-        self.classifier_enabled = self._as_bool(
-            rospy.get_param("~classifier_enable", False)
+        # ── 新版敌我识别 (IFF) — TRT engine 集成到检测器 ──
+        self.iff_engine_path = str(
+            rospy.get_param("~iff_engine_path", "/home/ubuntu/catkin_ws/src/yolov5_ros/iff_mobilev3_large_128_fp16_dyn.engine")
         )
-        self.classifier_type = str(
-            rospy.get_param("~classifier_type", "0")
+        self.iff_size = int(rospy.get_param("~iff_size", 128))
+        self.iff_enable = self._as_bool(
+            rospy.get_param("~iff_enable", False)
         )
-        self.classifier_model_path = str(rospy.get_param("~classifier_model_path", "") or "")
-        # 若未显式指定模型路径，根据 classifier_type 自动推导默认路径
-        if not self.classifier_model_path:
-            _BASE = "/home/ubuntu/catkin_ws/src/classifier"
-            _BEST = _BASE + "/models/best"
-            _DEFAULT_PATHS = {
-                "0": _BASE + "/mobilenetv3_small_pure.pt",
-                "1": _BEST + "/grid_search_argmax_best/model_pure.pt",
-                "2": _BEST + "/grid_search_sim_best/model_pure.pt",
-                "3": _BEST + "/grid_search_arcface_argmax_best/model_pure.pt",
-                "4": _BEST + "/grid_search_arcface_sim_best/model_pure.pt",
-            }
-            self.classifier_model_path = _DEFAULT_PATHS.get(
-                self.classifier_type,
-                _BASE + "/models/drone_classifier_tree.npz",
-            )
-        self.classifier_conf_threshold = float(
-            rospy.get_param("~classifier_conf_threshold", 0.0)
-        )
-        self.classifier_filter: Optional[ClassifierFilter] = None
-        if self.classifier_enabled:
-            model_path = self.classifier_model_path if self.classifier_model_path else ""
-            self.classifier_filter = ClassifierFilter(
-                model_path=model_path,
-                conf_threshold=self.classifier_conf_threshold,
-                classifier_type=self.classifier_type,
-            )
-            if not self.classifier_filter.load():
-                detail = getattr(self.classifier_filter, "_load_error", "unknown")
-                rospy.logerr(
-                    "[MultiAssocTracker] classifier model failed to load from %s: %s "
-                    "- disabling classifier filter",
-                    self.classifier_model_path,
-                    detail,
-                )
-                self.classifier_filter = None
-                self.classifier_enabled = False
 
         self.selected_target_id_topic = str(
             rospy.get_param("~selected_target_id_topic", "selected_target_id")
@@ -1029,6 +999,8 @@ class MultiAssocTrackerNode:
                         max_det=self.max_det,
                         classes=self.classes,
                         letterbox_auto=self.letterbox_auto,
+                        iff_engine=self.iff_engine_path if self.iff_enable else "",
+                        iff_size=self.iff_size,
                     )
                     rospy.loginfo("[FusedMultiAssocTracker] fast inference backend enabled")
                 else:
@@ -1249,15 +1221,6 @@ class MultiAssocTrackerNode:
     ) -> None:
         height, width = bgr.shape[:2]
         image_center = (width * 0.5, height * 0.5)
-
-        if (
-            self.classifier_enabled
-            and self.classifier_filter is not None
-            and detections
-        ):
-            detections, filtered_count = self.classifier_filter.filter_detections(
-                bgr, detections
-            )
 
         with self.tracker_lock:
             # 1) Multi-target association always runs.
@@ -1745,10 +1708,11 @@ class MultiAssocTrackerNode:
             _, bgr, detections, box, state, match_idx, _target_id = task
             img = bgr.copy()
             for idx, det in enumerate(detections):
-                color = (255, 255, 255)
+                color = _iff_color(det.cls)
                 thickness = 2
                 if idx == match_idx and state == TrackerState.TRACKING:
                     color = (0, 200, 255)
+                    thickness = 3
                 cv2.rectangle(
                     img,
                     (int(det.xmin), int(det.ymin)),
@@ -1786,7 +1750,7 @@ class MultiAssocTrackerNode:
             _, bgr, detections, snapshot, primary_id, primary_match_idx = task
             img = bgr.copy()
             for idx, det in enumerate(detections):
-                color = (255, 255, 255)
+                color = _iff_color(det.cls)
                 thickness = 1
                 if idx == primary_match_idx:
                     color = (0, 200, 255)
@@ -1881,7 +1845,7 @@ class MultiAssocTrackerNode:
                     img,
                     (int(det.xmin), int(det.ymin)),
                     (int(det.xmax), int(det.ymax)),
-                    (255, 0, 0),
+                    _iff_color(det.cls),
                     2,
                     cv2.LINE_AA,
                 )

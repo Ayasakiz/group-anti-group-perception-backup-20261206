@@ -131,11 +131,9 @@
     <arg name="max_detection_box_area_ratio" default="0.0" />
     <arg name="min_detection_aspect_ratio" default="0.2" />
     <arg name="max_detection_aspect_ratio" default="5.0" />
-    <arg name="classifier_enable" default="true" />
-    <arg name="classifier_type" default="0" />
-    <!-- classifier_model_path 留空时由节点根据 classifier_type 自动推导默认路径 -->
-    <arg name="classifier_model_path" default="" />
-    <arg name="classifier_conf_threshold" default="0.0" />
+    <arg name="iff_enable" default="true" />
+    <arg name="iff_engine_path" default="$(find yolov5_ros)/iff_mobilev3_large_128_fp16_dyn.engine" />
+    <arg name="iff_size" default="128" />
 
     <arg name="selected_target_id_topic" default="selected_target_id" />
     <arg name="enable_selected_target_topic" default="true" />
@@ -291,10 +289,9 @@
             <param name="min_detection_aspect_ratio" value="$(arg min_detection_aspect_ratio)" />
             <param name="max_detection_aspect_ratio" value="$(arg max_detection_aspect_ratio)" />
 
-            <param name="classifier_enable" value="$(arg classifier_enable)" />
-            <param name="classifier_type" value="$(arg classifier_type)" />
-            <param name="classifier_model_path" value="$(arg classifier_model_path)" />
-            <param name="classifier_conf_threshold" value="$(arg classifier_conf_threshold)" />
+            <param name="iff_enable" value="$(arg iff_enable)" />
+            <param name="iff_engine_path" value="$(arg iff_engine_path)" />
+            <param name="iff_size" value="$(arg iff_size)" />
 
             <param name="selected_target_id_topic" value="$(arg selected_target_id_topic)" />
             <param name="enable_selected_target_topic" value="$(arg enable_selected_target_topic)" />
