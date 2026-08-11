@@ -393,9 +393,10 @@ class EmbeddedYolo:
 # ===========================================================================
 _IFF_MEAN = [0.485, 0.456, 0.406]
 _IFF_STD = [0.229, 0.224, 0.225]
-_IFF_LABELS = ["ours", "baji"]  # 0=ours(我方), 1=baji(敌方)
+_IFF_LABELS = ["baji", "ours"]  # preds: 0=baji(敌方), 1=ours(我方)
 _IFF_SKIP_AREA = 300.0  # 面积小于此值默认 drone, 不走 IFF
 
+IFF_THR = 0.50  # ours 概率阈值, 高于此才判我方, 否则判敌方
 
 class TRTEngine:
     """轻量级 TensorRT 封装: 缓存 set_binding_shape, 避免逐帧 reshape。"""
@@ -479,7 +480,7 @@ class IFFClassifier:
     def __init__(self, engine_path, device, size=128):
         self.device = device
         self.size = size
-        scale = torch.tensor([1.0 / (255.0 * s) for s in _IFF_STD], device=device)
+        scale = torch.tensor([1.0 / s for s in _IFF_STD], device=device)
         bias = torch.tensor([-m / s for m, s in zip(_IFF_MEAN, _IFF_STD)], device=device)
         self._norm_scale = scale.view(1, 3, 1, 1)
         self._norm_bias = bias.view(1, 3, 1, 1)
@@ -523,7 +524,9 @@ class IFFClassifier:
         with torch.no_grad():
             out = self.model.infer(batch) if self.use_trt else self.model(batch)
             probs = torch.softmax(out, 1)
-            confs, preds = probs.max(dim=1)
+            prob_ours = probs[:, 0]
+            preds = (prob_ours > IFF_THR).long()  # 0=baji(<=thr), 1=ours(>thr)
+            confs = torch.where(preds == 1, prob_ours, 1 - prob_ours)
             results_cpu = torch.stack([confs, preds], dim=1).cpu()
 
         if self.device.type == "cuda":
@@ -691,5 +694,5 @@ class FastYoloInfer:
             large = det[mask]
             results = self._iff.classify(frame_gpu, large, w0, h0)
             for idx, iff_r in zip(np.where(mask)[0], results):
-                det[idx, 5] = 1.0 if iff_r[0] == "ours" else 0.0
+                det[idx, 5] = 2.0 if iff_r[0] == "ours" else 1.0
         return det

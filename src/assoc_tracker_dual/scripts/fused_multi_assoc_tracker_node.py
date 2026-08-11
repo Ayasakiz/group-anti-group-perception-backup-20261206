@@ -71,7 +71,8 @@ STATE_COLORS = {
 }
 
 IFF_COLOR_OURS = (0, 200, 0)     # 我方: 绿色
-IFF_COLOR_DRONE = (0, 0, 220)   # 敌方: 红色
+IFF_COLOR_BAJI = (0, 0, 220)    # 敌方: 红色
+IFF_COLOR_DRONE = (128, 128, 128)  # 小框未走IFF: 灰色
 
 TRACK_ID_COLORS: List[Tuple[int, int, int]] = [
     (0, 200, 255),
@@ -120,9 +121,14 @@ def _color_for_id(track_id: int) -> Tuple[int, int, int]:
         return (200, 200, 200)
     return TRACK_ID_COLORS[(track_id - 1) % len(TRACK_ID_COLORS)]
 
+IFF_COLORS = [IFF_COLOR_DRONE, IFF_COLOR_BAJI, IFF_COLOR_OURS]  # 0=drone, 1=baji, 2=ours
+
+
 def _iff_color(cls: int) -> Tuple[int, int, int]:
-    """根据 cls 返回敌我颜色: 0=drone(红), 1=ours(绿)。"""
-    return IFF_COLOR_OURS if cls == 1 else IFF_COLOR_DRONE
+    """根据 cls 返回颜色: 0=drone(灰), 1=baji(红), 2=ours(绿)。"""
+    if 0 <= cls < len(IFF_COLORS):
+        return IFF_COLORS[cls]
+    return IFF_COLOR_DRONE
 
 
 class _NoopTargetErrorFrameLocker:
@@ -467,7 +473,7 @@ class MultiAssocTrackerNode:
 
         # ── 新版敌我识别 (IFF) — TRT engine 集成到检测器 ──
         self.iff_engine_path = str(
-            rospy.get_param("~iff_engine_path", "/home/ubuntu/catkin_ws/src/yolov5_ros/iff_mobilev3_large_128_fp16_dyn.engine")
+            rospy.get_param("~iff_engine_path", "/home/ubuntu/catkin_ws/src/yolov5_ros/iff_mobilenetv3_large_ce_128_fp16_dyn.engine")
         )
         self.iff_size = int(rospy.get_param("~iff_size", 128))
         self.iff_enable = self._as_bool(
