@@ -49,6 +49,8 @@ from assoc_tracker_core import (  # noqa: E402
     updated_candidate_velocity,
 )
 
+from iff_accumulator import IffAccumulator  # noqa: E402
+
 
 INF_COST = float("inf")
 
@@ -260,6 +262,12 @@ class MultiTrack:
         self.velocity = np.zeros(2, dtype=np.float32)
         self.confidence = 0.0
         self.cls = 0
+        # 时序 IFF 累积器（纯旁路）：每帧 cls 更新后 observe()，外部读 iff_summary()。
+        self.iff = IffAccumulator(
+            window=int(getattr(params, "iff_temporal_window", 30)),
+            min_obs=int(getattr(params, "iff_temporal_min_obs", 5)),
+            enable=bool(getattr(params, "iff_temporal_enable", False)),
+        )
 
         self.age = 0
         self.hits = 0
@@ -298,6 +306,10 @@ class MultiTrack:
         if self.box is None:
             return 0.0
         return float(max(0.0, self.box[2]) * max(0.0, self.box[3]))
+
+    def iff_summary(self) -> Dict[str, object]:
+        """Return temporal-IFF summary dict (see IffAccumulator.summary)."""
+        return self.iff.summary()
 
     def predicted_box(self) -> Optional[Tuple[float, float, float, float]]:
         if self.box is None:
@@ -563,6 +575,7 @@ class MultiTrack:
             self.velocity = candidate_velocity
 
         self.cls = int(det.cls)
+        self.iff.observe(self.cls)
         self.last_match_idx = int(det_idx)
         self.last_cost = float(cost)
         self.last_step_hit = True
@@ -666,6 +679,7 @@ class _Candidate:
     consecutive_hits: int = 1
     idle_frames: int = 0
     hit_history: List[bool] = field(default_factory=lambda: [True])
+    iff: Optional[IffAccumulator] = None
 
 
 def _cached_det_hist(
@@ -753,6 +767,8 @@ class MultiAssocTracker:
                     "box": track.current_box_xywh(),
                     "confidence": float(track.confidence),
                     "cls": int(track.cls),
+                    "iff_cls": int(track.iff.temporal_cls()),
+                    "iff_conf": float(track.iff.confidence()),
                     "age": int(track.age),
                     "hits": int(track.hits),
                     "tracked_frames": int(track.tracked_frames),
@@ -1015,17 +1031,22 @@ class MultiAssocTracker:
             det_hist = _cached_det_hist(bgr_img, det, self.p, det_hist_cache, di)
             if det_hist is None:
                 continue
-            self.candidates.append(
-                _Candidate(
-                    box=np.array(det.as_xywh(), dtype=np.float32),
-                    hist=det_hist,
-                    confidence=float(det.confidence),
-                    cls=int(det.cls),
-                    consecutive_hits=1,
-                    idle_frames=0,
-                    hit_history=[True],
-                )
+            cand = _Candidate(
+                box=np.array(det.as_xywh(), dtype=np.float32),
+                hist=det_hist,
+                confidence=float(det.confidence),
+                cls=int(det.cls),
+                consecutive_hits=1,
+                idle_frames=0,
+                hit_history=[True],
             )
+            cand.iff = IffAccumulator(
+                window=int(getattr(self.p, "iff_temporal_window", 30)),
+                min_obs=int(getattr(self.p, "iff_temporal_min_obs", 5)),
+                enable=bool(getattr(self.p, "iff_temporal_enable", False)),
+            )
+            cand.iff.observe(int(det.cls))
+            self.candidates.append(cand)
 
         self.candidates = [
             cand
@@ -1066,6 +1087,8 @@ class MultiAssocTracker:
 
         cand.confidence = float(det.confidence)
         cand.cls = int(det.cls)
+        if getattr(cand, "iff", None) is not None:
+            cand.iff.observe(cand.cls)
         cand.consecutive_hits += 1
         cand.idle_frames = 0
         cand.hit_history.append(True)
@@ -1137,6 +1160,8 @@ class MultiAssocTracker:
             track.velocity = cand.velocity.copy()
             track.confidence = float(cand.confidence)
             track.cls = int(cand.cls)
+            if getattr(cand, "iff", None) is not None:
+                track.iff.merge(cand.iff)
             track.hits = sum(1 for hit in cand.hit_history if hit)
             track.consecutive_hits = int(cand.consecutive_hits)
             track.tracked_frames = 1

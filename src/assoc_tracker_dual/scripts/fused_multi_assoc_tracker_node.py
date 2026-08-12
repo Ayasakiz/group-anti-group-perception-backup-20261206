@@ -45,6 +45,7 @@ from assoc_tracker_core import (  # noqa: E402
 from background_context import classify_background  # noqa: E402
 from multi_assoc_tracker_core import MultiAssocParams, MultiAssocTracker  # noqa: E402
 from bytetrack_assoc_adapter import MultiAssocTrackerByteTrack  # noqa: E402
+from iff_accumulator import CLS_OURS  # noqa: E402
 
 from embedded_yolo import (  # noqa: E402
     EmbeddedYolo,
@@ -70,8 +71,8 @@ STATE_COLORS = {
     TrackerState.LOST: (0, 0, 255),
 }
 
-IFF_COLOR_OURS = (0, 200, 0)     # 我方: 绿色
-IFF_COLOR_BAJI = (0, 0, 220)    # 敌方: 红色
+IFF_COLOR_OURS = (0, 0, 255)     # 我方: 红色
+IFF_COLOR_BAJI = (0, 255, 0)    # 敌方: 绿色
 IFF_COLOR_DRONE = (128, 128, 128)  # 小框未走IFF: 灰色
 
 TRACK_ID_COLORS: List[Tuple[int, int, int]] = [
@@ -129,6 +130,17 @@ def _iff_color(cls: int) -> Tuple[int, int, int]:
     if 0 <= cls < len(IFF_COLORS):
         return IFF_COLORS[cls]
     return IFF_COLOR_DRONE
+
+
+_IFF_LABELS = ["DRONE", "BAJI", "OURS"]
+
+
+def _iff_label(cls: int, conf: float = 0.0) -> str:
+    """时序 IFF 文字标签，带置信度百分比（低置信度时标 ?）。"""
+    label = _IFF_LABELS[cls] if 0 <= cls < len(_IFF_LABELS) else "?"
+    if conf > 0.0:
+        return "%s(%d%%)" % (label, int(round(conf * 100.0)))
+    return label + "?"
 
 
 class _NoopTargetErrorFrameLocker:
@@ -478,6 +490,10 @@ class MultiAssocTrackerNode:
         self.iff_size = int(rospy.get_param("~iff_size", 128))
         self.iff_enable = self._as_bool(
             rospy.get_param("~iff_enable", False)
+        )
+        # ── 时序 IFF 我方排除 ──
+        self.iff_ours_reject_min_conf = float(
+            rospy.get_param("~iff_ours_reject_min_conf", 0.5)
         )
 
         self.selected_target_id_topic = str(
@@ -1106,12 +1122,21 @@ class MultiAssocTrackerNode:
         self.single_tracker.last_cost = float(getattr(track, "last_cost", float("inf")))
         self.single_tracker.last_step_hit = bool(getattr(track, "last_step_hit", False))
         self.single_tracker.last_inflate = float(getattr(track, "last_inflate", 1.0))
+        # Transfer temporal-IFF history from the multi-target track so the
+        # locked single target keeps its accumulated enemy/friend verdict.
+        track_iff = getattr(track, "iff", None)
+        single_iff = getattr(self.single_tracker, "iff", None)
+        if track_iff is not None and single_iff is not None:
+            single_iff.merge(track_iff)
         return True
 
     def _single_tracker_output_locked(self):
         """Read the single tracker's current frame output in one shot."""
         st = self.single_tracker
         box = st.current_box_xywh()
+        iff = getattr(st, "iff", None)
+        iff_cls = int(iff.temporal_cls()) if iff is not None else 0
+        iff_conf = float(iff.confidence()) if iff is not None else 0.0
         return (
             st.state,
             box,
@@ -1121,6 +1146,8 @@ class MultiAssocTrackerNode:
             bool(st.last_step_hit),
             int(st.missed_streak),
             bool(st.tracking_candidate_pending),
+            iff_cls,
+            iff_conf,
         )
 
     def _try_reseed_single_locked(self) -> Tuple[bool, bool]:
@@ -1136,6 +1163,13 @@ class MultiAssocTrackerNode:
             return False, False
         track = self.tracker.track_by_id(bound_id)
         if track is None or track.state != TrackerState.TRACKING:
+            return True, False
+        if self._is_iff_ours_locked(track):
+            rospy.logwarn_throttle(
+                2.0,
+                "[MultiAssocTracker] operator selected id=%d is ours; rejected",
+                bound_id,
+            )
             return True, False
         if self._seed_single_tracker_from_multitrack_locked(track):
             self.single_tracker_target_id = bound_id
@@ -1190,17 +1224,41 @@ class MultiAssocTrackerNode:
         sky_ratio = sum(history) / float(len(history))
         return sky_ratio >= self.sky_filter_min_sky_ratio
 
+    def _is_iff_ours_locked(self, track) -> bool:
+        """Return True if a track's temporal-IFF verdict is "ours" (我方).
+
+        Only the temporal vote is trusted: when ``iff_conf`` is below
+        ``iff_ours_reject_min_conf`` (temporal IFF disabled or too few
+        observations) the verdict is considered unstable and the track is
+        rejected as well — a fresh/uncertain track is not worth locking.
+
+        Accepts either a track object (with ``.iff``) or a snapshot dict
+        (with ``iff_cls``/``iff_conf`` keys).
+        """
+        if not self.iff_enable:
+            return False
+        min_conf = float(self.iff_ours_reject_min_conf)
+        if isinstance(track, dict):
+            iff_cls = int(track.get("iff_cls", 0))
+            iff_conf = float(track.get("iff_conf", 0.0))
+        else:
+            iff_cls, iff_conf = track.iff.vote()
+        # 不够稳定 (conf < min_conf) → 同样排除; 稳定且判定为 ours → 排除
+        return iff_conf < min_conf or iff_cls == CLS_OURS
+
     def _select_primary_track_locked(self):
         """Pick the best TRACKING multi-target track to seed/output.
 
         Returns the track with the highest (confidence, hits, -id), or None when
-        no TRACKING candidate exists.
+        no TRACKING candidate exists.  Tracks whose temporal-IFF verdict is
+        "ours" (我方) are excluded so the system never locks onto a friendly.
         """
         candidates = [
             track
             for track in self.tracker.tracks
             if track.has_box and track.state == TrackerState.TRACKING
             and self._track_is_sky_locked(track.id)
+            and not self._is_iff_ours_locked(track)
         ]
         if not candidates:
             return None
@@ -1261,11 +1319,20 @@ class MultiAssocTrackerNode:
                 self.single_tracker.step(bgr, detections, image_center)
                 self.reseed_fail_count = 0
                 self.tracks_publish_count = 0
+                # ── 时序 IFF self-check ──
+                if self.iff_enable and self._is_iff_ours_locked(self.single_tracker):
+                    rospy.logwarn_throttle(
+                        2.0,
+                        "[MultiAssocTracker] single tracker locked onto ours (id=%d); resetting",
+                        int(self.single_tracker_target_id),
+                    )
+                    self._reset_single_tracker_locked()
 
             (
                 primary_state, primary_box, primary_conf, lost_frames,
                 primary_match_idx, primary_last_step_hit,
                 primary_missed_streak, primary_switch_pending,
+                primary_iff_cls, primary_iff_conf,
             ) = self._single_tracker_output_locked()
             # If the single tracker fell back to INITIALIZING on its own (LOST
             # timeout -> reset() inside step()), clear the stale bound id so we
@@ -1318,6 +1385,8 @@ class MultiAssocTrackerNode:
                 primary_state,
                 primary_match_idx,
                 primary_id,
+                iff_cls=primary_iff_cls,
+                iff_conf=primary_iff_conf,
             )
         else:
             self._publish_result_image(bgr, detections, snapshot, primary_id, primary_match_idx)
@@ -1396,6 +1465,11 @@ class MultiAssocTrackerNode:
             snapshot = [
                 item for item in snapshot
                 if self._track_is_sky_locked(int(item["id"]))
+            ]
+        if self.iff_enable:
+            snapshot = [
+                item for item in snapshot
+                if not self._is_iff_ours_locked(item)
             ]
         min_age = int(self.multi_target_publish_min_age_frames)
         if min_age > 0 and not any(
@@ -1583,11 +1657,14 @@ class MultiAssocTrackerNode:
         state: TrackerState,
         match_idx: int,
         target_id: int,
+        iff_cls: int = 0,
+        iff_conf: float = 0.0,
     ) -> None:
         if not self._has_result_output():
             return
         self._submit_result_task(
-            ("single_tracking", bgr, detections, box, state, match_idx, target_id)
+            ("single_tracking", bgr, detections, box, state, match_idx,
+             target_id, iff_cls, iff_conf)
         )
 
     def _publish_detection_overlay_image(
@@ -1711,7 +1788,7 @@ class MultiAssocTrackerNode:
 
         mode = task[0]
         if mode == "single_tracking":
-            _, bgr, detections, box, state, match_idx, _target_id = task
+            _, bgr, detections, box, state, match_idx, _target_id, iff_cls, iff_conf = task
             img = bgr.copy()
             for idx, det in enumerate(detections):
                 color = _iff_color(det.cls)
@@ -1738,9 +1815,11 @@ class MultiAssocTrackerNode:
                     2,
                     cv2.LINE_AA,
                 )
+                iff_color = _iff_color(iff_cls)
+                iff_label = _iff_label(iff_cls, iff_conf)
                 cv2.putText(
                     img,
-                    state.name,
+                    "%s %s" % (state.name, iff_label),
                     (int(x), max(0, int(y) - 6)),
                     cv2.FONT_HERSHEY_SIMPLEX,
                     0.5,

@@ -48,6 +48,7 @@ if _HERE not in sys.path:
 from assoc_tracker_core import Detection, TrackerState, compute_hs_hist  # noqa: E402
 from multi_assoc_tracker_core import MultiAssocParams  # noqa: E402
 from bytetrack_tracker import ByteTrackTracker, TrackResult  # noqa: E402
+from iff_accumulator import IffAccumulator  # noqa: E402
 
 
 def _normalize_hist(hist: np.ndarray) -> np.ndarray:
@@ -74,7 +75,7 @@ class _ByteTrackMultiTrack:
         "age", "hits", "consecutive_hits", "tracked_frames",
         "missed_streak", "lost_frames",
         "last_match_idx", "last_cost", "last_step_hit", "last_inflate",
-        "_prev_center", "_bgr",
+        "_prev_center", "_bgr", "iff",
     )
 
     def __init__(self, track_id: int, params: MultiAssocParams) -> None:
@@ -86,6 +87,11 @@ class _ByteTrackMultiTrack:
         self.velocity = np.zeros(2, dtype=np.float32)
         self.confidence = 0.0
         self.cls = 0
+        self.iff = IffAccumulator(
+            window=int(getattr(params, "iff_temporal_window", 30)),
+            min_obs=int(getattr(params, "iff_temporal_min_obs", 5)),
+            enable=bool(getattr(params, "iff_temporal_enable", False)),
+        )
         self.age = 0
         self.hits = 0
         self.consecutive_hits = 0
@@ -138,6 +144,10 @@ class _ByteTrackMultiTrack:
     def hist(self, value):
         self._hist = value
 
+    def iff_summary(self) -> Dict[str, object]:
+        """Return temporal-IFF summary dict (see IffAccumulator.summary)."""
+        return self.iff.summary()
+
     def _coast_box(self) -> None:
         if self.box is None or not self.p.use_velocity:
             return
@@ -173,6 +183,7 @@ class _ByteTrackMultiTrack:
 
         self.confidence = float(result.score)
         self.cls = int(result.class_id) if result.class_id is not None else 0
+        self.iff.observe(self.cls)
         self.state = TrackerState.TRACKING
         self.hits += 1
         self.consecutive_hits += 1
@@ -271,6 +282,8 @@ class MultiAssocTrackerByteTrack:
                 "box": track.current_box_xywh(),
                 "confidence": float(track.confidence),
                 "cls": int(track.cls),
+                "iff_cls": int(track.iff.temporal_cls()),
+                "iff_conf": float(track.iff.confidence()),
                 "age": int(track.age),
                 "hits": int(track.hits),
                 "tracked_frames": int(track.tracked_frames),

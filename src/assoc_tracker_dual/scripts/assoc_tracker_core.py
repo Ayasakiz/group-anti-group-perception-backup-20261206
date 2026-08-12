@@ -28,10 +28,12 @@ from __future__ import annotations
 
 from dataclasses import dataclass, field, fields
 from enum import IntEnum
-from typing import Any, Callable, List, Optional, Sequence, Tuple, TypeVar
+from typing import Any, Callable, Dict, List, Optional, Sequence, Tuple, TypeVar
 
 import cv2
 import numpy as np
+
+from iff_accumulator import IffAccumulator
 
 
 class TrackerState(IntEnum):
@@ -223,6 +225,14 @@ class AssocParams:
     # Motion model (simple constant velocity for gating center prediction) ---
     use_velocity: bool = False
     velocity_lr: float = 0.3        # 速度 EMA 学习率：越大对新位移越敏感
+
+    # Temporal IFF (时序敌我识别) --------------------------------------------
+    # 纯旁路滑窗累积器：在 track.cls 每帧更新后调用 observe()，多数投票输出
+    # 稳定的敌我判定，消除单帧 IFF 抖动。不影响任何匹配/门控/状态机逻辑。
+    # 关闭（默认）时 observe() 是 no-op，vote() 回退到最近一帧的原始 cls。
+    iff_temporal_enable: bool = False
+    iff_temporal_window: int = 30   # 滑窗长度（帧）
+    iff_temporal_min_obs: int = 5   # 达到该观测数才输出非 drone 判定
 
 
 _ParamsT = TypeVar("_ParamsT", bound=AssocParams)
@@ -481,6 +491,12 @@ class AssocTracker:
         self.last_step_hit: bool = False
         # 本次成功关联时使用的 inflate（1.0=严格门命中，>1.0=软重试命中）
         self.last_inflate: float = 1.0
+        # 时序 IFF 累积器（纯旁路）：每帧 cls 更新后 observe()，外部读 iff_summary()。
+        self.iff = IffAccumulator(
+            window=int(getattr(self.p, "iff_temporal_window", 30)),
+            min_obs=int(getattr(self.p, "iff_temporal_min_obs", 5)),
+            enable=bool(getattr(self.p, "iff_temporal_enable", False)),
+        )
 
     # ------------------------------------------------------------------ api
 
@@ -502,10 +518,15 @@ class AssocTracker:
         self._init_hit_history.clear()
         self._clear_lost_candidate()
         self._clear_tracking_candidate()
+        self.iff.reset()
 
     @property
     def has_box(self) -> bool:
         return self.box is not None
+
+    def iff_summary(self) -> Dict[str, object]:
+        """Return temporal-IFF summary dict (see IffAccumulator.summary)."""
+        return self.iff.summary()
 
     @property
     def tracking_candidate_pending(self) -> bool:
@@ -944,6 +965,7 @@ class AssocTracker:
                 self.box = np.array(det.as_xywh(), dtype=np.float32)
                 self.hist = compute_hs_hist(bgr_img, det.as_xywh(), self.p)
                 self.confidence = float(det.confidence)
+                self.iff.observe(int(det.cls))
                 self.consecutive_hits = 1
                 self.init_missed_streak = 0
                 self.last_match_idx = idx
@@ -1363,6 +1385,7 @@ class AssocTracker:
                         self.hist = (self.hist / s).astype(np.float32)
 
         self.confidence = float(det.confidence)
+        self.iff.observe(int(det.cls))
 
     def _coast_box(self) -> None:
         """Advance the box by current velocity estimate (no detection this frame).
