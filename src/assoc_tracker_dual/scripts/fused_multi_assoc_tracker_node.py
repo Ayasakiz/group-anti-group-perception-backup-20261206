@@ -1226,14 +1226,6 @@ class MultiAssocTrackerNode:
 
     def _is_iff_ours_locked(self, track) -> bool:
         """Return True if a track's temporal-IFF verdict is "ours" (我方).
-
-        Only the temporal vote is trusted: when ``iff_conf`` is below
-        ``iff_ours_reject_min_conf`` (temporal IFF disabled or too few
-        observations) the verdict is considered unstable and the track is
-        rejected as well — a fresh/uncertain track is not worth locking.
-
-        Accepts either a track object (with ``.iff``) or a snapshot dict
-        (with ``iff_cls``/``iff_conf`` keys).
         """
         if not self.iff_enable:
             return False
@@ -1243,8 +1235,8 @@ class MultiAssocTrackerNode:
             iff_conf = float(track.get("iff_conf", 0.0))
         else:
             iff_cls, iff_conf = track.iff.vote()
-        # 不够稳定 (conf < min_conf) → 同样排除; 稳定且判定为 ours → 排除
-        return iff_conf < min_conf or iff_cls == CLS_OURS
+        # 稳定且判定为 ours → 排除
+        return iff_conf >= min_conf and iff_cls == CLS_OURS
 
     def _select_primary_track_locked(self):
         """Pick the best TRACKING multi-target track to seed/output.
@@ -1815,11 +1807,12 @@ class MultiAssocTrackerNode:
                     2,
                     cv2.LINE_AA,
                 )
-                iff_color = _iff_color(iff_cls)
-                iff_label = _iff_label(iff_cls, iff_conf)
+                label = state.name
+                if iff_conf > 0.0:
+                    label = "%s %s" % (state.name, _iff_label(iff_cls, iff_conf))
                 cv2.putText(
                     img,
-                    "%s %s" % (state.name, iff_label),
+                    label,
                     (int(x), max(0, int(y) - 6)),
                     cv2.FONT_HERSHEY_SIMPLEX,
                     0.5,
