@@ -8,7 +8,7 @@ from geometry_msgs.msg import Twist
 from std_msgs.msg import Empty
 
 # ================= 配置区域 =================
-SERIAL_PORT = '/dev/ttyUSB0'  # 请确认你的串口号
+SERIAL_PORT = '/dev/ttyTHS1'  # 请确认你的串口号
 BAUD_RATE = 115200
 # ===========================================
 

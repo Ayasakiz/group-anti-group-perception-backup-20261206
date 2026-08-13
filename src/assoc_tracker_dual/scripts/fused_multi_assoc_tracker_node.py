@@ -355,6 +355,16 @@ class MultiAssocTrackerNode:
         self.classes = rospy.get_param("~classes", None)
         self.letterbox_auto = self._as_bool(rospy.get_param("~letterbox_auto", False))
         self._fast_infer = self._as_bool(rospy.get_param("~fast_infer", True))
+
+        self.iff_engine_path = str(
+            rospy.get_param(
+                "~iff_engine_path",
+                "/home/ubuntu/catkin_ws/src/yolov5_ros/iff_mobilenetv3_large_ce_128_fp16_dyn.engine",
+            )
+        )
+        self.iff_size = int(rospy.get_param("~iff_size", 128))
+        self.iff_enable = self._as_bool(rospy.get_param("~iff_enable", False))
+
         if self.detection_enabled:
             self._ensure_model_loaded()
 
@@ -483,14 +493,6 @@ class MultiAssocTrackerNode:
             rospy.get_param("~max_detection_aspect_ratio", 5.0)
         )
 
-        # ── 新版敌我识别 (IFF) — TRT engine 集成到检测器 ──
-        self.iff_engine_path = str(
-            rospy.get_param("~iff_engine_path", "/home/ubuntu/catkin_ws/src/yolov5_ros/iff_mobilenetv3_large_ce_128_fp16_dyn.engine")
-        )
-        self.iff_size = int(rospy.get_param("~iff_size", 128))
-        self.iff_enable = self._as_bool(
-            rospy.get_param("~iff_enable", False)
-        )
         # ── 时序 IFF 我方排除 ──
         self.iff_ours_reject_min_conf = float(
             rospy.get_param("~iff_ours_reject_min_conf", 0.5)

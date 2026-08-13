@@ -511,8 +511,8 @@ class IFFClassifier:
             y2 = min(height, int(d[3]))
             boxes.append((x1, y1, x2, y2))
 
-        if self.device.type == "cuda":
-            torch.cuda.synchronize()
+        #if self.device.type == "cuda":
+        #    torch.cuda.synchronize()
 
         batch = torch.empty(n, 3, self.size, self.size, device=self.device)
         for i, (x1, y1, x2, y2) in enumerate(boxes):
@@ -529,8 +529,8 @@ class IFFClassifier:
             confs = torch.where(preds == 1, prob_ours, 1 - prob_ours)
             results_cpu = torch.stack([confs, preds], dim=1).cpu()
 
-        if self.device.type == "cuda":
-            torch.cuda.synchronize()
+        #if self.device.type == "cuda":
+        #    torch.cuda.synchronize()
 
         results = [(_IFF_LABELS[int(p)], float(c)) for c, p in results_cpu.tolist()]
         return results

@@ -208,7 +208,7 @@ public:
                                                   0.001)),
                                               &GimbalTrackingNode::targetRearmTimerCallback,
                                               this, true, false);
-        aircraft_info_timer_ = nh_.createTimer(ros::Duration(0.1),
+        aircraft_info_timer_ = nh_.createTimer(ros::Duration(0.2),
                                                &GimbalTrackingNode::aircraftInfoTimerCallback, this);
         publishEnabledState();
         publishControlModeState();
@@ -990,6 +990,21 @@ private:
         }
     }
 
+    void updateGeoGuidanceTarget() {
+        if (!is_enabled_ || control_mode_ != ControlMode::HEADING ||
+            !geo_guidance_active_ || serial_fd_ < 0) {
+            return;
+        }
+
+        GimbalProtocol proto;
+        const auto frame = proto.buildGeoGuidance(0x02, target_latitude_deg_,
+                                                   target_longitude_deg_, target_altitude_m_);
+        if (sendFrame(frame, "Failed to update heading geo guidance target (0x3A)")) {
+            ROS_INFO("Heading geo guidance target updated: lat=%.7f lon=%.7f alt=%.1fm",
+                     target_latitude_deg_, target_longitude_deg_, target_altitude_m_);
+        }
+    }
+
     void exitGeoGuidance() {
         if (control_mode_ != ControlMode::HEADING || serial_fd_ < 0) return;
         GimbalProtocol proto;
@@ -1040,7 +1055,9 @@ private:
         target_latitude_deg_ = msg->lat_deg;
         target_longitude_deg_ = msg->lon_deg;
         target_altitude_m_ = msg->alt_m;
-        if (is_enabled_ && control_mode_ == ControlMode::HEADING && !geo_guidance_active_) {
+        if (is_enabled_ && control_mode_ == ControlMode::HEADING && geo_guidance_active_) {
+            updateGeoGuidanceTarget();
+        } else if (is_enabled_ && control_mode_ == ControlMode::HEADING) {
             tryStartGeoGuidance();
         }
     }
