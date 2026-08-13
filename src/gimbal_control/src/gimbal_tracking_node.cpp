@@ -17,6 +17,9 @@
 #include <cstring>
 #include <cmath>
 #include <algorithm>
+#include <cerrno>
+#include <iomanip>
+#include <sstream>
 #include "gimbal_control/gimbal_protocol.h"
 #include "gimbal_control/pid_controller.h"
 
@@ -73,6 +76,10 @@ public:
         nh_.param("point_tracking_start_repeat", point_tracking_start_repeat_, 3);
         nh_.param("point_tracking_start_interval", point_tracking_start_interval_, 0.03);
         nh_.param("point_tracking_rearm_gap", point_tracking_rearm_gap_, 0.20);
+        nh_.param("send_ir_shutter_hold_closed_on_start",
+                  send_ir_shutter_hold_closed_on_start_, false);
+        nh_.param("enable_ir_manual_shutter_topic",
+                  enable_ir_manual_shutter_topic_, false);
         
         // --- [核心修改] 获取脱靶量话题名称 ---
         std::string target_error_topic;
@@ -170,6 +177,13 @@ public:
         control_mode_sub_ = nh_.subscribe(control_mode_topic_, 1, &GimbalTrackingNode::controlModeCallback, this);
         tracking_loop_params_sub_ = nh_.subscribe(tracking_loop_params_topic_, 10, &GimbalTrackingNode::trackingLoopParamsCallback, this);
         heading_pointing_sub_ = nh_.subscribe(heading_pointing_topic_, 10, &GimbalTrackingNode::headingPointingCallback, this);
+        if (enable_ir_manual_shutter_topic_) {
+            nh_.param("ir_manual_shutter_topic", ir_manual_shutter_topic_,
+                      std::string("/control/ir_manual_shutter"));
+            ir_manual_shutter_sub_ = nh_.subscribe(
+                ir_manual_shutter_topic_, 10,
+                &GimbalTrackingNode::irManualShutterCallback, this);
+        }
         if (legacy_target_state_auto_switch_interface_enabled_) {
             auto_switch_sub_ = nh_.subscribe(auto_switch_topic_, 1, &GimbalTrackingNode::autoSwitchCallback, this);
             target_state_sub_ = nh_.subscribe(target_state_topic_, 10, &GimbalTrackingNode::targetStateCallback, this);
@@ -196,6 +210,10 @@ public:
         if (initSerial()) {
             if (initialize_gimbal_) {
                 initializeGimbal();
+            }
+            if (send_ir_shutter_hold_closed_on_start_) {
+                sendSimpleCommand(GimbalProtocol::ControlCmd::SHUTTER_HOLD_CLOSED);
+                ROS_INFO("Sent IR shutter hold-closed command (0x75) on startup.");
             }
             ROS_DEBUG("========== Gimbal PID Tracking Node Initialized ==========");
             ROS_DEBUG("Serial: %s @ %d baud", serial_port_.c_str(), baudrate_);
@@ -266,6 +284,7 @@ private:
     ros::Subscriber auto_switch_sub_;
     ros::Subscriber heading_pointing_sub_;
     ros::Subscriber target_state_sub_;
+    ros::Subscriber ir_manual_shutter_sub_;
     ros::Publisher state_pub_;
     ros::Publisher control_mode_state_pub_;
     ros::Publisher tracking_loop_params_state_pub_;
@@ -287,6 +306,7 @@ private:
     std::string auto_switch_state_topic_;
     std::string heading_pointing_topic_;
     std::string target_state_topic_;
+    std::string ir_manual_shutter_topic_;
     int baudrate_;
     int serial_fd_;
     
@@ -296,6 +316,8 @@ private:
     bool is_enabled_;
     bool initialize_gimbal_;
     bool send_point_tracking_on_start_;
+    bool send_ir_shutter_hold_closed_on_start_;
+    bool enable_ir_manual_shutter_topic_;
     ControlMode control_mode_;
     double manual_yaw_velocity_;
     double manual_pitch_velocity_;
@@ -421,17 +443,56 @@ private:
         tracking_loop_params_state_pub_.publish(msg);
     }
 
-    bool sendFrame(const std::vector<uint8_t>& cmd, const char* error_text) {
+    std::string formatFrameHex(const std::vector<uint8_t>& cmd) const {
+        std::ostringstream oss;
+        oss << std::uppercase << std::hex << std::setfill('0');
+        for (size_t i = 0; i < cmd.size(); ++i) {
+            if (i > 0) {
+                oss << ' ';
+            }
+            oss << "0x" << std::setw(2) << static_cast<int>(cmd[i]);
+        }
+        return oss.str();
+    }
+
+    bool writeFullFrame(const std::vector<uint8_t>& cmd, const char* error_text) {
         if (serial_fd_ < 0) {
             ROS_ERROR_THROTTLE(1.0, "%s: serial port is not open", error_text);
             return false;
         }
-        ssize_t n = write(serial_fd_, cmd.data(), cmd.size());
-        if (n != static_cast<ssize_t>(cmd.size())) {
-            ROS_ERROR("%s", error_text);
-            return false;
+
+        size_t total_written = 0;
+        while (total_written < cmd.size()) {
+            ssize_t n = write(serial_fd_, cmd.data() + total_written, cmd.size() - total_written);
+            if (n < 0) {
+                if (errno == EINTR) {
+                    continue;
+                }
+                ROS_ERROR("%s: wrote %zu/%zu bytes, errno=%d (%s), frame=[%s]",
+                          error_text,
+                          total_written,
+                          cmd.size(),
+                          errno,
+                          std::strerror(errno),
+                          formatFrameHex(cmd).c_str());
+                return false;
+            }
+            if (n == 0) {
+                ROS_ERROR("%s: wrote %zu/%zu bytes, frame=[%s]",
+                          error_text,
+                          total_written,
+                          cmd.size(),
+                          formatFrameHex(cmd).c_str());
+                return false;
+            }
+            total_written += static_cast<size_t>(n);
         }
+
         return true;
+    }
+
+    bool sendFrame(const std::vector<uint8_t>& cmd, const char* error_text) {
+        return writeFullFrame(cmd, error_text);
     }
 
     void sendSimpleCommand(GimbalProtocol::ControlCmd cmd) {
@@ -717,6 +778,16 @@ private:
 
         ROS_DEBUG("Starting point tracking after target/error stabilization delay.");
         startTargetTrackingIfReady(true);
+    }
+
+    void irManualShutterCallback(const std_msgs::Bool::ConstPtr& msg) {
+        if (!msg->data) {
+            return;
+        }
+
+        sendSimpleCommand(GimbalProtocol::ControlCmd::SHUTTER_MANUAL);
+        ROS_INFO("Sent IR manual shutter command (0x74) from topic %s.",
+                 ir_manual_shutter_topic_.c_str());
     }
 
     void trackingLoopParamsCallback(const std_msgs::Int32MultiArray::ConstPtr& msg) {
@@ -1051,7 +1122,6 @@ private:
     void sendGimbalSearch(int16_t yaw_speed, int16_t pitch_speed, uint8_t lost, uint8_t camera) {
         if (serial_fd_ < 0) return;
         
-        
         GimbalProtocol proto;
         //if (camera==1)
         //   camera=5;
@@ -1061,18 +1131,24 @@ private:
         //camera = 2;
         auto cmd = proto.buildGimbalSearch(yaw_speed, pitch_speed, lost, camera);
         
-        ssize_t n = write(serial_fd_, cmd.data(), cmd.size());
+        const bool sent = writeFullFrame(cmd, "Failed to write gimbal tracking error command to serial port");
 
-        // for (uint8_t byte : cmd) {
-        //     printf(" %02X", byte);
-        // }
-        // printf("\n");
-        
-        if (n == static_cast<ssize_t>(cmd.size())) {
-            // ROS_INFO("Sent gimbal search (0x4f): Yaw=%d, Pitch=%d (0.1°/s)",
-            //          yaw_speed, pitch_speed);
+        if (sent) {
+            ROS_INFO("Sent external tracking input (0x4F): target_x=%d, target_y=%d, lost=%u, camera=%u, bytes=%zu, frame=[%s]",
+                     yaw_speed,
+                     pitch_speed,
+                     static_cast<unsigned>(lost),
+                     static_cast<unsigned>(camera),
+                     cmd.size(),
+                     formatFrameHex(cmd).c_str());
         } else {
-            ROS_ERROR("Failed to write to serial port");
+            ROS_ERROR("Failed to write complete external tracking input (0x4F): target_x=%d, target_y=%d, lost=%u, camera=%u, bytes=%zu, frame=[%s]",
+                      yaw_speed,
+                      pitch_speed,
+                      static_cast<unsigned>(lost),
+                      static_cast<unsigned>(camera),
+                      cmd.size(),
+                      formatFrameHex(cmd).c_str());
         }
     }
 

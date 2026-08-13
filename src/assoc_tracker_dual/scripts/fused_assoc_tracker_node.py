@@ -256,6 +256,14 @@ class FusedAssocTrackerNode:
                 or "long" in topic_for_infer
             ) else 0.0
         self.cam_tag = "long" if self.camera_type == 1.0 else "short"
+        target_error_camera_type_param = int(
+            rospy.get_param("~target_error_camera_type", -1)
+        )
+        self.target_error_camera_type = (
+            float(target_error_camera_type_param)
+            if 0 <= target_error_camera_type_param <= 3
+            else self.camera_type
+        )
 
         self.global_enable_topic = rospy.get_param(
             "~detection_enable_topic", topics.control.detection_enable
@@ -792,7 +800,7 @@ class FusedAssocTrackerNode:
         out.x = float(ex)
         out.y = float(ey)
         out.z = float(lost)
-        out.w = self.camera_type
+        out.w = self.target_error_camera_type
         out = self.target_error_frame_locker.apply(
             out,
             route=self.camera_type,

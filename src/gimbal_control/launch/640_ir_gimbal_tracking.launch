@@ -3,7 +3,7 @@
   <!-- 串口参数 -->
   <arg name="serial_port" default="/dev/ttyTHS1" />
   <arg name="baudrate" default="115200" />
-  <arg name="node_output" default="log" />
+  <arg name="node_output" default="screen" />
 
   <!-- 订阅脱靶量话题名 -->
   <arg name="target_error_topic" default="/gimbal/target_error" />
@@ -37,12 +37,17 @@
   <arg name="point_tracking_start_interval" default="0.03" />
   <arg name="point_tracking_rearm_gap" default="0.20" />
 
+  <!-- 红外快门控制：启动时可发送一次0x75保持快门关；动态接口每次收到true发送一次0x74 -->
+  <arg name="send_ir_shutter_hold_closed_on_start" default="false" />
+  <arg name="enable_ir_manual_shutter_topic" default="false" />
+  <arg name="ir_manual_shutter_topic" default="/control/ir_manual_shutter" />
+
   <!-- 跟踪闭环参数(0xB3，脱靶量控制PID) -->
   <arg name="tracking_loop_set_params" default="true" />        <!-- true设置，false读取 -->
   <!-- 红外1使用内部短焦分路；0xB3镜头ID 2为红外1 -->
   <arg name="tracking_loop_short_lens_id" default="2" />        <!-- 0:可见1, 1:可见2, 2:红外1, 3:红外2 -->
   <arg name="tracking_loop_short_p" default="2500" />            <!-- P: 0~10000 -->
-  <arg name="tracking_loop_short_i" default="1000" />              <!-- I: 0~10000 -->
+  <arg name="tracking_loop_short_i" default="1300" />              <!-- I: 0~10000 -->
   <arg name="tracking_loop_short_d" default="0" />              <!-- D: 0~10000 -->
   <arg name="tracking_loop_short_integral_limit" default="100" /><!-- 积分限制: 0~100 -->
   <arg name="tracking_loop_short_output_limit" default="100" />  <!-- 输出限制: 0~100 -->
@@ -118,6 +123,9 @@
     <param name="point_tracking_start_repeat" value="$(arg point_tracking_start_repeat)" />
     <param name="point_tracking_start_interval" value="$(arg point_tracking_start_interval)" />
     <param name="point_tracking_rearm_gap" value="$(arg point_tracking_rearm_gap)" />
+    <param name="send_ir_shutter_hold_closed_on_start" value="$(arg send_ir_shutter_hold_closed_on_start)" />
+    <param name="enable_ir_manual_shutter_topic" value="$(arg enable_ir_manual_shutter_topic)" />
+    <param name="ir_manual_shutter_topic" value="$(arg ir_manual_shutter_topic)" />
     <!-- 微分滤波 -->
     <param name="use_derivative_filter" value="$(arg use_derivative_filter)" />
     <param name="derivative_filter_coeff" value="$(arg derivative_filter_coeff)" />
