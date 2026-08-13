@@ -4,15 +4,8 @@ sleep 4
 
 gnome-terminal  --tab --title="tracker" -- bash -c "roslaunch assoc_tracker_dual assoc_ir_tracker.launch \
 yolo_pkg:=yolov5_ros yolo_weights:=/home/ubuntu/catkin_ws/src/yolov5_ros/yolov5s_best_nwd24_ir_3.3w_640_int8.engine \
-<<<<<<< HEAD
-yolo_infer_w:=640 yolo_infer_h:=640 publish_result_image:=false target_error_width:=640 target_error_height:=512 \
-stream_result_h264:=true result_stream_host:=192.168.1.212; exec bash"
-=======
 yolo_infer_w:=640 yolo_infer_h:=512 publish_result_image:=false target_error_width:=640 target_error_height:=512 \
 stream_result_h264:=true result_stream_host:=192.168.1.211; exec bash"
->>>>>>> 修复红外跟踪问题，添加挡快门功能“
-
-
 #yolov5s_nwd_best_ir_640_3.3w.engine
 #yolov5s_best_nwd24_ir_3.3w_640_int8.engine
 

@@ -3,6 +3,8 @@
 #include <geometry_msgs/Quaternion.h>
 #include <geometry_msgs/Twist.h>
 #include <geometry_msgs/Vector3Stamped.h>
+#include <uav_interfaces/EgoState.h>
+#include <uav_interfaces/TargetState.h>
 #include <std_msgs/Bool.h>
 #include <std_msgs/Empty.h>
 #include <std_msgs/Int32.h>
@@ -51,8 +53,10 @@ public:
                                                control_mode_(ControlMode::TARGET),
                                                manual_yaw_velocity_(0.0),
                                                manual_pitch_velocity_(0.0),
-                                               heading_az_deg_(std::numeric_limits<double>::quiet_NaN()),
-                                               heading_el_deg_(std::numeric_limits<double>::quiet_NaN()),
+                                               aircraft_valid_(false),
+                                               aircraft_lla_valid_(false),
+                                               target_geo_valid_(false),
+                                               geo_guidance_active_(false),
                                                legacy_target_state_auto_switch_interface_enabled_(false),
                                                last_target_state_(std::numeric_limits<int>::min()),
                                                point_tracking_active_(false),
@@ -95,9 +99,10 @@ public:
         nh_.param("tracking_loop_params_state_topic", tracking_loop_params_state_topic_, std::string("/control/gimbal_tracking_loop_params_state"));
         nh_.param("gimbal_auto_switch_topic", auto_switch_topic_, std::string("/control/gimbal_auto_switch"));
         nh_.param("gimbal_auto_switch_state_topic", auto_switch_state_topic_, std::string("/control/gimbal_auto_switch_state"));
-        nh_.param("heading_pointing_topic", heading_pointing_topic_, std::string("/guidance/seeker_pointing"));
-        nh_.param("heading_command_repeat", heading_command_repeat_, 1);
-        nh_.param("heading_min_command_interval", heading_min_command_interval_, 0.02);
+        nh_.param("aircraft_state_topic", aircraft_state_topic_, std::string("/ego/state"));
+        nh_.param("aircraft_lla_topic", aircraft_lla_topic_, std::string("/flight/aircraft_lla_deg_m"));
+        nh_.param("geo_target_topic", geo_target_topic_, std::string("/target/state"));
+        nh_.param("geo_guidance_timeout", geo_guidance_timeout_, 1.0);
         nh_.param("enable_target_state_auto_switch", target_state_auto_switch_enabled_, false);
         nh_.param("manage_target_state_auto_switch_topic",
                   legacy_target_state_auto_switch_interface_enabled_,
@@ -176,7 +181,9 @@ public:
         home_sub_ = nh_.subscribe(home_topic_, 1, &GimbalTrackingNode::homeCallback, this);
         control_mode_sub_ = nh_.subscribe(control_mode_topic_, 1, &GimbalTrackingNode::controlModeCallback, this);
         tracking_loop_params_sub_ = nh_.subscribe(tracking_loop_params_topic_, 10, &GimbalTrackingNode::trackingLoopParamsCallback, this);
-        heading_pointing_sub_ = nh_.subscribe(heading_pointing_topic_, 10, &GimbalTrackingNode::headingPointingCallback, this);
+        aircraft_state_sub_ = nh_.subscribe(aircraft_state_topic_, 10, &GimbalTrackingNode::aircraftStateCallback, this);
+        aircraft_lla_sub_ = nh_.subscribe(aircraft_lla_topic_, 10, &GimbalTrackingNode::aircraftLlaCallback, this);
+        geo_target_sub_ = nh_.subscribe(geo_target_topic_, 10, &GimbalTrackingNode::geoTargetCallback, this);
         if (enable_ir_manual_shutter_topic_) {
             nh_.param("ir_manual_shutter_topic", ir_manual_shutter_topic_,
                       std::string("/control/ir_manual_shutter"));
@@ -201,6 +208,8 @@ public:
                                                   0.001)),
                                               &GimbalTrackingNode::targetRearmTimerCallback,
                                               this, true, false);
+        aircraft_info_timer_ = nh_.createTimer(ros::Duration(0.1),
+                                               &GimbalTrackingNode::aircraftInfoTimerCallback, this);
         publishEnabledState();
         publishControlModeState();
         publishTrackingLoopParamsState();
@@ -239,8 +248,8 @@ public:
                      control_mode_topic_.c_str(),
                      cmd_vel_topic_.c_str(),
                      home_topic_.c_str());
-            ROS_DEBUG("Heading Mode Input: %s (x=az_deg, y=el_deg, z=range_m)",
-                     heading_pointing_topic_.c_str());
+            ROS_DEBUG("Heading geo guidance: ego=%s, aircraft_lla=%s, target=%s",
+                     aircraft_state_topic_.c_str(), aircraft_lla_topic_.c_str(), geo_target_topic_.c_str());
             ROS_DEBUG("Target State Auto Switch: %s (%s, cmd topic: %s, state topic: %s, target state topic: %s, lost=%d -> heading, state>=%d -> target)",
                      target_state_auto_switch_enabled_ ? "ENABLED" : "DISABLED",
                      legacy_target_state_auto_switch_interface_enabled_ ? "local legacy manager" : "managed externally",
@@ -258,6 +267,8 @@ public:
             } else if (control_mode_ == ControlMode::TARGET) {
                 target_mode_entered_time_ = ros::Time::now();
                 restartPointTracking();
+            } else if (control_mode_ == ControlMode::HEADING) {
+                tryStartGeoGuidance();
             }
         } else {
             ROS_ERROR("Failed to open serial port: %s", serial_port_.c_str());
@@ -266,6 +277,7 @@ public:
     
     ~GimbalTrackingNode() {
         if (serial_fd_ >= 0) {
+            exitGeoGuidance();
             sendVelocityStopBurst(3);
             sendStopTracking();
             close(serial_fd_);
@@ -282,7 +294,9 @@ private:
     ros::Subscriber control_mode_sub_;
     ros::Subscriber tracking_loop_params_sub_;
     ros::Subscriber auto_switch_sub_;
-    ros::Subscriber heading_pointing_sub_;
+    ros::Subscriber aircraft_state_sub_;
+    ros::Subscriber aircraft_lla_sub_;
+    ros::Subscriber geo_target_sub_;
     ros::Subscriber target_state_sub_;
     ros::Subscriber ir_manual_shutter_sub_;
     ros::Publisher state_pub_;
@@ -291,6 +305,7 @@ private:
     ros::Publisher auto_switch_state_pub_;
     ros::Timer manual_timer_;
     ros::Timer target_rearm_timer_;
+    ros::Timer aircraft_info_timer_;
     
     std::string serial_port_;
     std::string enable_topic_;
@@ -304,7 +319,9 @@ private:
     std::string tracking_loop_params_state_topic_;
     std::string auto_switch_topic_;
     std::string auto_switch_state_topic_;
-    std::string heading_pointing_topic_;
+    std::string aircraft_state_topic_;
+    std::string aircraft_lla_topic_;
+    std::string geo_target_topic_;
     std::string target_state_topic_;
     std::string ir_manual_shutter_topic_;
     int baudrate_;
@@ -321,11 +338,22 @@ private:
     ControlMode control_mode_;
     double manual_yaw_velocity_;
     double manual_pitch_velocity_;
-    double heading_az_deg_;
-    double heading_el_deg_;
-    int heading_command_repeat_;
-    double heading_min_command_interval_;
-    ros::Time last_heading_command_time_;
+    bool aircraft_valid_;
+    bool aircraft_lla_valid_;
+    bool target_geo_valid_;
+    bool geo_guidance_active_;
+    double aircraft_roll_rad_;
+    double aircraft_pitch_rad_;
+    double aircraft_yaw_rad_;
+    double aircraft_latitude_deg_;
+    double aircraft_longitude_deg_;
+    double aircraft_altitude_m_;
+    double target_latitude_deg_;
+    double target_longitude_deg_;
+    double target_altitude_m_;
+    double geo_guidance_timeout_;
+    ros::Time aircraft_state_stamp_;
+    ros::Time aircraft_lla_stamp_;
     bool target_state_auto_switch_enabled_;
     bool legacy_target_state_auto_switch_interface_enabled_;
     int target_state_lost_value_;
@@ -642,8 +670,11 @@ private:
         pid_yaw_->reset();
         pid_pitch_->reset();
 
-        last_heading_command_time_ = ros::Time();
         //resetPointTrackingState();
+
+        if (control_mode_ == ControlMode::HEADING) {
+            exitGeoGuidance();
+        }
 
         if (mode == ControlMode::KEYBOARD) {
             cancelTargetTrackingRearm();
@@ -661,7 +692,7 @@ private:
         ROS_DEBUG("Gimbal control mode switched to %s", controlModeName(control_mode_));
 
         if (control_mode_ == ControlMode::HEADING) {
-            trySendHeadingCommand(true);
+            tryStartGeoGuidance();
         }  else if (control_mode_ == ControlMode::TARGET) {
             target_mode_entered_time_ = ros::Time::now();
             restartPointTracking();
@@ -669,6 +700,7 @@ private:
     }
 
     void stopMotionAndReset() {
+        exitGeoGuidance();
         pid_yaw_->reset();
         pid_pitch_->reset();
         manual_yaw_velocity_ = 0.0;
@@ -696,6 +728,8 @@ private:
             if (control_mode_ == ControlMode::TARGET) {
                 target_mode_entered_time_ = ros::Time::now();
                 restartPointTracking();
+            } else if (control_mode_ == ControlMode::HEADING) {
+                tryStartGeoGuidance();
             }
         }
         publishEnabledState();
@@ -910,61 +944,105 @@ private:
         }
     }
 
-    bool headingReady() const {
-        return std::isfinite(heading_az_deg_) && std::isfinite(heading_el_deg_);
+    bool validLatitudeLongitude(double latitude, double longitude) const {
+        return std::isfinite(latitude) && std::isfinite(longitude) &&
+               latitude >= -90.0 && latitude <= 90.0 &&
+               longitude >= -180.0 && longitude <= 180.0;
     }
 
-    int16_t angleDegToCommand(double angle_deg) const {
-        const double clamped = clamp(angle_deg * 100.0,
-                                    static_cast<double>(std::numeric_limits<int16_t>::min()),
-                                    static_cast<double>(std::numeric_limits<int16_t>::max()));
-        return static_cast<int16_t>(std::round(clamped));
+    bool recent(const ros::Time& stamp) const {
+        return !stamp.isZero() &&
+               (ros::Time::now() - stamp).toSec() <= std::max(geo_guidance_timeout_, 0.1);
     }
 
-    void trySendHeadingCommand(bool force) {
-        if (control_mode_ != ControlMode::HEADING || !is_enabled_) {
-            return;
-        }
-        if (!headingReady()) {
-            ROS_DEBUG_THROTTLE(2.0, "Heading mode waiting for az/el input.");
-            return;
-        }
+    bool geoGuidanceReady() const {
+        return aircraft_valid_ && aircraft_lla_valid_ && target_geo_valid_ &&
+               recent(aircraft_state_stamp_) && recent(aircraft_lla_stamp_);
+    }
 
-        const ros::Time now = ros::Time::now();
-        if (!force && last_heading_command_time_.isValid() &&
-            (now - last_heading_command_time_).toSec() < heading_min_command_interval_) {
-            return;
-        }
-        last_heading_command_time_ = now;
-
-        const int16_t yaw_cmd = angleDegToCommand(heading_az_deg_);
-        const int16_t pitch_cmd = angleDegToCommand(heading_el_deg_);
+    void sendAircraftInfo() {
         GimbalProtocol proto;
-        auto cmd = proto.buildSpecifyAngle(yaw_cmd, pitch_cmd);
-        const int repeat = std::max(heading_command_repeat_, 1);
-        for (int i = 0; i < repeat; ++i) {
-            sendFrame(cmd, "Failed to send heading angle command");
-            if (i + 1 < repeat) {
-                ros::Duration(0.02).sleep();
-            }
-        }
-        ROS_DEBUG_THROTTLE(1.0, "Sent heading angle (0x26): az=%.2fdeg el=%.2fdeg",
-                          heading_az_deg_, heading_el_deg_);
+        const auto frame = proto.buildAircraftInfo(
+            aircraft_roll_rad_, aircraft_pitch_rad_, aircraft_yaw_rad_,
+            aircraft_latitude_deg_, aircraft_longitude_deg_, aircraft_altitude_m_,
+            ros::Time::now());
+        sendFrame(frame, "Failed to send aircraft information (EB 91)");
     }
 
-    void headingPointingCallback(const geometry_msgs::Vector3Stamped::ConstPtr& msg) {
-        if (control_mode_ != ControlMode::HEADING) {
-            ROS_DEBUG_THROTTLE(2.0, "Ignoring heading pointing while gimbal control mode is %s.",
-                              controlModeName(control_mode_));
+    void tryStartGeoGuidance() {
+        if (!is_enabled_ || control_mode_ != ControlMode::HEADING) return;
+        if (geo_guidance_active_) return;
+        if (!geoGuidanceReady()) {
+            ROS_WARN_THROTTLE(2.0,
+                "Heading geo guidance waiting for valid/recent ego, aircraft LLA and target data.");
             return;
         }
-        if (!std::isfinite(msg->vector.x) || !std::isfinite(msg->vector.y)) {
-            ROS_DEBUG_THROTTLE(2.0, "Ignoring non-finite heading pointing input.");
+
+        sendAircraftInfo();
+        GimbalProtocol proto;
+        const auto frame = proto.buildGeoGuidance(0x02, target_latitude_deg_,
+                                                   target_longitude_deg_, target_altitude_m_);
+        const bool sent = sendFrame(frame, "Failed to start heading geo guidance (0x3A)");
+        geo_guidance_active_ = sent;
+        if (sent) {
+            ROS_INFO("Heading geo guidance started: lat=%.7f lon=%.7f alt=%.1fm",
+                     target_latitude_deg_, target_longitude_deg_, target_altitude_m_);
+        }
+    }
+
+    void exitGeoGuidance() {
+        if (control_mode_ != ControlMode::HEADING || serial_fd_ < 0) return;
+        GimbalProtocol proto;
+        sendFrame(proto.buildGeoGuidance(0x00, 0.0, 0.0, 0.0),
+                  "Failed to exit heading geo guidance (0x3A)");
+        geo_guidance_active_ = false;
+        ROS_DEBUG("Exited heading geo guidance");
+    }
+
+    void aircraftInfoTimerCallback(const ros::TimerEvent&) {
+        if (!is_enabled_ || control_mode_ != ControlMode::HEADING) return;
+        if (!geoGuidanceReady()) {
+            ROS_WARN_THROTTLE(2.0,
+                "Heading geo guidance aircraft input is unavailable; EB 91 transmission paused.");
             return;
         }
-        heading_az_deg_ = msg->vector.x;
-        heading_el_deg_ = msg->vector.y;
-        trySendHeadingCommand(false);
+        sendAircraftInfo();
+        if (!geo_guidance_active_) tryStartGeoGuidance();
+    }
+
+    void aircraftStateCallback(const uav_interfaces::EgoState::ConstPtr& msg) {
+        aircraft_valid_ = msg->valid && std::isfinite(msg->roll_rad) &&
+                          std::isfinite(msg->pitch_rad) && std::isfinite(msg->yaw_rad);
+        if (!aircraft_valid_) return;
+        aircraft_roll_rad_ = msg->roll_rad;
+        aircraft_pitch_rad_ = msg->pitch_rad;
+        aircraft_yaw_rad_ = std::atan2(std::sin(msg->yaw_rad), std::cos(msg->yaw_rad));
+        aircraft_state_stamp_ = ros::Time::now();
+    }
+
+    void aircraftLlaCallback(const geometry_msgs::Vector3Stamped::ConstPtr& msg) {
+        // Existing flight_bridge contract: x=longitude, y=latitude, z=MSL altitude.
+        aircraft_lla_valid_ = validLatitudeLongitude(msg->vector.y, msg->vector.x) &&
+                              std::isfinite(msg->vector.z) && msg->vector.z >= 0.0;
+        if (!aircraft_lla_valid_) return;
+        aircraft_latitude_deg_ = msg->vector.y;
+        aircraft_longitude_deg_ = msg->vector.x;
+        aircraft_altitude_m_ = msg->vector.z;
+        aircraft_lla_stamp_ = ros::Time::now();
+    }
+
+    void geoTargetCallback(const uav_interfaces::TargetState::ConstPtr& msg) {
+        const bool valid = msg->valid && (msg->source == 2 || msg->source == 3) &&
+                           validLatitudeLongitude(msg->lat_deg, msg->lon_deg) &&
+                           std::isfinite(msg->alt_m) && msg->alt_m >= 0.0;
+        if (!valid) return;
+        target_geo_valid_ = true;
+        target_latitude_deg_ = msg->lat_deg;
+        target_longitude_deg_ = msg->lon_deg;
+        target_altitude_m_ = msg->alt_m;
+        if (is_enabled_ && control_mode_ == ControlMode::HEADING && !geo_guidance_active_) {
+            tryStartGeoGuidance();
+        }
     }
 
     

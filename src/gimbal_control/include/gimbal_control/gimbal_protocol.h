@@ -1,9 +1,13 @@
 #ifndef GIMBAL_PROTOCOL_H
 #define GIMBAL_PROTOCOL_H
 
+#include <ros/ros.h>
 #include <cstdint>
 #include <vector>
 #include <cstring>
+#include <ctime>
+#include <cmath>
+#include <algorithm>
 
 /**
  * 云台控制协议 - 二进制格式
@@ -233,6 +237,53 @@ public:
         updateChecksum();
         return getFrame();
     }
+
+    // 数引命令(0x3A): latitude/longitude in 1e-7 degree, altitude in 0.2 m.
+    std::vector<uint8_t> buildGeoGuidance(uint8_t status, double latitude_deg,
+                                          double longitude_deg, double altitude_m) const {
+        std::vector<uint8_t> frame(FRAME_LENGTH, 0);
+        frame[0] = SYNC_BYTE1;
+        frame[1] = SYNC_BYTE2;
+        frame[2] = 0x3A;
+        frame[3] = status;
+        setInt32(frame, 4, scaledSigned(latitude_deg, 1e7));
+        setInt32(frame, 8, scaledSigned(longitude_deg, 1e7));
+        setUint16(frame, 12, scaledUnsigned(altitude_m, 5.0));
+        updateChecksum(frame);
+        return frame;
+    }
+
+    // 载机信息协议1(EB 91), required by the pendant for geo guidance.
+    std::vector<uint8_t> buildAircraftInfo(double roll_rad, double pitch_rad,
+                                            double yaw_rad, double latitude_deg,
+                                            double longitude_deg, double altitude_m,
+                                            const ros::Time& stamp) const {
+        std::vector<uint8_t> frame(32, 0);
+        frame[0] = SYNC_BYTE1;
+        frame[1] = 0x91;
+        static constexpr double RAD_TO_DEG = 57.2957795130823208768;
+        setInt16(frame, 2, scaledSigned(roll_rad * RAD_TO_DEG, 100.0));
+        setInt16(frame, 4, scaledSigned(pitch_rad * RAD_TO_DEG, 100.0));
+        setInt16(frame, 6, scaledSigned(yaw_rad * RAD_TO_DEG, 100.0));
+        setInt32(frame, 8, scaledSigned(latitude_deg, 1e7));
+        setInt32(frame, 12, scaledSigned(longitude_deg, 1e7));
+        setUint16(frame, 16, scaledUnsigned(altitude_m, 5.0));
+        setUint16(frame, 18, 0);
+
+        const ros::Time t = stamp.isZero() ? ros::Time::now() : stamp;
+        const std::time_t seconds = static_cast<std::time_t>(t.sec);
+        std::tm utc{};
+        gmtime_r(&seconds, &utc);
+        frame[20] = static_cast<uint8_t>((utc.tm_year + 1900) - 2000);
+        frame[21] = static_cast<uint8_t>(utc.tm_mon + 1);
+        frame[22] = static_cast<uint8_t>(utc.tm_mday);
+        frame[23] = static_cast<uint8_t>(utc.tm_hour);
+        frame[24] = static_cast<uint8_t>(utc.tm_min);
+        frame[25] = static_cast<uint8_t>(utc.tm_sec);
+        frame[26] = static_cast<uint8_t>(t.nsec / 10000000U);
+        updateChecksum(frame);
+        return frame;
+    }
     
     /**
      * 获取当前帧数据
@@ -279,6 +330,41 @@ private:
             sum += frame_[i];
         }
         frame_[FRAME_LENGTH - 1] = sum & 0xFF;
+    }
+
+    static int64_t scaledSigned(double value, double scale) {
+        if (!std::isfinite(value)) return 0;
+        const double scaled = std::round(value * scale);
+        return static_cast<int64_t>(std::max<double>(-2147483648.0,
+            std::min<double>(2147483647.0, scaled)));
+    }
+
+    static uint16_t scaledUnsigned(double value, double scale) {
+        if (!std::isfinite(value) || value <= 0.0) return 0;
+        return static_cast<uint16_t>(std::max<double>(0.0,
+            std::min<double>(65535.0, std::round(value * scale))));
+    }
+
+    static void setInt16(std::vector<uint8_t>& frame, int offset, int64_t value) {
+        const int16_t v = static_cast<int16_t>(std::max<int64_t>(-32768, std::min<int64_t>(32767, value)));
+        frame[offset] = static_cast<uint8_t>(v & 0xff);
+        frame[offset + 1] = static_cast<uint8_t>((v >> 8) & 0xff);
+    }
+
+    static void setInt32(std::vector<uint8_t>& frame, int offset, int64_t value) {
+        const int32_t v = static_cast<int32_t>(value);
+        for (int i = 0; i < 4; ++i) frame[offset + i] = static_cast<uint8_t>((v >> (8 * i)) & 0xff);
+    }
+
+    static void setUint16(std::vector<uint8_t>& frame, int offset, uint16_t value) {
+        frame[offset] = static_cast<uint8_t>(value & 0xff);
+        frame[offset + 1] = static_cast<uint8_t>((value >> 8) & 0xff);
+    }
+
+    static void updateChecksum(std::vector<uint8_t>& frame) {
+        uint8_t sum = 0;
+        for (size_t i = 0; i + 1 < frame.size(); ++i) sum += frame[i];
+        frame.back() = sum;
     }
 };
 

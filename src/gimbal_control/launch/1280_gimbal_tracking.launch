@@ -19,9 +19,10 @@
   <arg name="tracking_loop_params_state_topic" default="/control/gimbal_tracking_loop_params_state" />
   <arg name="gimbal_auto_switch_topic" default="/control/gimbal_auto_switch" />
   <arg name="gimbal_auto_switch_state_topic" default="/control/gimbal_auto_switch_state" />
-  <arg name="heading_pointing_topic" default="/guidance/seeker_pointing" />
-  <arg name="heading_command_repeat" default="1" />
-  <arg name="heading_min_command_interval" default="0.02" />
+  <arg name="aircraft_state_topic" default="/ego/state" />
+  <arg name="aircraft_lla_topic" default="/flight/aircraft_lla_deg_m" />
+  <arg name="geo_target_topic" default="/target/state" />
+  <arg name="geo_guidance_timeout" default="1.0" />
   <arg name="enable_target_state_auto_switch" default="false" />
   <arg name="target_state_topic" default="/control/target_state" />
   <arg name="target_state_lost_value" default="0" />
@@ -102,9 +103,10 @@
     <param name="tracking_loop_params_state_topic" value="$(arg tracking_loop_params_state_topic)" />
     <param name="gimbal_auto_switch_topic" value="$(arg gimbal_auto_switch_topic)" />
     <param name="gimbal_auto_switch_state_topic" value="$(arg gimbal_auto_switch_state_topic)" />
-    <param name="heading_pointing_topic" value="$(arg heading_pointing_topic)" />
-    <param name="heading_command_repeat" value="$(arg heading_command_repeat)" />
-    <param name="heading_min_command_interval" value="$(arg heading_min_command_interval)" />
+    <param name="aircraft_state_topic" value="$(arg aircraft_state_topic)" />
+    <param name="aircraft_lla_topic" value="$(arg aircraft_lla_topic)" />
+    <param name="geo_target_topic" value="$(arg geo_target_topic)" />
+    <param name="geo_guidance_timeout" value="$(arg geo_guidance_timeout)" />
     <param name="enable_target_state_auto_switch" value="$(arg enable_target_state_auto_switch)" />
     <param name="target_state_topic" value="$(arg target_state_topic)" />
     <param name="target_state_lost_value" value="$(arg target_state_lost_value)" />

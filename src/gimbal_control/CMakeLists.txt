@@ -5,11 +5,12 @@ find_package(catkin REQUIRED COMPONENTS
   roscpp
   geometry_msgs
   std_msgs
+  uav_interfaces
 )
 
 catkin_package(
   INCLUDE_DIRS include
-  CATKIN_DEPENDS roscpp geometry_msgs std_msgs
+  CATKIN_DEPENDS roscpp geometry_msgs std_msgs uav_interfaces
 )
 
 include_directories(

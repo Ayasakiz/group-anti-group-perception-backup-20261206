@@ -13,7 +13,12 @@ Stable inputs from hardware or upstream systems:
 - `/flight/dframe_angles`: line-of-sight or frame angular-rate feedback.
 - `/flight/frame_angles_p`: frame-angle feedback. `/flight/frame_angles` is a
   legacy alias only.
-- `/guidance/seeker_pointing`: heading/seeker pointing command.
+- `/ego/state`: aircraft attitude for gimbal heading geo guidance.
+- `/flight/aircraft_lla_deg_m`: aircraft longitude, latitude, and altitude for
+  gimbal heading geo guidance (`Vector3Stamped`: x=longitude, y=latitude,
+  z=MSL altitude).
+- `/target/state`: target longitude, latitude, and altitude for gimbal heading
+  geo guidance.
 
 Stable control and status topics:
 
