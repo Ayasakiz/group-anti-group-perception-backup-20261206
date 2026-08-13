@@ -315,6 +315,9 @@ class CameraManager:
         self.final_target_error_topic = rospy.get_param(
             '~final_target_error_topic', topics.gimbal.target_error
         )
+        self.final_target_error_camera_type = int(
+            rospy.get_param('~final_target_error_camera_type', -1)
+        )
         self.gimbal_home_topic = rospy.get_param(
             '~gimbal_home_topic', topics.gimbal.home
         )
@@ -363,6 +366,7 @@ class CameraManager:
         self.last_home_cmd_ts = rospy.Time(0)
         self.last_published_active_route = None
         self.last_forwarded_target_error_state = {0: None, 1: None}
+
         self.target_state = TARGET_LOST
         self.target_tracking_count = 0
         self.target_lock_count = 0
@@ -459,6 +463,16 @@ class CameraManager:
         rospy.Timer(rospy.Duration(0.033), self.loop)
 
     # ── 工具函数 ──────────────────────────────────────────────────────────────
+
+    def final_target_error_msg(self, msg):
+        out = msg
+        if 0 <= self.final_target_error_camera_type <= 3:
+            out = Quaternion()
+            out.x = float(msg.x)
+            out.y = float(msg.y)
+            out.z = float(msg.z)
+            out.w = float(self.final_target_error_camera_type)
+        return out
 
     def route_enable_for_state(self):
         if self.camera_mode == 'short':
@@ -1028,7 +1042,7 @@ class CameraManager:
             if previous_state == 1:
                 return
             self.reset_target_error_frame_lock()
-            self.pub_final_error.publish(msg)
+            self.pub_final_error.publish(self.final_target_error_msg(msg))
             return
 
         if target_error_state != 0 and not self.forward_nontracking_target_error:
@@ -1039,7 +1053,7 @@ class CameraManager:
             route=route,
             tracking_enabled=self.tracking_enabled,
         )
-        self.pub_final_error.publish(out)
+        self.pub_final_error.publish(self.final_target_error_msg(out))
 
     # ── 主循环 ────────────────────────────────────────────────────────────────
 
