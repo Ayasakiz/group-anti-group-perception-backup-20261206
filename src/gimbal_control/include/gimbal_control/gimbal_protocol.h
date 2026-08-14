@@ -71,6 +71,7 @@ public:
         FOCUS_POS = 0x5D,              // 对焦位置
         SHUTTER_MANUAL = 0x74,         // 红外手动挡快门
         SHUTTER_HOLD_CLOSED = 0x75,    // 红外保持快门关（防灼伤）
+        SAVE_FLASH = 0xA0,             // 保存FLASH参数
         FRAME_ZERO_OFFSET = 0xB2,      // 设置/读取框架角零位偏差
         TRACKING_LOOP_PARAMS = 0xB3,   // 设置/读取跟踪闭环参数
         EXTERNAL_TRACKING_INPUT = 0x4F // 外部跟踪模块输入
@@ -149,6 +150,20 @@ public:
         setParamU16(9, d);
         frame_[11] = integral_limit;
         frame_[12] = output_limit;
+        updateChecksum();
+        return getFrame();
+    }
+
+    std::vector<uint8_t> buildFrameZeroOffset(int16_t roll_offset,
+                                              int16_t pitch_offset,
+                                              int16_t yaw_offset,
+                                              uint8_t set_flags) {
+        clearParams();
+        frame_[2] = static_cast<uint8_t>(ControlCmd::FRAME_ZERO_OFFSET);
+        setParam16(3, roll_offset);
+        setParam16(5, pitch_offset);
+        setParam16(7, yaw_offset);
+        frame_[9] = set_flags;
         updateChecksum();
         return getFrame();
     }
