@@ -1027,6 +1027,26 @@ private:
         return tcdrain(serial_fd_) == 0;
     }
 
+    bool saveGimbalParametersToFlash() {
+        if (serial_fd_ < 0) {
+            return false;
+        }
+
+        GimbalProtocol protocol;
+        const std::vector<uint8_t> command =
+            protocol.buildSimpleCommand(GimbalProtocol::ControlCmd::SAVE_FLASH);
+        if (!writeFullFrame(command, "Failed to write save FLASH command (0xA0)")) {
+            return false;
+        }
+        if (tcdrain(serial_fd_) != 0) {
+            ROS_ERROR("Failed to drain save FLASH command (0xA0): errno=%d (%s)",
+                      errno, std::strerror(errno));
+            return false;
+        }
+        ROS_INFO("Saved frame zero offsets to gimbal FLASH (0xA0)");
+        return true;
+    }
+
     bool readTelemetryFrameAngles(FrameZeroOffsetFeedback& angles,
                                   double timeout_seconds) {
         std::vector<uint8_t> buffer;
@@ -1218,7 +1238,11 @@ private:
                 feedback.yaw = yaw_raw;
                 feedback.set_flags = 0x06;
                 cacheFrameZeroOffsets(feedback);
-                publishFrameZeroOffsetResponse(request_id, true, feedback);
+                const bool flash_saved = saveGimbalParametersToFlash();
+                if (!flash_saved) {
+                    ROS_ERROR("Frame zero offsets were applied but could not be saved to FLASH");
+                }
+                publishFrameZeroOffsetResponse(request_id, flash_saved, feedback);
                 return;
             }
             publishFrameZeroOffsetResponse(request_id, false, feedback);
@@ -1246,7 +1270,11 @@ private:
         } else {
             ROS_ERROR("Timed out reading back frame zero offsets (0xB2)");
         }
-        publishFrameZeroOffsetResponse(request_id, values_match, feedback);
+        const bool flash_saved = values_match && saveGimbalParametersToFlash();
+        if (values_match && !flash_saved) {
+            ROS_ERROR("Frame zero offsets were applied but could not be saved to FLASH");
+        }
+        publishFrameZeroOffsetResponse(request_id, values_match && flash_saved, feedback);
     }
 
     void cmdVelCallback(const geometry_msgs::Twist::ConstPtr& msg) {

@@ -160,10 +160,10 @@ def set_pitch_yaw_offsets(client, pitch, yaw, timeout):
 
     print_offsets("设置后回读", response)
     if not response["success"]:
-        print("FAIL：吊舱回读值与设置值不一致，或没有收到有效反馈。", file=sys.stderr)
+        print("FAIL：零位设置未确认，或 FLASH 参数保存失败。", file=sys.stderr)
         return False
 
-    print("PASS：俯仰和偏航设置成功，横滚未修改。")
+    print("PASS：俯仰和偏航设置成功，横滚未修改，参数已保存到 FLASH。")
     return True
 
 

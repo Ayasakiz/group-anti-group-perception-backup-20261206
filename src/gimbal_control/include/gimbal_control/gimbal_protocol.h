@@ -71,6 +71,7 @@ public:
         FOCUS_POS = 0x5D,              // 对焦位置
         SHUTTER_MANUAL = 0x74,         // 红外手动挡快门
         SHUTTER_HOLD_CLOSED = 0x75,    // 红外保持快门关（防灼伤）
+        SAVE_FLASH = 0xA0,             // 保存FLASH参数
         FRAME_ZERO_OFFSET = 0xB2,      // 设置/读取框架角零位偏差
         TRACKING_LOOP_PARAMS = 0xB3,   // 设置/读取跟踪闭环参数
         EXTERNAL_TRACKING_INPUT = 0x4F // 外部跟踪模块输入
