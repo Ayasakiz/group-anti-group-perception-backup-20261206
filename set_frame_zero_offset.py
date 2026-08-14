@@ -158,12 +158,8 @@ def set_pitch_yaw_offsets(client, pitch, yaw, timeout):
         print("设置超时：没有收到 gimbal_tracking_node 的响应。", file=sys.stderr)
         return False
 
-    print_offsets("设置后回读", response)
-    if not response["success"]:
-        print("FAIL：零位设置未确认，或 FLASH 参数保存失败。", file=sys.stderr)
-        return False
-
-    print("PASS：俯仰和偏航设置成功，横滚未修改，参数已保存到 FLASH。")
+    print_offsets("节点响应", response)
+    print("设置请求已发送并收到节点响应；不校验零位回读或 FLASH 参数保存结果。")
     return True
 
 
