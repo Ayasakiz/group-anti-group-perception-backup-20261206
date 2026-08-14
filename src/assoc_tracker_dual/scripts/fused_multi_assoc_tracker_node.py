@@ -740,6 +740,8 @@ class MultiAssocTrackerNode:
 
         self.frame_count = 0
         self.last_stat_time = time.time()
+        self._infer_times = []
+        self._proc_times = []
         rospy.on_shutdown(self._on_shutdown)
         self._publish_state()
         self._publish_video_recording_state()
@@ -985,15 +987,21 @@ class MultiAssocTrackerNode:
             if not self._ensure_model_loaded():
                 self._publish_passthrough_image(bgr)
                 return
+            _it0 = time.perf_counter()
             try:
                 det = self.model.infer(bgr)
             except Exception as exc:
                 rospy.logerr_throttle(2.0, "[FusedMultiAssocTracker] inference failed: %s", exc)
                 return
+            _infer_ms = (time.perf_counter() - _it0) * 1000.0
             detections = self._detections_to_assoc(det, bgr.shape[:2])
 
         if tracker_enabled and effective_detection:
+            _pt0 = time.perf_counter()
             self._process_frame(bgr, detections)
+            _proc_ms = (time.perf_counter() - _pt0) * 1000.0
+            self._infer_times.append(_infer_ms)
+            self._proc_times.append(_proc_ms)
         elif effective_detection:
             self._publish_detection_overlay_image(bgr, detections)
         elif need_visual:
@@ -1388,20 +1396,21 @@ class MultiAssocTrackerNode:
         self.frame_count += 1
         now = time.time()
         if now - self.last_stat_time >= 2.0:
+            import numpy as _np
+            _vi = _np.array(self._infer_times) if self._infer_times else _np.array([0.0])
+            _vp = _np.array(self._proc_times) if self._proc_times else _np.array([0.0])
             fps = self.frame_count / max(1e-6, now - self.last_stat_time)
             total, tracking, initializing, lost = self.tracker.counts()
-            rospy.loginfo_throttle(
-                2.0,
-                "[MultiAssocTracker] tracks=%d tracking=%d init=%d lost=%d primary=%d state=%s det=%d fps=%.1f",
-                total,
-                tracking,
-                initializing,
-                lost,
-                primary_id,
-                primary_state.name,
-                len(detections),
-                fps,
+            rospy.loginfo(
+                "[MultiAssocTracker] tracks=%d tracking=%d init=%d lost=%d primary=%d state=%s det=%d fps=%.1f | "
+                "infer avg=%.1f p99=%.1f | proc avg=%.1f p99=%.1f | n=%d",
+                total, tracking, initializing, lost,
+                primary_id, primary_state.name, len(detections), fps,
+                _vi.mean(), _np.percentile(_vi, 99),
+                _vp.mean(), _np.percentile(_vp, 99), len(_vi),
             )
+            self._infer_times = []
+            self._proc_times = []
             self.frame_count = 0
             self.last_stat_time = now
 

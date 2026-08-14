@@ -480,10 +480,15 @@ class IFFClassifier:
     def __init__(self, engine_path, device, size=128):
         self.device = device
         self.size = size
+        # normalize for raw [0,255] input: out = x/255 * (1/std) + (-mean/std)
         scale = torch.tensor([1.0 / s for s in _IFF_STD], device=device)
         bias = torch.tensor([-m / s for m, s in zip(_IFF_MEAN, _IFF_STD)], device=device)
         self._norm_scale = scale.view(1, 3, 1, 1)
         self._norm_bias = bias.view(1, 3, 1, 1)
+        # normalize for [0,1] input (reuse YOLO preprocessed tensor):
+        # out = x * (1/std) + (-mean/std)
+        self._norm_scale_01 = scale.view(1, 3, 1, 1)
+        self._norm_bias_01 = bias.view(1, 3, 1, 1)
 
         if device.type == "cuda" and os.path.exists(engine_path):
             self.model = TRTEngine(engine_path, device)
@@ -499,41 +504,39 @@ class IFFClassifier:
             rospy.loginfo("[IFF] backend=TorchScript  weights=%s  size=%d", jit_path, size)
 
     def classify(self, frame_gpu, det_np, width, height):
-        """返回 (iff_results, pre_ms, inf_ms)。"""
+        """GPU crop + resize, 复用 YOLO 已上传的帧 tensor。
+
+        frame_gpu: (3,H,W) float32 [0,1] RGB, on device (YOLO _preprocess 产物)
+        det_np: (N,6+) 检测数组, 用 [:,0:4] 做框
+        返回 (preds_np, confs_np): 0=baji,1=ours; float32 confs
+        """
         n = len(det_np)
         if n == 0:
-            return [], 0.0, 0.0
-        boxes = []
-        for d in det_np:
-            x1 = max(0, int(d[0]))
-            y1 = max(0, int(d[1]))
-            x2 = min(width, int(d[2]))
-            y2 = min(height, int(d[3]))
-            boxes.append((x1, y1, x2, y2))
-
-        #if self.device.type == "cuda":
-        #    torch.cuda.synchronize()
-
-        batch = torch.empty(n, 3, self.size, self.size, device=self.device)
-        for i, (x1, y1, x2, y2) in enumerate(boxes):
-            c = frame_gpu[:, y1:y2, x1:x2].unsqueeze(0)
+            return np.empty(0, dtype=np.int64), np.empty(0, dtype=np.float32)
+        sz = self.size
+        batch = torch.empty(n, 3, sz, sz, device=self.device)
+        boxes = det_np[:, :4].astype(np.int32)
+        x1 = np.clip(boxes[:, 0], 0, width)
+        y1 = np.clip(boxes[:, 1], 0, height)
+        x2 = np.clip(boxes[:, 2], 0, width)
+        y2 = np.clip(boxes[:, 3], 0, height)
+        x1, y1 = np.minimum(x1, x2 - 1), np.minimum(y1, y2 - 1)
+        for i in range(n):
+            c = frame_gpu[:, y1[i]:y2[i], x1[i]:x2[i]].unsqueeze(0)
             batch[i:i + 1] = F.interpolate(
-                c, size=(self.size, self.size), mode="bilinear", align_corners=False)
-        batch = batch.mul_(self._norm_scale).add_(self._norm_bias)
+                c, size=(sz, sz), mode="bilinear", align_corners=False)
+        batch = batch.mul_(self._norm_scale_01).add_(self._norm_bias_01)
 
         with torch.no_grad():
             out = self.model.infer(batch) if self.use_trt else self.model(batch)
-            probs = torch.softmax(out, 1)
-            prob_ours = probs[:, 0]
-            preds = (prob_ours > IFF_THR).long()  # 0=baji(<=thr), 1=ours(>thr)
-            confs = torch.where(preds == 1, prob_ours, 1 - prob_ours)
-            results_cpu = torch.stack([confs, preds], dim=1).cpu()
-
-        #if self.device.type == "cuda":
-        #    torch.cuda.synchronize()
-
-        results = [(_IFF_LABELS[int(p)], float(c)) for c, p in results_cpu.tolist()]
-        return results
+        out_np = out.cpu().numpy()
+        mx = out_np.max(axis=1, keepdims=True)
+        ex = np.exp(out_np - mx)
+        probs = ex / ex.sum(axis=1, keepdims=True)
+        prob_ours = probs[:, 0]
+        preds = (prob_ours > IFF_THR).astype(np.int64)
+        confs = np.where(preds == 1, prob_ours, 1 - prob_ours).astype(np.float32)
+        return preds, confs
 
 
 class FastYoloInfer:
@@ -563,6 +566,7 @@ class FastYoloInfer:
         self.names = self.model.names
         self.stride = int(self.model.stride)
         self._iff = None
+        self._iff_frame = 0
         if iff_engine:
             try:
                 self._iff = IFFClassifier(iff_engine, device, iff_size)
@@ -611,9 +615,8 @@ class FastYoloInfer:
 
         if h0 == ih and w0 == iw:
             im = torch.from_numpy(im0).to(self.device, non_blocking=True)
-            im = im.permute(2, 0, 1).unsqueeze(0)[:, [2, 1, 0], :, :].contiguous()
-            im = im.half() if self.half else im.float()
-            im /= 255.0
+            im = im.permute(2, 0, 1).unsqueeze(0)[:, [2, 1, 0], :, :]
+            im = im.half() if self.half else im.float().div_(255.0)
             return im, 1.0, 0.0, 0.0
 
         r = min(ih / h0, iw / w0, 1.0)
@@ -630,69 +633,85 @@ class FastYoloInfer:
         return im, r, dw / 2.0, dh / 2.0
 
     def _fast_nms(self, pred):
-        """GPU NMS: conf filter -> decode -> torchvision.ops.nms."""
-        from utils.general import xywh2xyxy  # deferred: requires yolov5 on sys.path
-        x = pred[0]
-        x = x[x[:, 4] > self.conf_thres]
+        """CPU NMS: single D2H + numpy decode + torchvision NMS.
+
+        Moving conf-filter and decode to CPU eliminates ~7 small GPU
+        kernel launches whose scheduling jitter caused p99 spikes.
+        Only the final NMS uses torchvision.ops.nms (1 kernel).
+        """
+        x = pred[0].cpu().numpy()
+        mask = x[:, 4] > self.conf_thres
+        x = x[mask]
         if x.shape[0] == 0:
-            return torch.zeros((0, 6), device=x.device)
+            return np.zeros((0, 6), dtype=np.float32)
         x[:, 5:] *= x[:, 4:5]
-        box = xywh2xyxy(x[:, :4])
-        conf, j = x[:, 5:].max(1, keepdim=True)
-        x = torch.cat((box, conf, j.float()), 1)
-        x = x[conf.view(-1) > self.conf_thres]
-        if x.shape[0] == 0:
-            return torch.zeros((0, 6), device=pred.device)
-        i = torchvision.ops.nms(x[:, :4], x[:, 4], self.iou_thres)
+        box = np.empty_like(x[:, :4])
+        box[:, 0] = x[:, 0] - x[:, 2] / 2
+        box[:, 1] = x[:, 1] - x[:, 3] / 2
+        box[:, 2] = x[:, 0] + x[:, 2] / 2
+        box[:, 3] = x[:, 1] + x[:, 3] / 2
+        conf = x[:, 5:].max(axis=1).astype(np.float32)
+        j = x[:, 5:].argmax(axis=1).astype(np.float32)
+        mask2 = conf > self.conf_thres
+        box = box[mask2]
+        conf = conf[mask2]
+        j = j[mask2]
+        if len(box) == 0:
+            return np.zeros((0, 6), dtype=np.float32)
+        result = np.column_stack([box, conf, j])
+        i = torchvision.ops.nms(
+            torch.from_numpy(np.ascontiguousarray(result[:, :4])),
+            torch.from_numpy(np.ascontiguousarray(result[:, 4])),
+            self.iou_thres)
         if i.shape[0] > self.max_det:
             i = i[:self.max_det]
-        return x[i]
+        return result[i.numpy()]
 
     def infer(self, bgr):
         """Run inference. Returns (n,6) numpy array [x1,y1,x2,y2,conf,cls].
 
-        When IFF is enabled, the original frame is uploaded to GPU once
-        (async H2D) at the start; the CPU letterbox in _preprocess overlaps
-        with that transfer, and IFF reuses the already-resident tensor
-        instead of uploading a second copy.
+        YOLO _preprocess uploads the frame to GPU once; IFF reuses that
+        tensor for GPU crop, eliminating the second H2D upload.
         """
         h0, w0 = bgr.shape[:2]
-        frame_gpu = None
-        if self._iff is not None:
-            frame_gpu = torch.from_numpy(bgr).to(self.device, non_blocking=True) \
-                .permute(2, 0, 1).flip(0).float().div_(255.0)
         im, gain, pad_x, pad_y = self._preprocess(bgr)
         pred = self.model(im, augment=False, visualize=False)
-        det = self._fast_nms(pred)
+        det = self._fast_nms(pred)  # CPU numpy array
         if det.shape[0] == 0:
             return np.zeros((0, 6), dtype=np.float32)
+        # Scale boxes back to original image coordinates (on CPU)
         if gain != 1.0 or pad_x or pad_y:
-            det = det.clone()
             det[:, [0, 2]] -= pad_x
             det[:, [1, 3]] -= pad_y
             det[:, :4] /= gain
-            det[:, 0].clamp_(0, w0)
-            det[:, 1].clamp_(0, h0)
-            det[:, 2].clamp_(0, w0)
-            det[:, 3].clamp_(0, h0)
-        det = det.cpu().numpy()
+            det[:, 0] = np.clip(det[:, 0], 0, w0)
+            det[:, 1] = np.clip(det[:, 1], 0, h0)
+            det[:, 2] = np.clip(det[:, 2], 0, w0)
+            det[:, 3] = np.clip(det[:, 3], 0, h0)
+        # im: (1,3,H,W) float32 [0,1] RGB — reuse for IFF GPU crop
+        frame_gpu = im[0] if self._iff is not None else None
         return self._run_iff(frame_gpu, det, h0, w0)
 
     def _run_iff(self, frame_gpu, det, h0, w0):
         """如果 IFF 已启用, 对检测框做敌我分类, 合并到 cls。
 
-        frame_gpu 由 infer() 提前上传, 避免重复 H2D。
+        隔帧执行 (skip-frame): 奇数帧做 IFF 分类, 偶数帧跳过, cls 保持 0。
+        跳过的帧在 IffAccumulator 中不参与计数, 自然实现降频。
+        复用 YOLO _preprocess 已上传的 GPU tensor 做 crop, 零额外 H2D。
         """
         if self._iff is None or len(det) == 0:
             return det
         if frame_gpu is None:
-            raise RuntimeError("_run_iff called without frame_gpu but IFF is active")
+            return det
+        self._iff_frame += 1
+        if self._iff_frame % 2 == 0:
+            return det
         areas = (det[:, 2] - det[:, 0]) * (det[:, 3] - det[:, 1])
         mask = areas >= _IFF_SKIP_AREA
         det = det.copy()
         if mask.any():
             large = det[mask]
-            results = self._iff.classify(frame_gpu, large, w0, h0)
-            for idx, iff_r in zip(np.where(mask)[0], results):
-                det[idx, 5] = 2.0 if iff_r[0] == "ours" else 1.0
+            preds, _ = self._iff.classify(frame_gpu, large, w0, h0)
+            indices = np.where(mask)[0]
+            det[indices, 5] = np.where(preds == 1, 2.0, 1.0)
         return det

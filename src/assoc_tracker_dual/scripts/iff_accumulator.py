@@ -1,27 +1,19 @@
 #!/usr/bin/env python3
-"""Temporal IFF accumulator.
+"""Temporal IFF accumulator (counter-based, skip-frame friendly).
 
-Sliding-window majority-vote accumulator that smooths the per-frame IFF
-classification (drone / baji / ours) stored in ``Detection.cls``.
+Replaces the original deque-based sliding window with a lightweight O(1)
+counter.  Only ``ours`` observations are tracked; ``baji`` observations are
+implicitly the remainder.  Frames where IFF was skipped (cls == 0, i.e.
+``CLS_DRONE``) are **not** counted — they simply don't participate, so the
+accumulator works naturally with skip-frame IFF.
 
-It is a pure side-channel: tracks call :meth:`observe` right after they update
-``self.cls`` from the matched detection; the existing tracking / gating /
-state-machine logic is never touched. ``iff_temporal_enable`` defaults to
-``False`` so the accumulator stays dormant unless explicitly turned on.
-
-All access happens on the single image-callback thread under the tracker lock,
-so no internal locking is needed — that keeps per-frame overhead to a deque
-append + a small dict count.
-
-Three IFF classes (mirrors the node's color scheme):
-
-* 0 = drone  (small box, IFF skipped, grey)
+cls values:
+* 0 = drone  (IFF skipped / small box — not counted)
 * 1 = baji   (敌方, red)
 * 2 = ours   (我方, green)
 """
 from __future__ import annotations
 
-from collections import deque
 from typing import Dict, Optional
 
 
@@ -33,24 +25,21 @@ _IFF_LABELS = {CLS_DRONE: "drone", CLS_BAJI: "baji", CLS_OURS: "ours"}
 
 
 class IffAccumulator:
-    """Sliding-window temporal IFF accumulator (dependency-free).
+    """O(1) counter-based temporal IFF accumulator.
 
-    Parameters mirror ``AssocParams.iff_temporal_*`` and are captured at
-    construction so each track owns an independent accumulator.
+    Tracks counts of *valid* IFF observations (cls != 0) within a sliding
+    window using exponential decay rather than a deque, giving O(1) memory
+    and computation regardless of window size.
 
-    * ``window`` — number of recent frames kept in the vote deque.
-    * ``min_obs`` — minimum observations before emitting a non-drone verdict;
-      below this the vote is ``CLS_DRONE`` with ``confidence = 0`` so a fresh
-      track does not flash red/green on the first frame.
-    * ``enable`` — master switch; when ``False``, :meth:`observe` is a no-op
-      and :meth:`vote` / :meth:`summary` return the last raw observation (i.e.
-      identical to the legacy single-frame behavior).
-
-    No internal locking: every caller (track observe/vote/merge/reset) runs on
-    the single image-callback thread under the tracker lock.
+    * ``window`` — effective window size in frames (controls decay rate).
+    * ``min_obs`` — minimum valid observations before emitting a verdict.
+    * ``enable`` — master switch.
     """
 
-    __slots__ = ("_window", "_min_obs", "_enable", "_labels", "_last")
+    __slots__ = (
+        "_window", "_min_obs", "_enable",
+        "_ours", "_baji", "_total", "_last",
+    )
 
     def __init__(
         self,
@@ -61,7 +50,9 @@ class IffAccumulator:
         self._window = max(1, int(window))
         self._min_obs = max(1, int(min_obs))
         self._enable = bool(enable)
-        self._labels: deque = deque(maxlen=self._window)
+        self._ours = 0.0
+        self._baji = 0.0
+        self._total = 0
         self._last: int = CLS_DRONE
 
     # -- configuration -----------------------------------------------------
@@ -72,12 +63,8 @@ class IffAccumulator:
         min_obs: Optional[int] = None,
         enable: Optional[bool] = None,
     ) -> None:
-        """Update tunables in-place; resizing the deque preserves recent data."""
         if window is not None:
-            w = max(1, int(window))
-            if w != self._window:
-                self._window = w
-                self._labels = deque(self._labels, maxlen=w)
+            self._window = max(1, int(window))
         if min_obs is not None:
             self._min_obs = max(1, int(min_obs))
         if enable is not None:
@@ -92,52 +79,58 @@ class IffAccumulator:
     def observe(self, cls: int) -> None:
         """Record one frame's IFF verdict.
 
-        Always safe to call; a no-op when ``enable`` is ``False``. The raw
-        label is still cached as ``_last`` so :meth:`vote` can fall back to
-        single-frame behavior when temporal mode is off.
+       cls == 0 (drone/skipped) is recorded as ``_last`` but does **not**
+       participate in the vote, so skip-frame IFF works naturally: skipped
+       frames simply don't push any signal into the accumulator.
         """
         cls = int(cls)
-        self._last = cls
-        if self._enable:
-            self._labels.append(cls)
+        if cls != CLS_DRONE:
+            self._last = cls
+        if not self._enable:
+            return
+        # Decay existing counts (exponential sliding window)
+        decay = 1.0 - 1.0 / self._window
+        self._ours *= decay
+        self._baji *= decay
+        if cls == CLS_OURS:
+            self._ours += 1.0
+        elif cls == CLS_BAJI:
+            self._baji += 1.0
+        # cls == CLS_DRONE: not counted, just decayed
+        self._total = int(self._ours + self._baji)
 
     # -- query -------------------------------------------------------------
 
     def vote(self) -> tuple:
         """Return ``(temporal_cls, confidence)``.
 
-        ``confidence`` is the share of the winning class inside the window,
-        in ``[0, 1]``. When temporal mode is disabled or too few observations
-        have been collected, returns ``(self._last, 0.0)`` so callers can
-        transparently fall back to the legacy single-frame verdict.
+        confidence = share of winning class among valid observations.
+        Returns ``(self._last, 0.0)`` when disabled or too few observations.
         """
-        if not self._enable or len(self._labels) < self._min_obs:
+        if not self._enable or self._total < self._min_obs:
             return self._last, 0.0
-        counts = self._counts()
-        best_cls = max(counts, key=lambda c: (counts[c], c))
-        confidence = counts[best_cls] / float(sum(counts.values()))
-        return best_cls, float(confidence)
+        valid = self._ours + self._baji
+        if valid < 1e-6:
+            return self._last, 0.0
+        if self._ours >= self._baji:
+            return CLS_OURS, float(self._ours / valid)
+        return CLS_BAJI, float(self._baji / valid)
 
     def temporal_cls(self) -> int:
-        """Convenience: just the smoothed class id."""
         return self.vote()[0]
 
     def confidence(self) -> float:
-        """Convenience: just the winning-class share."""
         return self.vote()[1]
 
     def summary(self) -> Dict[str, object]:
-        """Full snapshot for debugging / publishing.
-
-        Keys: ``temporal_cls``, ``temporal_label``, ``confidence``,
-        ``count``, ``window``, ``counts`` (``{cls: n}``),
-        ``raw_last`` (last observed raw label), ``enabled``.
-        """
-        counts = self._counts()
-        total = sum(counts.values())
-        if self._enable and total >= self._min_obs:
-            best_cls = max(counts, key=lambda c: (counts[c], c))
-            confidence = counts[best_cls] / float(total)
+        valid = self._ours + self._baji
+        if self._enable and self._total >= self._min_obs and valid >= 1e-6:
+            if self._ours >= self._baji:
+                best_cls = CLS_OURS
+                confidence = float(self._ours / valid)
+            else:
+                best_cls = CLS_BAJI
+                confidence = float(self._baji / valid)
         else:
             best_cls = self._last
             confidence = 0.0
@@ -145,9 +138,9 @@ class IffAccumulator:
             "temporal_cls": int(best_cls),
             "temporal_label": _IFF_LABELS.get(int(best_cls), "unknown"),
             "confidence": float(confidence),
-            "count": int(total),
+            "count": int(self._total),
             "window": int(self._window),
-            "counts": {int(k): int(v) for k, v in counts.items()},
+            "counts": {CLS_DRONE: 0, CLS_BAJI: int(round(self._baji)), CLS_OURS: int(round(self._ours))},
             "raw_last": int(self._last),
             "enabled": bool(self._enable),
         }
@@ -155,25 +148,18 @@ class IffAccumulator:
     # -- lifecycle ---------------------------------------------------------
 
     def reset(self) -> None:
-        """Clear all history (used when a track is reset / re-initialized)."""
-        self._labels.clear()
+        self._ours = 0.0
+        self._baji = 0.0
+        self._total = 0
         self._last = CLS_DRONE
 
     def merge(self, other: "IffAccumulator") -> None:
-        """Adopt ``other``'s history (used on track promotion / single-seed)."""
         if other is None:
             return
-        other_labels = list(other._labels)
-        self._labels = deque(other_labels, maxlen=self._window)
+        self._ours = other._ours
+        self._baji = other._baji
+        self._total = other._total
         self._last = other._last
-
-    # -- internals ---------------------------------------------------------
-
-    def _counts(self) -> Dict[int, int]:
-        counts: Dict[int, int] = {}
-        for label in self._labels:
-            counts[label] = counts.get(label, 0) + 1
-        return counts
 
 
 __all__ = ["IffAccumulator", "CLS_DRONE", "CLS_BAJI", "CLS_OURS"]
