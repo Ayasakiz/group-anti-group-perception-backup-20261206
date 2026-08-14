@@ -152,6 +152,20 @@ public:
         updateChecksum();
         return getFrame();
     }
+
+    std::vector<uint8_t> buildFrameZeroOffset(int16_t roll_offset,
+                                              int16_t pitch_offset,
+                                              int16_t yaw_offset,
+                                              uint8_t set_flags) {
+        clearParams();
+        frame_[2] = static_cast<uint8_t>(ControlCmd::FRAME_ZERO_OFFSET);
+        setParam16(3, roll_offset);
+        setParam16(5, pitch_offset);
+        setParam16(7, yaw_offset);
+        frame_[9] = set_flags;
+        updateChecksum();
+        return getFrame();
+    }
     
     /**
      * 构建云台搜索命令 (速度控制)

@@ -9,11 +9,14 @@
 #include <std_msgs/Empty.h>
 #include <std_msgs/Int32.h>
 #include <std_msgs/Int32MultiArray.h>
+#include <std_msgs/Float64MultiArray.h>
 #include <std_msgs/String.h>
+#include <chrono>
 #include <cctype>
 #include <cstdint>
 #include <limits>
 #include <fcntl.h>
+#include <poll.h>
 #include <termios.h>
 #include <unistd.h>
 #include <cstring>
@@ -97,6 +100,10 @@ public:
         nh_.param("control_mode_state_topic", control_mode_state_topic_, std::string("/control/gimbal_control_mode_state"));
         nh_.param("tracking_loop_params_topic", tracking_loop_params_topic_, std::string("/control/gimbal_tracking_loop_params"));
         nh_.param("tracking_loop_params_state_topic", tracking_loop_params_state_topic_, std::string("/control/gimbal_tracking_loop_params_state"));
+        nh_.param("frame_zero_offset_request_topic", frame_zero_offset_request_topic_,
+                  std::string("/control/gimbal_frame_zero_offset_request"));
+        nh_.param("frame_zero_offset_response_topic", frame_zero_offset_response_topic_,
+                  std::string("/control/gimbal_frame_zero_offset_response"));
         nh_.param("gimbal_auto_switch_topic", auto_switch_topic_, std::string("/control/gimbal_auto_switch"));
         nh_.param("gimbal_auto_switch_state_topic", auto_switch_state_topic_, std::string("/control/gimbal_auto_switch_state"));
         nh_.param("aircraft_state_topic", aircraft_state_topic_, std::string("/ego/state"));
@@ -181,6 +188,8 @@ public:
         home_sub_ = nh_.subscribe(home_topic_, 1, &GimbalTrackingNode::homeCallback, this);
         control_mode_sub_ = nh_.subscribe(control_mode_topic_, 1, &GimbalTrackingNode::controlModeCallback, this);
         tracking_loop_params_sub_ = nh_.subscribe(tracking_loop_params_topic_, 10, &GimbalTrackingNode::trackingLoopParamsCallback, this);
+        frame_zero_offset_sub_ = nh_.subscribe(frame_zero_offset_request_topic_, 1,
+                                               &GimbalTrackingNode::frameZeroOffsetCallback, this);
         aircraft_state_sub_ = nh_.subscribe(aircraft_state_topic_, 10, &GimbalTrackingNode::aircraftStateCallback, this);
         aircraft_lla_sub_ = nh_.subscribe(aircraft_lla_topic_, 10, &GimbalTrackingNode::aircraftLlaCallback, this);
         geo_target_sub_ = nh_.subscribe(geo_target_topic_, 10, &GimbalTrackingNode::geoTargetCallback, this);
@@ -198,6 +207,8 @@ public:
         state_pub_ = nh_.advertise<std_msgs::Bool>(state_topic_, 1, true);
         control_mode_state_pub_ = nh_.advertise<std_msgs::String>(control_mode_state_topic_, 1, true);
         tracking_loop_params_state_pub_ = nh_.advertise<std_msgs::Int32MultiArray>(tracking_loop_params_state_topic_, 1, true);
+        frame_zero_offset_response_pub_ = nh_.advertise<std_msgs::Float64MultiArray>(
+            frame_zero_offset_response_topic_, 1, false);
         if (legacy_target_state_auto_switch_interface_enabled_) {
             auto_switch_state_pub_ = nh_.advertise<std_msgs::Bool>(auto_switch_state_topic_, 1, true);
         }
@@ -208,8 +219,6 @@ public:
                                                   0.001)),
                                               &GimbalTrackingNode::targetRearmTimerCallback,
                                               this, true, false);
-        aircraft_info_timer_ = nh_.createTimer(ros::Duration(0.2),
-                                               &GimbalTrackingNode::aircraftInfoTimerCallback, this);
         publishEnabledState();
         publishControlModeState();
         publishTrackingLoopParamsState();
@@ -267,8 +276,6 @@ public:
             } else if (control_mode_ == ControlMode::TARGET) {
                 target_mode_entered_time_ = ros::Time::now();
                 restartPointTracking();
-            } else if (control_mode_ == ControlMode::HEADING) {
-                tryStartGeoGuidance();
             }
         } else {
             ROS_ERROR("Failed to open serial port: %s", serial_port_.c_str());
@@ -293,6 +300,7 @@ private:
     ros::Subscriber home_sub_;
     ros::Subscriber control_mode_sub_;
     ros::Subscriber tracking_loop_params_sub_;
+    ros::Subscriber frame_zero_offset_sub_;
     ros::Subscriber auto_switch_sub_;
     ros::Subscriber aircraft_state_sub_;
     ros::Subscriber aircraft_lla_sub_;
@@ -302,10 +310,10 @@ private:
     ros::Publisher state_pub_;
     ros::Publisher control_mode_state_pub_;
     ros::Publisher tracking_loop_params_state_pub_;
+    ros::Publisher frame_zero_offset_response_pub_;
     ros::Publisher auto_switch_state_pub_;
     ros::Timer manual_timer_;
     ros::Timer target_rearm_timer_;
-    ros::Timer aircraft_info_timer_;
     
     std::string serial_port_;
     std::string enable_topic_;
@@ -317,6 +325,8 @@ private:
     std::string control_mode_state_topic_;
     std::string tracking_loop_params_topic_;
     std::string tracking_loop_params_state_topic_;
+    std::string frame_zero_offset_request_topic_;
+    std::string frame_zero_offset_response_topic_;
     std::string auto_switch_topic_;
     std::string auto_switch_state_topic_;
     std::string aircraft_state_topic_;
@@ -326,6 +336,10 @@ private:
     std::string ir_manual_shutter_topic_;
     int baudrate_;
     int serial_fd_;
+    bool frame_zero_offset_cache_valid_ = false;
+    int16_t cached_frame_zero_roll_ = 0;
+    int16_t cached_frame_zero_pitch_ = 0;
+    int16_t cached_frame_zero_yaw_ = 0;
     
     double deadband_;
     bool invert_x_;
@@ -691,9 +705,7 @@ private:
         publishControlModeState();
         ROS_DEBUG("Gimbal control mode switched to %s", controlModeName(control_mode_));
 
-        if (control_mode_ == ControlMode::HEADING) {
-            tryStartGeoGuidance();
-        }  else if (control_mode_ == ControlMode::TARGET) {
+        if (control_mode_ == ControlMode::TARGET) {
             target_mode_entered_time_ = ros::Time::now();
             restartPointTracking();
         }
@@ -728,8 +740,6 @@ private:
             if (control_mode_ == ControlMode::TARGET) {
                 target_mode_entered_time_ = ros::Time::now();
                 restartPointTracking();
-            } else if (control_mode_ == ControlMode::HEADING) {
-                tryStartGeoGuidance();
             }
         }
         publishEnabledState();
@@ -865,6 +875,378 @@ private:
         }
 
         publishTrackingLoopParamsState();
+    }
+
+    struct FrameZeroOffsetFeedback {
+        uint8_t set_flags = 0;
+        int16_t roll = 0;
+        int16_t pitch = 0;
+        int16_t yaw = 0;
+    };
+
+    static int16_t readInt16LittleEndian(const uint8_t* data) {
+        int value = static_cast<int>(data[0]) |
+                    (static_cast<int>(data[1]) << 8);
+        if (value >= 0x8000) {
+            value -= 0x10000;
+        }
+        return static_cast<int16_t>(value);
+    }
+
+    bool readFrameZeroOffsetFeedback(FrameZeroOffsetFeedback& feedback,
+                                     double timeout_seconds) {
+        std::vector<uint8_t> buffer;
+        buffer.reserve(512);
+        std::vector<uint8_t> raw_received;
+        raw_received.reserve(256);
+        const auto deadline = std::chrono::steady_clock::now() +
+                              std::chrono::milliseconds(
+                                  static_cast<int>(std::max(0.01, timeout_seconds) * 1000.0));
+
+        while (std::chrono::steady_clock::now() < deadline) {
+            const auto remaining = std::chrono::duration_cast<std::chrono::milliseconds>(
+                deadline - std::chrono::steady_clock::now()).count();
+            struct pollfd descriptor;
+            descriptor.fd = serial_fd_;
+            descriptor.events = POLLIN;
+            descriptor.revents = 0;
+
+            const int poll_result = poll(&descriptor, 1,
+                                         static_cast<int>(std::max<int64_t>(1, remaining)));
+            if (poll_result < 0) {
+                if (errno == EINTR) {
+                    continue;
+                }
+                ROS_ERROR("Failed while polling gimbal serial feedback: errno=%d (%s)",
+                          errno, std::strerror(errno));
+                return false;
+            }
+            if (poll_result == 0) {
+                continue;
+            }
+            if ((descriptor.revents & (POLLERR | POLLHUP | POLLNVAL)) != 0) {
+                ROS_ERROR("Gimbal serial feedback poll error: revents=0x%x", descriptor.revents);
+                return false;
+            }
+            if ((descriptor.revents & POLLIN) == 0) {
+                continue;
+            }
+
+            uint8_t chunk[256];
+            const ssize_t count = read(serial_fd_, chunk, sizeof(chunk));
+            if (count < 0) {
+                if (errno == EINTR || errno == EAGAIN) {
+                    continue;
+                }
+                ROS_ERROR("Failed to read gimbal serial feedback: errno=%d (%s)",
+                          errno, std::strerror(errno));
+                return false;
+            }
+            if (count == 0) {
+                continue;
+            }
+
+            buffer.insert(buffer.end(), chunk, chunk + count);
+            const size_t remaining_log_capacity = 256 - raw_received.size();
+            const size_t log_count = std::min<size_t>(remaining_log_capacity,
+                                                       static_cast<size_t>(count));
+            raw_received.insert(raw_received.end(), chunk, chunk + log_count);
+            for (size_t offset = 0; offset + 12 <= buffer.size(); ++offset) {
+                if (buffer[offset] == 0xEE && buffer[offset + 1] == 0x19 &&
+                    buffer[offset + 2] == 0xB2 && buffer[offset + 3] == 0x07) {
+                    uint8_t sum = 0;
+                    for (size_t index = 0; index < 11; ++index) {
+                        sum = static_cast<uint8_t>(sum + buffer[offset + index]);
+                    }
+                    if (sum == buffer[offset + 11]) {
+                        feedback.set_flags = buffer[offset + 4];
+                        feedback.roll = readInt16LittleEndian(&buffer[offset + 5]);
+                        feedback.pitch = readInt16LittleEndian(&buffer[offset + 7]);
+                        feedback.yaw = readInt16LittleEndian(&buffer[offset + 9]);
+                        return true;
+                    }
+                }
+
+                if (offset + 16 <= buffer.size() &&
+                    buffer[offset] == 0xEB && buffer[offset + 1] == 0x90 &&
+                    buffer[offset + 2] == 0xB2) {
+                    uint8_t sum = 0;
+                    for (size_t index = 0; index < 15; ++index) {
+                        sum = static_cast<uint8_t>(sum + buffer[offset + index]);
+                    }
+                    if (sum == buffer[offset + 15]) {
+                        feedback.roll = readInt16LittleEndian(&buffer[offset + 3]);
+                        feedback.pitch = readInt16LittleEndian(&buffer[offset + 5]);
+                        feedback.yaw = readInt16LittleEndian(&buffer[offset + 7]);
+                        feedback.set_flags = buffer[offset + 9];
+                        return true;
+                    }
+                }
+            }
+
+            if (buffer.size() > 512) {
+                buffer.erase(buffer.begin(), buffer.end() - 11);
+            }
+        }
+
+        if (raw_received.empty()) {
+            ROS_WARN("No serial bytes received while waiting for frame zero offset feedback");
+        }
+        // 已确认当前吊舱固件只持续输出 EE16 遥测、不返回 0xB2 反馈，
+        // 不再打印超长的原始串口字节，后续使用遥测差值完成设置验证。
+        return false;
+    }
+
+    bool transactFrameZeroOffset(const std::vector<uint8_t>& command,
+                                 FrameZeroOffsetFeedback& feedback) {
+        if (serial_fd_ < 0) {
+            return false;
+        }
+        if (tcflush(serial_fd_, TCIFLUSH) != 0) {
+            ROS_WARN("Failed to flush gimbal serial input before 0xB2: errno=%d (%s)",
+                     errno, std::strerror(errno));
+        }
+        if (!writeFullFrame(command, "Failed to write frame zero offset command (0xB2)")) {
+            return false;
+        }
+        tcdrain(serial_fd_);
+        return readFrameZeroOffsetFeedback(feedback, 1.0);
+    }
+
+    bool sendFrameZeroOffsetWithoutFeedback(const std::vector<uint8_t>& command) {
+        if (serial_fd_ < 0) {
+            return false;
+        }
+        if (tcflush(serial_fd_, TCIFLUSH) != 0) {
+            ROS_WARN("Failed to flush gimbal serial input before telemetry verification: errno=%d (%s)",
+                     errno, std::strerror(errno));
+        }
+        if (!writeFullFrame(command, "Failed to write frame zero offset command (0xB2)")) {
+            return false;
+        }
+        return tcdrain(serial_fd_) == 0;
+    }
+
+    bool readTelemetryFrameAngles(FrameZeroOffsetFeedback& angles,
+                                  double timeout_seconds) {
+        std::vector<uint8_t> buffer;
+        buffer.reserve(128);
+        const auto deadline = std::chrono::steady_clock::now() +
+                              std::chrono::milliseconds(
+                                  static_cast<int>(std::max(0.01, timeout_seconds) * 1000.0));
+
+        while (std::chrono::steady_clock::now() < deadline) {
+            const auto remaining = std::chrono::duration_cast<std::chrono::milliseconds>(
+                deadline - std::chrono::steady_clock::now()).count();
+            struct pollfd descriptor;
+            descriptor.fd = serial_fd_;
+            descriptor.events = POLLIN;
+            descriptor.revents = 0;
+            const int poll_result = poll(&descriptor, 1,
+                                         static_cast<int>(std::max<int64_t>(1, remaining)));
+            if (poll_result < 0) {
+                if (errno == EINTR) {
+                    continue;
+                }
+                return false;
+            }
+            if (poll_result == 0) {
+                continue;
+            }
+            if ((descriptor.revents & (POLLERR | POLLHUP | POLLNVAL)) != 0) {
+                return false;
+            }
+
+            uint8_t chunk[128];
+            const ssize_t count = read(serial_fd_, chunk, sizeof(chunk));
+            if (count <= 0) {
+                if (count < 0 && (errno == EINTR || errno == EAGAIN)) {
+                    continue;
+                }
+                return false;
+            }
+            buffer.insert(buffer.end(), chunk, chunk + count);
+
+            for (size_t offset = 0; offset + 32 <= buffer.size(); ++offset) {
+                if (buffer[offset] != 0xEE || buffer[offset + 1] != 0x16) {
+                    continue;
+                }
+                uint8_t sum = 0;
+                for (size_t index = 0; index < 31; ++index) {
+                    sum = static_cast<uint8_t>(sum + buffer[offset + index]);
+                }
+                if (sum != buffer[offset + 31]) {
+                    continue;
+                }
+
+                angles.roll = readInt16LittleEndian(&buffer[offset + 10]);
+                angles.pitch = readInt16LittleEndian(&buffer[offset + 12]);
+                angles.yaw = readInt16LittleEndian(&buffer[offset + 14]);
+                return true;
+            }
+
+            if (buffer.size() > 128) {
+                buffer.erase(buffer.begin(), buffer.end() - 31);
+            }
+        }
+        return false;
+    }
+
+    static int normalizedAngleDelta(int16_t after, int16_t before) {
+        int delta = static_cast<int>(after) - static_cast<int>(before);
+        while (delta > 18000) delta -= 36000;
+        while (delta < -18000) delta += 36000;
+        return delta;
+    }
+
+    bool verifyFrameZeroOffsetUsingTelemetry(int16_t pitch_raw, int16_t yaw_raw) {
+        GimbalProtocol protocol;
+        FrameZeroOffsetFeedback zero_angles;
+        FrameZeroOffsetFeedback requested_angles;
+
+        if (!sendFrameZeroOffsetWithoutFeedback(
+                protocol.buildFrameZeroOffset(0, 0, 0, 0x06)) ||
+            !readTelemetryFrameAngles(zero_angles, 0.5)) {
+            ROS_ERROR("Failed to establish zero-offset telemetry baseline");
+            return false;
+        }
+
+        if (!sendFrameZeroOffsetWithoutFeedback(
+                protocol.buildFrameZeroOffset(0, pitch_raw, yaw_raw, 0x06)) ||
+            !readTelemetryFrameAngles(requested_angles, 0.5)) {
+            ROS_ERROR("Failed to read telemetry after applying requested frame zero offsets");
+            return false;
+        }
+
+        const int pitch_delta = normalizedAngleDelta(requested_angles.pitch, zero_angles.pitch);
+        const int yaw_delta = normalizedAngleDelta(requested_angles.yaw, zero_angles.yaw);
+        const int tolerance = 50;
+        const bool subtractive_match =
+            std::abs(pitch_delta + static_cast<int>(pitch_raw)) <= tolerance &&
+            std::abs(yaw_delta + static_cast<int>(yaw_raw)) <= tolerance;
+        const bool additive_match =
+            std::abs(pitch_delta - static_cast<int>(pitch_raw)) <= tolerance &&
+            std::abs(yaw_delta - static_cast<int>(yaw_raw)) <= tolerance;
+
+        ROS_INFO("0xB2 telemetry verification: requested pitch=%.2f yaw=%.2f, observed delta pitch=%.2f yaw=%.2f",
+                 static_cast<double>(pitch_raw) / 100.0,
+                 static_cast<double>(yaw_raw) / 100.0,
+                 static_cast<double>(pitch_delta) / 100.0,
+                 static_cast<double>(yaw_delta) / 100.0);
+        return subtractive_match || additive_match;
+    }
+
+    void cacheFrameZeroOffsets(const FrameZeroOffsetFeedback& feedback) {
+        cached_frame_zero_roll_ = feedback.roll;
+        cached_frame_zero_pitch_ = feedback.pitch;
+        cached_frame_zero_yaw_ = feedback.yaw;
+        frame_zero_offset_cache_valid_ = true;
+    }
+
+    void publishFrameZeroOffsetResponse(double request_id, bool success,
+                                        const FrameZeroOffsetFeedback& feedback) {
+        std_msgs::Float64MultiArray response;
+        response.data.reserve(5);
+        response.data.push_back(request_id);
+        response.data.push_back(success ? 1.0 : 0.0);
+        response.data.push_back(static_cast<double>(feedback.roll) / 100.0);
+        response.data.push_back(static_cast<double>(feedback.pitch) / 100.0);
+        response.data.push_back(static_cast<double>(feedback.yaw) / 100.0);
+        frame_zero_offset_response_pub_.publish(response);
+    }
+
+    void frameZeroOffsetCallback(const std_msgs::Float64MultiArray::ConstPtr& msg) {
+        const double request_id = msg->data.empty() ? 0.0 : msg->data[0];
+        FrameZeroOffsetFeedback feedback;
+        if (msg->data.size() < 2 || !std::isfinite(request_id)) {
+            ROS_ERROR("Invalid frame zero offset request: expected request_id and operation");
+            publishFrameZeroOffsetResponse(request_id, false, feedback);
+            return;
+        }
+
+        const int operation = static_cast<int>(std::llround(msg->data[1]));
+        GimbalProtocol protocol;
+        if (operation == 0) {
+            bool success = transactFrameZeroOffset(
+                protocol.buildFrameZeroOffset(0, 0, 0, 0x00), feedback);
+            if (success) {
+                cacheFrameZeroOffsets(feedback);
+            } else if (frame_zero_offset_cache_valid_) {
+                feedback.roll = cached_frame_zero_roll_;
+                feedback.pitch = cached_frame_zero_pitch_;
+                feedback.yaw = cached_frame_zero_yaw_;
+                success = true;
+                ROS_WARN("Gimbal firmware returned no 0xB2 read feedback; using offsets cached by this node");
+            }
+            if (!success) {
+                ROS_ERROR("Timed out reading frame zero offsets (0xB2)");
+            }
+            publishFrameZeroOffsetResponse(request_id, success, feedback);
+            return;
+        }
+
+        if (operation != 1 || msg->data.size() < 4 ||
+            !std::isfinite(msg->data[2]) || !std::isfinite(msg->data[3])) {
+            ROS_ERROR("Invalid frame zero offset set request");
+            publishFrameZeroOffsetResponse(request_id, false, feedback);
+            return;
+        }
+
+        const double pitch_degrees = msg->data[2];
+        const double yaw_degrees = msg->data[3];
+        const long pitch_raw_long = std::lround(pitch_degrees * 100.0);
+        const long yaw_raw_long = std::lround(yaw_degrees * 100.0);
+        if (pitch_raw_long < -32768 || pitch_raw_long > 32767 ||
+            yaw_raw_long < -32768 || yaw_raw_long > 32767) {
+            ROS_ERROR("Frame zero offset is outside int16 range: pitch=%.3f, yaw=%.3f",
+                      pitch_degrees, yaw_degrees);
+            publishFrameZeroOffsetResponse(request_id, false, feedback);
+            return;
+        }
+
+        const int16_t pitch_raw = static_cast<int16_t>(pitch_raw_long);
+        const int16_t yaw_raw = static_cast<int16_t>(yaw_raw_long);
+        FrameZeroOffsetFeedback set_feedback;
+        const bool set_acknowledged = transactFrameZeroOffset(
+            protocol.buildFrameZeroOffset(0, pitch_raw, yaw_raw, 0x06), set_feedback);
+        if (!set_acknowledged) {
+            ROS_WARN("No valid set feedback for frame zero offsets; verifying via EE16 telemetry shift");
+            const bool telemetry_verified = verifyFrameZeroOffsetUsingTelemetry(pitch_raw, yaw_raw);
+            if (telemetry_verified) {
+                feedback.roll = cached_frame_zero_roll_;
+                feedback.pitch = pitch_raw;
+                feedback.yaw = yaw_raw;
+                feedback.set_flags = 0x06;
+                cacheFrameZeroOffsets(feedback);
+                publishFrameZeroOffsetResponse(request_id, true, feedback);
+                return;
+            }
+            publishFrameZeroOffsetResponse(request_id, false, feedback);
+            return;
+        }
+
+        ros::WallDuration(0.05).sleep();
+        const bool read_success = transactFrameZeroOffset(
+            protocol.buildFrameZeroOffset(0, 0, 0, 0x00), feedback);
+        const bool values_match = read_success &&
+                                  feedback.pitch == pitch_raw &&
+                                  feedback.yaw == yaw_raw;
+        if (values_match) {
+            cacheFrameZeroOffsets(feedback);
+            ROS_INFO("Frame zero offsets set successfully: pitch=%.2f deg, yaw=%.2f deg, roll unchanged at %.2f deg",
+                     static_cast<double>(feedback.pitch) / 100.0,
+                     static_cast<double>(feedback.yaw) / 100.0,
+                     static_cast<double>(feedback.roll) / 100.0);
+        } else if (read_success) {
+            ROS_ERROR("Frame zero offset readback mismatch: requested pitch=%.2f yaw=%.2f, read pitch=%.2f yaw=%.2f",
+                      static_cast<double>(pitch_raw) / 100.0,
+                      static_cast<double>(yaw_raw) / 100.0,
+                      static_cast<double>(feedback.pitch) / 100.0,
+                      static_cast<double>(feedback.yaw) / 100.0);
+        } else {
+            ROS_ERROR("Timed out reading back frame zero offsets (0xB2)");
+        }
+        publishFrameZeroOffsetResponse(request_id, values_match, feedback);
     }
 
     void cmdVelCallback(const geometry_msgs::Twist::ConstPtr& msg) {
@@ -1014,17 +1396,6 @@ private:
         ROS_DEBUG("Exited heading geo guidance");
     }
 
-    void aircraftInfoTimerCallback(const ros::TimerEvent&) {
-        if (!is_enabled_ || control_mode_ != ControlMode::HEADING) return;
-        if (!geoGuidanceReady()) {
-            ROS_WARN_THROTTLE(2.0,
-                "Heading geo guidance aircraft input is unavailable; EB 91 transmission paused.");
-            return;
-        }
-        sendAircraftInfo();
-        if (!geo_guidance_active_) tryStartGeoGuidance();
-    }
-
     void aircraftStateCallback(const uav_interfaces::EgoState::ConstPtr& msg) {
         aircraft_valid_ = msg->valid && std::isfinite(msg->roll_rad) &&
                           std::isfinite(msg->pitch_rad) && std::isfinite(msg->yaw_rad);
@@ -1055,9 +1426,19 @@ private:
         target_latitude_deg_ = msg->lat_deg;
         target_longitude_deg_ = msg->lon_deg;
         target_altitude_m_ = msg->alt_m;
-        if (is_enabled_ && control_mode_ == ControlMode::HEADING && geo_guidance_active_) {
+        if (!is_enabled_ || control_mode_ != ControlMode::HEADING) {
+            return;
+        }
+        if (!geoGuidanceReady()) {
+            ROS_WARN_THROTTLE(2.0,
+                "Heading geo guidance aircraft input is unavailable; target-triggered transmission skipped.");
+            return;
+        }
+
+        if (geo_guidance_active_) {
+            sendAircraftInfo();
             updateGeoGuidanceTarget();
-        } else if (is_enabled_ && control_mode_ == ControlMode::HEADING) {
+        } else {
             tryStartGeoGuidance();
         }
     }
@@ -1301,13 +1682,7 @@ int main(int argc, char** argv) {
     
     GimbalTrackingNode tracker(nh);
     
-    // 50Hz控制周期
-    ros::Rate rate(50);
-    
-    while (ros::ok()) {
-        ros::spinOnce();
-        rate.sleep();
-    }
+    ros::spin();
     
     return 0;
 }
