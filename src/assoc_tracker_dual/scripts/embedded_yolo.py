@@ -396,7 +396,7 @@ _IFF_STD = [0.229, 0.224, 0.225]
 _IFF_LABELS = ["baji", "ours"]  # preds: 0=baji(敌方), 1=ours(我方)
 _IFF_SKIP_AREA = 300.0  # 面积小于此值默认 drone, 不走 IFF
 
-IFF_THR = 0.50  # ours 概率阈值, 高于此才判我方, 否则判敌方
+IFF_THR = 0.56  # ours 概率阈值, 高于此才判我方, 否则判敌方
 
 class TRTEngine:
     """轻量级 TensorRT 封装: 缓存 set_binding_shape, 避免逐帧 reshape。"""
