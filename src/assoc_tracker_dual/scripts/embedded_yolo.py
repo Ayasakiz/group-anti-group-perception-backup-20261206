@@ -396,7 +396,9 @@ _IFF_STD = [0.229, 0.224, 0.225]
 _IFF_LABELS = ["baji", "ours"]  # preds: 0=baji(敌方), 1=ours(我方)
 _IFF_SKIP_AREA = 300.0  # 面积小于此值默认 drone, 不走 IFF
 
-IFF_THR = 0.50  # ours 概率阈值, 高于此才判我方, 否则判敌方
+IFF_THR = 0.56  # ours 概率阈值, 高于此才判我方, 否则判敌方
+IFF_SVDD_RADIUS = 0.04  # SVDD cosine distance 阈值, cos_d <= 此值 → ours(我方)
+_IFF_CENTER_MAGIC = b"IFC\x01\x00\x00\x00"  # center 区段标记, 追加在 engine 文件尾部
 
 class TRTEngine:
     """轻量级 TensorRT 封装: 缓存 set_binding_shape, 避免逐帧 reshape。"""
@@ -407,8 +409,12 @@ class TRTEngine:
         logger = trt.Logger(trt.Logger.ERROR)
         trt.init_libnvinfer_plugins(logger, "")
         with open(engine_path, "rb") as f:
-            runtime = trt.Runtime(logger)
-            self.engine = runtime.deserialize_cuda_engine(f.read())
+            raw = f.read()
+        pos = raw.rfind(_IFF_CENTER_MAGIC)
+        if pos >= 0:
+            raw = raw[:pos]
+        runtime = trt.Runtime(logger)
+        self.engine = runtime.deserialize_cuda_engine(raw)
         if self.engine is None:
             raise RuntimeError("Failed to deserialize: %s" % engine_path)
         self.context = self.engine.create_execution_context()
@@ -472,14 +478,21 @@ class TRTEngine:
 
 
 class IFFClassifier:
-    """敌我识别分类器 (TensorRT FP16 动态 batch)。
+    """敌我识别分类器 (TensorRT 动态 batch)。
+
+    支持两种模式:
+      model="ce"   : CE 二分类, engine 输出 logits → softmax + 阈值
+      model="svdd"  : CosSVDD 开集, engine 输出 raw embedding → F.normalize → cosine distance
 
     crop/resize/normalize 全在 GPU 上完成。
     """
 
-    def __init__(self, engine_path, device, size=128):
+    def __init__(self, engine_path, device, size=128, model="ce"):
         self.device = device
         self.size = size
+        self.model_type = model
+        self.svdd_radius = IFF_SVDD_RADIUS
+
         # normalize for raw [0,255] input: out = x/255 * (1/std) + (-mean/std)
         scale = torch.tensor([1.0 / s for s in _IFF_STD], device=device)
         bias = torch.tensor([-m / s for m, s in zip(_IFF_MEAN, _IFF_STD)], device=device)
@@ -490,18 +503,40 @@ class IFFClassifier:
         self._norm_scale_01 = scale.view(1, 3, 1, 1)
         self._norm_bias_01 = bias.view(1, 3, 1, 1)
 
+        # SVDD: center 追加在 engine 文件尾部 (magic + dim + center_data)
+        self.svdd_center = None
+        self._svdd_center_np = None
+        if model == "svdd":
+            self.svdd_center = self._load_svdd_center(engine_path, device)
+            self._svdd_center_np = self.svdd_center.cpu().numpy()
+            rospy.loginfo("[IFF] svdd center loaded from engine, radius=%.4f",
+                          self.svdd_radius)
+
         if device.type == "cuda" and os.path.exists(engine_path):
             self.model = TRTEngine(engine_path, device)
             self.use_trt = True
             dummy = torch.randn(1, 3, size, size, device=device)
             for _ in range(3):
                 self.model.infer(dummy)
-            rospy.loginfo("[IFF] backend=TensorRT  engine=%s  size=%d", engine_path, size)
+            rospy.loginfo("[IFF] backend=TensorRT  model=%s  engine=%s  size=%d",
+                          model, engine_path, size)
         else:
-            jit_path = "/home/ubuntu/IFF/runs/exp_robust/best.pt.jit"
-            self.model = torch.jit.load(jit_path, map_location=device).to(device).eval()
-            self.use_trt = False
-            rospy.loginfo("[IFF] backend=TorchScript  weights=%s  size=%d", jit_path, size)
+            rospy.logerr("[IFF] engine not found or device is not CUDA: %s", engine_path)
+            raise RuntimeError("IFF engine not found: %s" % engine_path)
+
+    @staticmethod
+    def _load_svdd_center(engine_path, device):
+        with open(engine_path, "rb") as f:
+            raw = f.read()
+        pos = raw.rfind(_IFF_CENTER_MAGIC)
+        if pos < 0:
+            raise RuntimeError("SVDD center not found in %s" % engine_path)
+        import struct
+        ml = len(_IFF_CENTER_MAGIC)
+        dim = struct.unpack("<i", raw[pos + ml:pos + ml + 4])[0]
+        data = raw[pos + ml + 4:pos + ml + 4 + dim * 4]
+        center = torch.frombuffer(data, dtype=torch.float32).clone().to(device)
+        return F.normalize(center, dim=0)
 
     def classify(self, frame_gpu, det_np, width, height):
         """GPU crop + resize, 复用 YOLO 已上传的帧 tensor。
@@ -529,14 +564,24 @@ class IFFClassifier:
 
         with torch.no_grad():
             out = self.model.infer(batch) if self.use_trt else self.model(batch)
-        out_np = out.cpu().numpy()
-        mx = out_np.max(axis=1, keepdims=True)
-        ex = np.exp(out_np - mx)
-        probs = ex / ex.sum(axis=1, keepdims=True)
-        prob_ours = probs[:, 0]
-        preds = (prob_ours > IFF_THR).astype(np.int64)
-        confs = np.where(preds == 1, prob_ours, 1 - prob_ours).astype(np.float32)
-        return preds, confs
+
+        if self.model_type == "svdd":
+            # D2H first, then CPU postprocessing (avoid multiple small GPU kernels)
+            out_np = out.cpu().numpy()
+            center_np = self._svdd_center_np
+            norms = np.sqrt((out_np * out_np).sum(axis=1, keepdims=True).clip(min=1e-12))
+            emb_np = out_np / norms
+            cos_sim_np = (emb_np * center_np).sum(axis=1)
+            preds = (cos_sim_np >= (1.0 - self.svdd_radius)).astype(np.int64)
+        else:
+            # CE: logits → softmax + threshold
+            out_np = out.cpu().numpy()
+            mx = out_np.max(axis=1, keepdims=True)
+            ex = np.exp(out_np - mx)
+            probs = ex / ex.sum(axis=1, keepdims=True)
+            prob_ours = probs[:, 0]
+            preds = (prob_ours > IFF_THR).astype(np.int64)
+        return preds
 
 
 class FastYoloInfer:
@@ -552,7 +597,8 @@ class FastYoloInfer:
 
     def __init__(self, modules, weights, data, device, dnn, half,
                  inference_size_h, inference_size_w, conf_thres, iou_thres,
-                 agnostic_nms, max_det, classes, letterbox_auto, iff_engine="", iff_size=128):
+                 agnostic_nms, max_det, classes, letterbox_auto, iff_engine="", iff_size=128,
+                 iff_model="ce"):
         DetectMultiBackend = modules["DetectMultiBackend"]
         check_img_size = modules["check_img_size"]
         self.device = device
@@ -569,7 +615,7 @@ class FastYoloInfer:
         self._iff_frame = 0
         if iff_engine:
             try:
-                self._iff = IFFClassifier(iff_engine, device, iff_size)
+                self._iff = IFFClassifier(iff_engine, device, iff_size, model=iff_model)
             except Exception as exc:
                 rospy.logwarn("[FastYolo] IFF init failed: %s", exc)
         self.half = bool(half) and self.model.engine and device.type != "cpu"
@@ -711,7 +757,7 @@ class FastYoloInfer:
         det = det.copy()
         if mask.any():
             large = det[mask]
-            preds, _ = self._iff.classify(frame_gpu, large, w0, h0)
+            preds = self._iff.classify(frame_gpu, large, w0, h0)
             indices = np.where(mask)[0]
             det[indices, 5] = np.where(preds == 1, 2.0, 1.0)
         return det

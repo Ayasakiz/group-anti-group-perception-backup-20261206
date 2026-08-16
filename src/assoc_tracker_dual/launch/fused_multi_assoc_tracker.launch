@@ -134,6 +134,7 @@
     <arg name="iff_enable" default="true" />
     <arg name="iff_engine_path" default="$(find yolov5_ros)/iff_mobilenetv3_large_ce_128_fp16_dyn.engine" />
     <arg name="iff_size" default="128" />
+    <arg name="iff_model" default="ce" />
     <arg name="iff_temporal_enable" default="true" />
     <arg name="iff_temporal_window" default="30" />
     <arg name="iff_temporal_min_obs" default="10" />
@@ -296,6 +297,7 @@
             <param name="iff_enable" value="$(arg iff_enable)" />
             <param name="iff_engine_path" value="$(arg iff_engine_path)" />
             <param name="iff_size" value="$(arg iff_size)" />
+            <param name="iff_model" value="$(arg iff_model)" />
             <param name="iff_temporal_enable" value="$(arg iff_temporal_enable)" />
             <param name="iff_temporal_window" value="$(arg iff_temporal_window)" />
             <param name="iff_temporal_min_obs" value="$(arg iff_temporal_min_obs)" />
