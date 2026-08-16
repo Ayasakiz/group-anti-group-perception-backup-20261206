@@ -1,17 +1,26 @@
 #!/bin/bash
+
+BRIDGE_CONFIG="${HOME}/antiswarm/config/bridge.yaml"
+if [ -f "$BRIDGE_CONFIG" ]; then
+    GROUND_IP=$(grep 'ground:' "$BRIDGE_CONFIG" | awk '{print $2}')
+else
+    GROUND_IP="192.168.1.213"
+fi
+echo "使用地面站IP: $GROUND_IP"
+
 gnome-terminal --tab --title="gimbal" -- bash -c "roslaunch src/PLD80A-mipi/launch/dual_camera.launch width:=1280 height:=704; exec bash" 
 sleep 4
 
 gnome-terminal  --tab --title="tracker" -- bash -c "roslaunch assoc_tracker_dual fused_multi_assoc_tracker.launch \
 yolo_pkg:=yolov5_ros yolo_weights:=/home/ubuntu/catkin_ws/src/yolov5_ros/yolov5s_best_nwd24_1280_5.9w_without_fixed_int8.engine \
 yolo_infer_w:=1280 yolo_infer_h:=704 publish_result_image:=false iff_enable:=true \
-stream_result_h264:=true result_stream_host:=192.168.1.213; exec bash"
+stream_result_h264:=true result_stream_host:=${GROUND_IP}; exec bash"
 
 #yolov5s_nwd_best_1280_6w.engine
 #yolov5s_nwd_best_1280_5.8w.engine
 #yolov5s_best_1280_nwd_6.2w_int8.engine
 #yolov5s_best_nwd24_1280_5.9w_without_fixed_int8.engine
 
-gnome-terminal  --tab --title="video to ground" -- bash -c "roslaunch rtp_gimbal_bridge dual_stream_gimbal_bridge.launch target_host:=192.168.1.213; exec bash"
+gnome-terminal  --tab --title="video to ground" -- bash -c "roslaunch rtp_gimbal_bridge dual_stream_gimbal_bridge.launch target_host:=${GROUND_IP}; exec bash"
 
 gnome-terminal  --tab --title="gimbal_control" -- bash -c "roslaunch gimbal_control 1280_gimbal_tracking.launch; exec bash"
