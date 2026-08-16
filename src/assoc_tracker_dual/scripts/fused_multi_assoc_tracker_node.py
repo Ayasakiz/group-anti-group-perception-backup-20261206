@@ -72,7 +72,7 @@ STATE_COLORS = {
 }
 
 IFF_COLOR_OURS = (0, 0, 255)     # 我方: 红色
-IFF_COLOR_BAJI = (0, 255, 0)    # 敌方: 绿色
+IFF_COLOR_BAJI = (255, 0, 0)    # 敌方: 蓝色
 IFF_COLOR_DRONE = (128, 128, 128)  # 小框未走IFF: 灰色
 
 TRACK_ID_COLORS: List[Tuple[int, int, int]] = [
