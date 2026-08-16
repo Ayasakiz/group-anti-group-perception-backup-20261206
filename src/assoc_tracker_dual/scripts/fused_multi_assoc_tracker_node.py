@@ -364,6 +364,7 @@ class MultiAssocTrackerNode:
         )
         self.iff_size = int(rospy.get_param("~iff_size", 128))
         self.iff_enable = self._as_bool(rospy.get_param("~iff_enable", False))
+        self.iff_model = str(rospy.get_param("~iff_model", "ce"))  # "ce" or "svdd"
 
         if self.detection_enabled:
             self._ensure_model_loaded()
@@ -1033,6 +1034,7 @@ class MultiAssocTrackerNode:
                         letterbox_auto=self.letterbox_auto,
                         iff_engine=self.iff_engine_path if self.iff_enable else "",
                         iff_size=self.iff_size,
+                        iff_model=self.iff_model,
                     )
                     rospy.loginfo("[FusedMultiAssocTracker] fast inference backend enabled")
                 else:
