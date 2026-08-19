@@ -110,6 +110,7 @@ public:
         nh_.param("aircraft_lla_topic", aircraft_lla_topic_, std::string("/flight/aircraft_lla_deg_m"));
         nh_.param("geo_target_topic", geo_target_topic_, std::string("/target/state"));
         nh_.param("geo_guidance_timeout", geo_guidance_timeout_, 1.0);
+        nh_.param("aircraft_info_rate", aircraft_info_rate_, 10.0);
         nh_.param("enable_target_state_auto_switch", target_state_auto_switch_enabled_, false);
         nh_.param("manage_target_state_auto_switch_topic",
                   legacy_target_state_auto_switch_interface_enabled_,
@@ -219,6 +220,9 @@ public:
                                                   0.001)),
                                               &GimbalTrackingNode::targetRearmTimerCallback,
                                               this, true, false);
+        aircraft_info_timer_ = nh_.createTimer(
+            ros::Duration(1.0 / std::max(aircraft_info_rate_, 1.0)),
+            &GimbalTrackingNode::aircraftInfoTimerCallback, this);
         publishEnabledState();
         publishControlModeState();
         publishTrackingLoopParamsState();
@@ -314,6 +318,7 @@ private:
     ros::Publisher auto_switch_state_pub_;
     ros::Timer manual_timer_;
     ros::Timer target_rearm_timer_;
+    ros::Timer aircraft_info_timer_;
     
     std::string serial_port_;
     std::string enable_topic_;
@@ -334,6 +339,7 @@ private:
     std::string geo_target_topic_;
     std::string target_state_topic_;
     std::string ir_manual_shutter_topic_;
+    double aircraft_info_rate_;
     int baudrate_;
     int serial_fd_;
     bool frame_zero_offset_cache_valid_ = false;
@@ -528,6 +534,11 @@ private:
                 return false;
             }
             total_written += static_cast<size_t>(n);
+        }
+
+        if (control_mode_ == ControlMode::HEADING) {
+            ROS_INFO("Heading serial TX: bytes=%zu, frame=[%s]",
+                     cmd.size(), formatFrameHex(cmd).c_str());
         }
 
         return true;
@@ -1394,10 +1405,6 @@ private:
                                                    target_longitude_deg_, target_altitude_m_);
         const bool sent = sendFrame(frame, "Failed to start heading geo guidance (0x3A)");
         geo_guidance_active_ = sent;
-        if (sent) {
-            ROS_INFO("Heading geo guidance started: lat=%.7f lon=%.7f alt=%.1fm",
-                     target_latitude_deg_, target_longitude_deg_, target_altitude_m_);
-        }
     }
 
     void updateGeoGuidanceTarget() {
@@ -1409,10 +1416,7 @@ private:
         GimbalProtocol proto;
         const auto frame = proto.buildGeoGuidance(0x02, target_latitude_deg_,
                                                    target_longitude_deg_, target_altitude_m_);
-        if (sendFrame(frame, "Failed to update heading geo guidance target (0x3A)")) {
-            ROS_INFO("Heading geo guidance target updated: lat=%.7f lon=%.7f alt=%.1fm",
-                     target_latitude_deg_, target_longitude_deg_, target_altitude_m_);
-        }
+        sendFrame(frame, "Failed to update heading geo guidance target (0x3A)");
     }
 
     void exitGeoGuidance() {
@@ -1422,6 +1426,23 @@ private:
                   "Failed to exit heading geo guidance (0x3A)");
         geo_guidance_active_ = false;
         ROS_DEBUG("Exited heading geo guidance");
+    }
+
+    void aircraftInfoTimerCallback(const ros::TimerEvent&) {
+        if (!is_enabled_ || control_mode_ != ControlMode::HEADING) return;
+        if (!aircraft_valid_ || !aircraft_lla_valid_ ||
+            !recent(aircraft_state_stamp_) || !recent(aircraft_lla_stamp_)) {
+            ROS_WARN_THROTTLE(2.0,
+                "Heading geo guidance waiting for valid/recent aircraft attitude and LLA data.");
+            return;
+        }
+
+        // The pendant expects the aircraft navigation frame continuously while
+        // geo guidance is active; a target update alone may arrive only at 1 Hz.
+        sendAircraftInfo();
+        if (!geo_guidance_active_ && target_geo_valid_) {
+            tryStartGeoGuidance();
+        }
     }
 
     void aircraftStateCallback(const uav_interfaces::EgoState::ConstPtr& msg) {
@@ -1454,6 +1475,18 @@ private:
         target_latitude_deg_ = msg->lat_deg;
         target_longitude_deg_ = msg->lon_deg;
         target_altitude_m_ = msg->alt_m;
+        const double lat_delta_m = (target_latitude_deg_ - aircraft_latitude_deg_) *
+                                   111320.0;
+        const double lon_delta_m = (target_longitude_deg_ - aircraft_longitude_deg_) *
+                                   111320.0 * std::cos(aircraft_latitude_deg_ * M_PI / 180.0);
+        const double horizontal_delta_m = std::hypot(lat_delta_m, lon_delta_m);
+        if (aircraft_lla_valid_ && horizontal_delta_m < 5.0 &&
+            std::abs(target_altitude_m_ - aircraft_altitude_m_) < 20.0) {
+            ROS_WARN_THROTTLE(2.0,
+                "Heading target is coincident with aircraft (distance %.2fm, altitude delta %.1fm); "
+                "geo guidance will produce little/no gimbal rotation. Check /target/state publisher.",
+                horizontal_delta_m, std::abs(target_altitude_m_ - aircraft_altitude_m_));
+        }
         if (!is_enabled_ || control_mode_ != ControlMode::HEADING) {
             return;
         }
@@ -1637,15 +1670,7 @@ private:
         
         const bool sent = writeFullFrame(cmd, "Failed to write gimbal tracking error command to serial port");
 
-        if (sent) {
-            ROS_INFO("Sent external tracking input (0x4F): target_x=%d, target_y=%d, lost=%u, camera=%u, bytes=%zu, frame=[%s]",
-                     yaw_speed,
-                     pitch_speed,
-                     static_cast<unsigned>(lost),
-                     static_cast<unsigned>(camera),
-                     cmd.size(),
-                     formatFrameHex(cmd).c_str());
-        } else {
+        if (!sent) {
             ROS_ERROR("Failed to write complete external tracking input (0x4F): target_x=%d, target_y=%d, lost=%u, camera=%u, bytes=%zu, frame=[%s]",
                       yaw_speed,
                       pitch_speed,
