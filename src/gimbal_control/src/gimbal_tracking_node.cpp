@@ -1619,8 +1619,14 @@ private:
 
         const bool point_tracking_was_inactive = !point_tracking_active_;
         const bool recovered_from_lost = (last_state == 1);
-        const bool tracker_reinitializing = (current_state == 2 && last_state != 2);
-        if (recovered_from_lost || point_tracking_was_inactive || tracker_reinitializing || target_error_resumed) {
+
+        // A real mode transition already arms point tracking in
+        // restartPointTracking().  The first queued z=2 measurement after
+        // that transition must not arm it a second time; doing so can make
+        // the gimbal ignore the first external tracking input (0x4F).
+        // Re-arm only when tracking is actually inactive, recovered from a
+        // loss, or the error stream resumed after a gap.
+        if (recovered_from_lost || point_tracking_was_inactive || target_error_resumed) {
             startTargetTrackingIfReady(true);
             scheduleTargetTrackingRearm();
         } else {
