@@ -107,10 +107,10 @@ uav_interfaces/CMakeFiles/uav_interfaces_generate_messages_nodejs: /home/ubuntu/
 
 /home/ubuntu/catkin_ws/devel/share/gennodejs/ros/uav_interfaces/srv/YoloDetect.js: /opt/ros/noetic/lib/gennodejs/gen_nodejs.py
 /home/ubuntu/catkin_ws/devel/share/gennodejs/ros/uav_interfaces/srv/YoloDetect.js: /home/ubuntu/catkin_ws/src/uav_interfaces/srv/YoloDetect.srv
-/home/ubuntu/catkin_ws/devel/share/gennodejs/ros/uav_interfaces/srv/YoloDetect.js: /opt/ros/noetic/share/std_msgs/msg/Header.msg
 /home/ubuntu/catkin_ws/devel/share/gennodejs/ros/uav_interfaces/srv/YoloDetect.js: /opt/ros/noetic/share/sensor_msgs/msg/Image.msg
-/home/ubuntu/catkin_ws/devel/share/gennodejs/ros/uav_interfaces/srv/YoloDetect.js: /home/ubuntu/catkin_ws/src/uav_interfaces/msg/YoloDetection.msg
 /home/ubuntu/catkin_ws/devel/share/gennodejs/ros/uav_interfaces/srv/YoloDetect.js: /home/ubuntu/catkin_ws/src/uav_interfaces/msg/YoloResult.msg
+/home/ubuntu/catkin_ws/devel/share/gennodejs/ros/uav_interfaces/srv/YoloDetect.js: /home/ubuntu/catkin_ws/src/uav_interfaces/msg/YoloDetection.msg
+/home/ubuntu/catkin_ws/devel/share/gennodejs/ros/uav_interfaces/srv/YoloDetect.js: /opt/ros/noetic/share/std_msgs/msg/Header.msg
 	@$(CMAKE_COMMAND) -E cmake_echo_color --switch=$(COLOR) --blue --bold --progress-dir=/home/ubuntu/catkin_ws/build/CMakeFiles --progress-num=$(CMAKE_PROGRESS_8) "Generating Javascript code from uav_interfaces/YoloDetect.srv"
 	cd /home/ubuntu/catkin_ws/build/uav_interfaces && ../catkin_generated/env_cached.sh /usr/bin/python3 /opt/ros/noetic/share/gennodejs/cmake/../../../lib/gennodejs/gen_nodejs.py /home/ubuntu/catkin_ws/src/uav_interfaces/srv/YoloDetect.srv -Iuav_interfaces:/home/ubuntu/catkin_ws/src/uav_interfaces/msg -Igeometry_msgs:/opt/ros/noetic/share/geometry_msgs/cmake/../msg -Istd_msgs:/opt/ros/noetic/share/std_msgs/cmake/../msg -Isensor_msgs:/opt/ros/noetic/share/sensor_msgs/cmake/../msg -p uav_interfaces -o /home/ubuntu/catkin_ws/devel/share/gennodejs/ros/uav_interfaces/srv
 
