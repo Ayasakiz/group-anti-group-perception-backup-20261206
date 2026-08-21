@@ -65,6 +65,8 @@ public:
                                                last_target_state_(std::numeric_limits<int>::min()),
                                                point_tracking_active_(false),
                                                target_rearm_pending_(false),
+                                               first_target_entry_(true),
+                                               first_target_sequence_pending_(false),
                                                target_mode_entered_time_(ros::Time()),
                                                last_valid_target_error_time_(ros::Time()),
                                                last_target_error_time_(ros::Time()) {
@@ -288,7 +290,8 @@ public:
                 stopMotionAndReset();
             } else if (control_mode_ == ControlMode::TARGET) {
                 target_mode_entered_time_ = ros::Time::now();
-                restartPointTracking();
+                restartPointTracking(first_target_entry_);
+                first_target_entry_ = false;
             }
         } else {
             ROS_ERROR("Failed to open serial port: %s", serial_port_.c_str());
@@ -398,6 +401,8 @@ private:
     int last_target_state_;
     bool point_tracking_active_;
     bool target_rearm_pending_;
+    bool first_target_entry_;
+    bool first_target_sequence_pending_;
     int point_tracking_max_x_;
     int point_tracking_max_y_;
     double point_tracking_restart_interval_;
@@ -553,9 +558,24 @@ private:
             total_written += static_cast<size_t>(n);
         }
 
-        if (control_mode_ == ControlMode::HEADING) {
-            ROS_INFO("Heading serial TX: bytes=%zu, frame=[%s]",
-                     cmd.size(), formatFrameHex(cmd).c_str());
+        const uint8_t command = cmd.size() > 2 ? cmd[2] : 0;
+        const bool is_point_tracking_start =
+            command == static_cast<uint8_t>(GimbalProtocol::ControlCmd::POINT_TRACKING);
+        const bool is_point_tracking_stop =
+            command == static_cast<uint8_t>(GimbalProtocol::ControlCmd::STOP_TRACKING);
+        if (control_mode_ == ControlMode::HEADING ||
+            is_point_tracking_start || is_point_tracking_stop) {
+            const ros::Time stamp = ros::Time::now();
+            const char* command_name = is_point_tracking_start
+                ? "start_tracking(0x0D)"
+                : (is_point_tracking_stop ? "stop_tracking(0x0E)" : "other");
+            ROS_INFO("Serial TX: stamp=%u.%09u, mode=%s, command=%s, bytes=%zu, frame=[%s]",
+                     stamp.sec,
+                     stamp.nsec,
+                     control_mode_ == ControlMode::HEADING ? "heading" : "target",
+                     command_name,
+                     cmd.size(),
+                     formatFrameHex(cmd).c_str());
         }
 
         return true;
@@ -655,10 +675,12 @@ private:
         }
         
         point_tracking_active_ = false;
+        first_target_sequence_pending_ = false;
     }
 
     void resetPointTrackingState() {
         point_tracking_active_ = false;
+        first_target_sequence_pending_ = false;
     }
 
     int16_t pointCoordToCommand(double value, int limit) const {
@@ -705,9 +727,10 @@ private:
         return sendPointTrackingStart(0.0, 0.0, force);
     }
 
-    void restartPointTracking() {
+    void restartPointTracking(bool first_entry = false) {
         target_rearm_timer_.stop();
         target_rearm_pending_ = false;
+        first_target_sequence_pending_ = false;
         last_valid_target_error_time_ = ros::Time();
         sendStopTracking(true);
 
@@ -718,7 +741,17 @@ private:
             return;
         }
         ros::Duration(std::max(point_tracking_restart_interval_, 0.0)).sleep();
-        startTargetTrackingIfReady(true);
+        const bool sent = startTargetTrackingIfReady(true);
+        if (first_entry && sent) {
+            // The first target entry needs an immediate retry, followed by a
+            // third start command after the configured 200 ms delay.
+            startTargetTrackingIfReady(true);
+            first_target_sequence_pending_ = true;
+            target_rearm_timer_.setPeriod(ros::Duration(std::max(
+                point_tracking_auto_rearm_delay_, 0.001)), true);
+            target_rearm_pending_ = true;
+            target_rearm_timer_.start();
+        }
     }
 
     void scheduleTargetTrackingRearm() {
@@ -802,7 +835,8 @@ private:
 
         if (control_mode_ == ControlMode::TARGET) {
             target_mode_entered_time_ = ros::Time::now();
-            restartPointTracking();
+            restartPointTracking(first_target_entry_);
+            first_target_entry_ = false;
         }
     }
 
@@ -903,6 +937,12 @@ private:
     void targetRearmTimerCallback(const ros::TimerEvent&) {
         target_rearm_pending_ = false;
         if (!is_enabled_ || control_mode_ != ControlMode::TARGET) {
+            return;
+        }
+        if (first_target_sequence_pending_) {
+            first_target_sequence_pending_ = false;
+            ROS_DEBUG("Sending delayed first target tracking start command after stabilization delay.");
+            startTargetTrackingIfReady(true);
             return;
         }
         if (legacy_target_state_auto_switch_interface_enabled_
@@ -1719,7 +1759,11 @@ private:
         // the gimbal ignore the first external tracking input (0x4F).
         // Re-arm only when tracking is actually inactive, recovered from a
         // loss, or the error stream resumed after a gap.
-        if (recovered_from_lost || point_tracking_was_inactive || target_error_resumed) {
+        if (first_target_sequence_pending_) {
+            // The first-entry sequence already sent the immediate retry and
+            // owns the delayed retry; do not add another 0x0D here.
+            startTargetTrackingIfReady();
+        } else if (recovered_from_lost || point_tracking_was_inactive || target_error_resumed) {
             startTargetTrackingIfReady(true);
             scheduleTargetTrackingRearm();
         } else {

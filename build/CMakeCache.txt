@@ -721,7 +721,7 @@ std_msgs_DIR:PATH=/opt/ros/noetic/share/std_msgs/cmake
 uav_interfaces_BINARY_DIR:STATIC=/home/ubuntu/catkin_ws/build/uav_interfaces
 
 //The directory containing a CMake configuration file for uav_interfaces.
-uav_interfaces_DIR:PATH=/home/ubuntu/antiswarm/devel/share/uav_interfaces/cmake
+uav_interfaces_DIR:PATH=/home/ubuntu/catkin_ws/devel/share/uav_interfaces/cmake
 
 //Value Computed by CMake
 uav_interfaces_SOURCE_DIR:STATIC=/home/ubuntu/catkin_ws/src/uav_interfaces

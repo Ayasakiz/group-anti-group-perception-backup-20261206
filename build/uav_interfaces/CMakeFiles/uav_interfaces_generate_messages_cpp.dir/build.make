@@ -114,8 +114,8 @@ uav_interfaces/CMakeFiles/uav_interfaces_generate_messages_cpp: /home/ubuntu/cat
 
 /home/ubuntu/catkin_ws/devel/include/uav_interfaces/YoloDetect.h: /opt/ros/noetic/lib/gencpp/gen_cpp.py
 /home/ubuntu/catkin_ws/devel/include/uav_interfaces/YoloDetect.h: /home/ubuntu/catkin_ws/src/uav_interfaces/srv/YoloDetect.srv
-/home/ubuntu/catkin_ws/devel/include/uav_interfaces/YoloDetect.h: /home/ubuntu/catkin_ws/src/uav_interfaces/msg/YoloDetection.msg
 /home/ubuntu/catkin_ws/devel/include/uav_interfaces/YoloDetect.h: /home/ubuntu/catkin_ws/src/uav_interfaces/msg/YoloResult.msg
+/home/ubuntu/catkin_ws/devel/include/uav_interfaces/YoloDetect.h: /home/ubuntu/catkin_ws/src/uav_interfaces/msg/YoloDetection.msg
 /home/ubuntu/catkin_ws/devel/include/uav_interfaces/YoloDetect.h: /opt/ros/noetic/share/sensor_msgs/msg/Image.msg
 /home/ubuntu/catkin_ws/devel/include/uav_interfaces/YoloDetect.h: /opt/ros/noetic/share/std_msgs/msg/Header.msg
 /home/ubuntu/catkin_ws/devel/include/uav_interfaces/YoloDetect.h: /opt/ros/noetic/share/gencpp/msg.h.template

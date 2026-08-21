@@ -6,7 +6,7 @@
 
 #IncludeRegexTransform: 
 
-/home/ubuntu/antiswarm/devel/include/uav_interfaces/EgoState.h
+/home/ubuntu/catkin_ws/devel/include/uav_interfaces/EgoState.h
 string
 -
 vector
@@ -24,7 +24,7 @@ ros/message_operations.h
 std_msgs/Header.h
 -
 
-/home/ubuntu/antiswarm/devel/include/uav_interfaces/TargetState.h
+/home/ubuntu/catkin_ws/devel/include/uav_interfaces/TargetState.h
 string
 -
 vector
@@ -76,6 +76,8 @@ geometry_msgs/Quaternion.h
 geometry_msgs/Twist.h
 -
 geometry_msgs/Vector3Stamped.h
+-
+geometry_msgs/Vector3.h
 -
 uav_interfaces/EgoState.h
 -

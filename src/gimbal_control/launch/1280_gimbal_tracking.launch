@@ -4,7 +4,7 @@
   <arg name="serial_port" default="/dev/ttyTHS1" />
   <arg name="baudrate" default="115200" />
   <arg name="telemetry_rate" default="60" />
-  <arg name="node_output" default="log" />
+  <arg name="node_output" default="screen" />
 
   <!-- 订阅脱靶量话题名 -->
   <arg name="target_error_topic" default="/gimbal/target_error" />
@@ -28,7 +28,7 @@
   <arg name="target_state_topic" default="/control/target_state" />
   <arg name="target_state_lost_value" default="0" />
   <arg name="target_state_target_min_value" default="2" />
-  <arg name="initial_control_mode" default="target" />
+  <arg name="initial_control_mode" default="heading" />
   <arg name="initialize_gimbal" default="true" />
   <arg name="send_point_tracking_on_start" default="true" />
   <arg name="point_tracking_max_x" default="960" />
