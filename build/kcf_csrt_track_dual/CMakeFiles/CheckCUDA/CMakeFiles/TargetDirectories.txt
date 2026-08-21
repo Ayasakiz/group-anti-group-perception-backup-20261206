@@ -1,2 +1,0 @@
-/home/ubuntu/catkin_ws/build/kcf_csrt_track_dual/CMakeFiles/CheckCUDA/CMakeFiles/rebuild_cache.dir
-/home/ubuntu/catkin_ws/build/kcf_csrt_track_dual/CMakeFiles/CheckCUDA/CMakeFiles/edit_cache.dir
