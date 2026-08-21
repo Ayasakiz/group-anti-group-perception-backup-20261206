@@ -114,10 +114,10 @@ uav_interfaces/CMakeFiles/uav_interfaces_generate_messages_cpp: /home/ubuntu/cat
 
 /home/ubuntu/catkin_ws/devel/include/uav_interfaces/YoloDetect.h: /opt/ros/noetic/lib/gencpp/gen_cpp.py
 /home/ubuntu/catkin_ws/devel/include/uav_interfaces/YoloDetect.h: /home/ubuntu/catkin_ws/src/uav_interfaces/srv/YoloDetect.srv
-/home/ubuntu/catkin_ws/devel/include/uav_interfaces/YoloDetect.h: /opt/ros/noetic/share/sensor_msgs/msg/Image.msg
 /home/ubuntu/catkin_ws/devel/include/uav_interfaces/YoloDetect.h: /opt/ros/noetic/share/std_msgs/msg/Header.msg
-/home/ubuntu/catkin_ws/devel/include/uav_interfaces/YoloDetect.h: /home/ubuntu/catkin_ws/src/uav_interfaces/msg/YoloResult.msg
+/home/ubuntu/catkin_ws/devel/include/uav_interfaces/YoloDetect.h: /opt/ros/noetic/share/sensor_msgs/msg/Image.msg
 /home/ubuntu/catkin_ws/devel/include/uav_interfaces/YoloDetect.h: /home/ubuntu/catkin_ws/src/uav_interfaces/msg/YoloDetection.msg
+/home/ubuntu/catkin_ws/devel/include/uav_interfaces/YoloDetect.h: /home/ubuntu/catkin_ws/src/uav_interfaces/msg/YoloResult.msg
 /home/ubuntu/catkin_ws/devel/include/uav_interfaces/YoloDetect.h: /opt/ros/noetic/share/gencpp/msg.h.template
 /home/ubuntu/catkin_ws/devel/include/uav_interfaces/YoloDetect.h: /opt/ros/noetic/share/gencpp/srv.h.template
 	@$(CMAKE_COMMAND) -E cmake_echo_color --switch=$(COLOR) --blue --bold --progress-dir=/home/ubuntu/catkin_ws/build/CMakeFiles --progress-num=$(CMAKE_PROGRESS_8) "Generating C++ code from uav_interfaces/YoloDetect.srv"
