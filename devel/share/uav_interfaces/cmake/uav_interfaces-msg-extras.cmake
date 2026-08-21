@@ -1,2 +1,0 @@
-set(uav_interfaces_MESSAGE_FILES "/home/ubuntu/catkin_ws/src/uav_interfaces/msg/CtrlCommand.msg;/home/ubuntu/catkin_ws/src/uav_interfaces/msg/EgoState.msg;/home/ubuntu/catkin_ws/src/uav_interfaces/msg/MissionMode.msg;/home/ubuntu/catkin_ws/src/uav_interfaces/msg/Setpoint.msg;/home/ubuntu/catkin_ws/src/uav_interfaces/msg/TargetState.msg;/home/ubuntu/catkin_ws/src/uav_interfaces/msg/YoloDetection.msg;/home/ubuntu/catkin_ws/src/uav_interfaces/msg/YoloResult.msg")
-set(uav_interfaces_SERVICE_FILES "/home/ubuntu/catkin_ws/src/uav_interfaces/srv/YoloDetect.srv")

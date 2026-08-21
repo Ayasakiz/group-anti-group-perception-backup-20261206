@@ -1,8 +1,0 @@
-prefix=/home/ubuntu/catkin_ws/install
-
-Name: assoc_tracker_dual
-Description: Description of assoc_tracker_dual
-Version: 0.1.0
-Cflags: 
-Libs: -L${prefix}/lib 
-Requires: rospy std_msgs sensor_msgs geometry_msgs cv_bridge detection_msgs

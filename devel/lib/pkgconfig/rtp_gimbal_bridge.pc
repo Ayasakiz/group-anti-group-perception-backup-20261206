@@ -1,8 +1,0 @@
-prefix=/home/ubuntu/catkin_ws/devel
-
-Name: rtp_gimbal_bridge
-Description: Description of rtp_gimbal_bridge
-Version: 0.0.0
-Cflags: 
-Libs: -L${prefix}/lib 
-Requires: assoc_tracker_dual cv_bridge geometry_msgs rospy sensor_msgs std_msgs
