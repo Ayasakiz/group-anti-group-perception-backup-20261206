@@ -3,6 +3,7 @@
   <!-- 串口参数 -->
   <arg name="serial_port" default="/dev/ttyTHS1" />
   <arg name="baudrate" default="115200" />
+  <arg name="telemetry_rate" default="60" />
   <arg name="node_output" default="screen" />
 
   <!-- 订阅脱靶量话题名 -->
@@ -75,6 +76,7 @@
     <!-- 串口参数 -->
     <param name="serial_port" value="$(arg serial_port)" />
     <param name="baudrate" value="$(arg baudrate)" />
+    <param name="telemetry_rate" value="$(arg telemetry_rate)" />
     
     <!-- 跟踪闭环参数(0xB3，脱靶量控制PID) -->
     <param name="tracking_loop_set_params" value="$(arg tracking_loop_set_params)" />

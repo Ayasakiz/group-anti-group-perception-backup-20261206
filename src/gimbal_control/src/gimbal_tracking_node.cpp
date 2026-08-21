@@ -3,6 +3,7 @@
 #include <geometry_msgs/Quaternion.h>
 #include <geometry_msgs/Twist.h>
 #include <geometry_msgs/Vector3Stamped.h>
+#include <geometry_msgs/Vector3.h>
 #include <uav_interfaces/EgoState.h>
 #include <uav_interfaces/TargetState.h>
 #include <std_msgs/Bool.h>
@@ -70,6 +71,7 @@ public:
         // 获取基础参数
         nh_.param("serial_port", serial_port_, std::string("/dev/ttyUSB0"));
         nh_.param("baudrate", baudrate_, 115200);
+        nh_.param("telemetry_rate", telemetry_rate_, 60.0);
         nh_.param("deadband", deadband_, 3.0);  // 死区(像素)
         nh_.param("invert_x", invert_x_, false);
         nh_.param("invert_y", invert_y_, false);
@@ -223,6 +225,13 @@ public:
         aircraft_info_timer_ = nh_.createTimer(
             ros::Duration(1.0 / std::max(aircraft_info_rate_, 1.0)),
             &GimbalTrackingNode::aircraftInfoTimerCallback, this);
+        telemetry_timer_ = nh_.createTimer(
+            ros::Duration(1.0 / std::max(telemetry_rate_, 1.0)),
+            &GimbalTrackingNode::telemetryTimerCallback, this);
+        frame_angles_pub_ = nh_.advertise<geometry_msgs::Vector3>(
+            "/flight/frame_angles_p", 10);
+        frame_rates_pub_ = nh_.advertise<geometry_msgs::Vector3>(
+            "/flight/dframe_angles", 10);
         publishEnabledState();
         publishControlModeState();
         publishTrackingLoopParamsState();
@@ -319,6 +328,13 @@ private:
     ros::Timer manual_timer_;
     ros::Timer target_rearm_timer_;
     ros::Timer aircraft_info_timer_;
+    ros::Timer telemetry_timer_;
+    ros::Publisher frame_angles_pub_;
+    ros::Publisher frame_rates_pub_;
+    std::vector<uint8_t> telemetry_buffer_;
+    geometry_msgs::Vector3 latest_frame_angles_;
+    geometry_msgs::Vector3 latest_frame_rates_;
+    bool telemetry_valid_ = false;
     
     std::string serial_port_;
     std::string enable_topic_;
@@ -341,6 +357,7 @@ private:
     std::string ir_manual_shutter_topic_;
     double aircraft_info_rate_;
     int baudrate_;
+    double telemetry_rate_;
     int serial_fd_;
     bool frame_zero_offset_cache_valid_ = false;
     int16_t cached_frame_zero_roll_ = 0;
@@ -542,6 +559,73 @@ private:
         }
 
         return true;
+    }
+
+    static int16_t readTelemetryInt16(const uint8_t* data) {
+        const int value = static_cast<int>(data[0]) |
+                          (static_cast<int>(data[1]) << 8);
+        return static_cast<int16_t>(value >= 0x8000 ? value - 0x10000 : value);
+    }
+
+    void telemetryTimerCallback(const ros::TimerEvent&) {
+        if (serial_fd_ < 0) return;
+
+        uint8_t chunk[256];
+        for (;;) {
+            const ssize_t count = read(serial_fd_, chunk, sizeof(chunk));
+            if (count > 0) {
+                telemetry_buffer_.insert(telemetry_buffer_.end(), chunk, chunk + count);
+                continue;
+            }
+            if (count < 0 && errno == EINTR) continue;
+            if (count < 0 && errno != EAGAIN && errno != EWOULDBLOCK) {
+                ROS_ERROR_THROTTLE(1.0,
+                                   "Failed to read gimbal telemetry: errno=%d (%s)",
+                                   errno, std::strerror(errno));
+            }
+            break;
+        }
+
+        while (telemetry_buffer_.size() >= 32) {
+            if (telemetry_buffer_[0] != 0xEE || telemetry_buffer_[1] != 0x16) {
+                telemetry_buffer_.erase(telemetry_buffer_.begin());
+                continue;
+            }
+            uint8_t checksum = 0;
+            for (size_t i = 0; i < 31; ++i) {
+                checksum = static_cast<uint8_t>(checksum + telemetry_buffer_[i]);
+            }
+            if (checksum != telemetry_buffer_[31]) {
+                telemetry_buffer_.erase(telemetry_buffer_.begin());
+                continue;
+            }
+
+            const int16_t roll = readTelemetryInt16(&telemetry_buffer_[10]);
+            const int16_t pitch = readTelemetryInt16(&telemetry_buffer_[12]);
+            const int16_t yaw = readTelemetryInt16(&telemetry_buffer_[14]);
+            const int16_t roll_rate = readTelemetryInt16(&telemetry_buffer_[20]);
+            const int16_t pitch_rate = readTelemetryInt16(&telemetry_buffer_[22]);
+            const int16_t yaw_rate = readTelemetryInt16(&telemetry_buffer_[24]);
+            const double scale = 0.01 * M_PI / 180.0;
+            latest_frame_angles_.x = roll * scale;
+            latest_frame_angles_.y = yaw * scale;
+            latest_frame_angles_.z = pitch * scale;
+            latest_frame_rates_.x = roll_rate * scale;
+            latest_frame_rates_.y = yaw_rate * scale;
+            latest_frame_rates_.z = pitch_rate * scale;
+            telemetry_valid_ = true;
+            telemetry_buffer_.erase(telemetry_buffer_.begin(),
+                                    telemetry_buffer_.begin() + 32);
+        }
+
+        if (telemetry_buffer_.size() > 512) {
+            telemetry_buffer_.erase(telemetry_buffer_.begin(),
+                                    telemetry_buffer_.end() - 31);
+        }
+        if (telemetry_valid_) {
+            frame_angles_pub_.publish(latest_frame_angles_);
+            frame_rates_pub_.publish(latest_frame_rates_);
+        }
     }
 
     bool sendFrame(const std::vector<uint8_t>& cmd, const char* error_text) {
@@ -1013,6 +1097,7 @@ private:
         if (serial_fd_ < 0) {
             return false;
         }
+        telemetry_buffer_.clear();
         if (tcflush(serial_fd_, TCIFLUSH) != 0) {
             ROS_WARN("Failed to flush gimbal serial input before 0xB2: errno=%d (%s)",
                      errno, std::strerror(errno));
@@ -1028,6 +1113,7 @@ private:
         if (serial_fd_ < 0) {
             return false;
         }
+        telemetry_buffer_.clear();
         if (tcflush(serial_fd_, TCIFLUSH) != 0) {
             ROS_WARN("Failed to flush gimbal serial input before telemetry verification: errno=%d (%s)",
                      errno, std::strerror(errno));
@@ -1528,10 +1614,17 @@ private:
         options.c_cflag &= ~CSTOPB;
         options.c_lflag &= ~(ICANON | ECHO | ECHOE | ISIG);
         options.c_iflag &= ~(IXON | IXOFF | IXANY);
+        options.c_iflag &= ~(INLCR | ICRNL | IGNCR);
         options.c_oflag &= ~OPOST;
+        options.c_cc[VMIN] = 0;
+        options.c_cc[VTIME] = 0;
         
         tcsetattr(serial_fd_, TCSANOW, &options);
         tcflush(serial_fd_, TCIOFLUSH);
+        if (fcntl(serial_fd_, F_SETFL, O_NONBLOCK) != 0) {
+            ROS_WARN("Failed to set gimbal serial port non-blocking: errno=%d (%s)",
+                     errno, std::strerror(errno));
+        }
         
         return true;
     }

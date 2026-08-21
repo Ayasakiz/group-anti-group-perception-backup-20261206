@@ -102,16 +102,16 @@ uav_interfaces/CMakeFiles/uav_interfaces_generate_messages_py: /home/ubuntu/catk
 
 /home/ubuntu/catkin_ws/devel/lib/python3/dist-packages/uav_interfaces/msg/_YoloResult.py: /opt/ros/noetic/lib/genpy/genmsg_py.py
 /home/ubuntu/catkin_ws/devel/lib/python3/dist-packages/uav_interfaces/msg/_YoloResult.py: /home/ubuntu/catkin_ws/src/uav_interfaces/msg/YoloResult.msg
-/home/ubuntu/catkin_ws/devel/lib/python3/dist-packages/uav_interfaces/msg/_YoloResult.py: /opt/ros/noetic/share/std_msgs/msg/Header.msg
 /home/ubuntu/catkin_ws/devel/lib/python3/dist-packages/uav_interfaces/msg/_YoloResult.py: /home/ubuntu/catkin_ws/src/uav_interfaces/msg/YoloDetection.msg
+/home/ubuntu/catkin_ws/devel/lib/python3/dist-packages/uav_interfaces/msg/_YoloResult.py: /opt/ros/noetic/share/std_msgs/msg/Header.msg
 	@$(CMAKE_COMMAND) -E cmake_echo_color --switch=$(COLOR) --blue --bold --progress-dir=/home/ubuntu/catkin_ws/build/CMakeFiles --progress-num=$(CMAKE_PROGRESS_7) "Generating Python from MSG uav_interfaces/YoloResult"
 	cd /home/ubuntu/catkin_ws/build/uav_interfaces && ../catkin_generated/env_cached.sh /usr/bin/python3 /opt/ros/noetic/share/genpy/cmake/../../../lib/genpy/genmsg_py.py /home/ubuntu/catkin_ws/src/uav_interfaces/msg/YoloResult.msg -Iuav_interfaces:/home/ubuntu/catkin_ws/src/uav_interfaces/msg -Igeometry_msgs:/opt/ros/noetic/share/geometry_msgs/cmake/../msg -Istd_msgs:/opt/ros/noetic/share/std_msgs/cmake/../msg -Isensor_msgs:/opt/ros/noetic/share/sensor_msgs/cmake/../msg -p uav_interfaces -o /home/ubuntu/catkin_ws/devel/lib/python3/dist-packages/uav_interfaces/msg
 
 /home/ubuntu/catkin_ws/devel/lib/python3/dist-packages/uav_interfaces/srv/_YoloDetect.py: /opt/ros/noetic/lib/genpy/gensrv_py.py
 /home/ubuntu/catkin_ws/devel/lib/python3/dist-packages/uav_interfaces/srv/_YoloDetect.py: /home/ubuntu/catkin_ws/src/uav_interfaces/srv/YoloDetect.srv
-/home/ubuntu/catkin_ws/devel/lib/python3/dist-packages/uav_interfaces/srv/_YoloDetect.py: /opt/ros/noetic/share/sensor_msgs/msg/Image.msg
-/home/ubuntu/catkin_ws/devel/lib/python3/dist-packages/uav_interfaces/srv/_YoloDetect.py: /home/ubuntu/catkin_ws/src/uav_interfaces/msg/YoloResult.msg
 /home/ubuntu/catkin_ws/devel/lib/python3/dist-packages/uav_interfaces/srv/_YoloDetect.py: /home/ubuntu/catkin_ws/src/uav_interfaces/msg/YoloDetection.msg
+/home/ubuntu/catkin_ws/devel/lib/python3/dist-packages/uav_interfaces/srv/_YoloDetect.py: /home/ubuntu/catkin_ws/src/uav_interfaces/msg/YoloResult.msg
+/home/ubuntu/catkin_ws/devel/lib/python3/dist-packages/uav_interfaces/srv/_YoloDetect.py: /opt/ros/noetic/share/sensor_msgs/msg/Image.msg
 /home/ubuntu/catkin_ws/devel/lib/python3/dist-packages/uav_interfaces/srv/_YoloDetect.py: /opt/ros/noetic/share/std_msgs/msg/Header.msg
 	@$(CMAKE_COMMAND) -E cmake_echo_color --switch=$(COLOR) --blue --bold --progress-dir=/home/ubuntu/catkin_ws/build/CMakeFiles --progress-num=$(CMAKE_PROGRESS_8) "Generating Python code from SRV uav_interfaces/YoloDetect"
 	cd /home/ubuntu/catkin_ws/build/uav_interfaces && ../catkin_generated/env_cached.sh /usr/bin/python3 /opt/ros/noetic/share/genpy/cmake/../../../lib/genpy/gensrv_py.py /home/ubuntu/catkin_ws/src/uav_interfaces/srv/YoloDetect.srv -Iuav_interfaces:/home/ubuntu/catkin_ws/src/uav_interfaces/msg -Igeometry_msgs:/opt/ros/noetic/share/geometry_msgs/cmake/../msg -Istd_msgs:/opt/ros/noetic/share/std_msgs/cmake/../msg -Isensor_msgs:/opt/ros/noetic/share/sensor_msgs/cmake/../msg -p uav_interfaces -o /home/ubuntu/catkin_ws/devel/lib/python3/dist-packages/uav_interfaces/srv
