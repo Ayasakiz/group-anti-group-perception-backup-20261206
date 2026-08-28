@@ -55,7 +55,7 @@ class ResultUdpStreamer:
         rospy.on_shutdown(self.shutdown)
 
         rospy.loginfo(
-            "result_udp_streamer started: input=%s -> udp://%s:%d, fps=%.1f, bitrate=%dkbps, hw=%s",
+            "result_udp_streamer started: input=%s -> tcp://%s:%d, fps=%.1f, bitrate=%dkbps, hw=%s",
             self.input_topic,
             self.target_host,
             self.target_port,
@@ -170,7 +170,8 @@ class ResultUdpStreamer:
         )
         common_tail = (
             f"! h264parse ! rtph264pay config-interval=1 pt=96 "
-            f"! udpsink host={self.target_host} port={self.target_port} sync=false async=false"
+            f"! rtpstreampay ! tcpclientsink host={self.target_host} "
+            f"port={self.target_port} sync=false async=false"
         )
 
         if encoder == "nvv4l2h264enc":

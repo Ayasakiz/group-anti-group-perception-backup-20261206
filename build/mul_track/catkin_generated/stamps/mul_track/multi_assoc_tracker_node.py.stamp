@@ -237,7 +237,7 @@ class H264RtpStreamer:
                 self.writer_size = (width, height)
                 self.writer_encoder = encoder
                 rospy.loginfo(
-                    "[MultiAssocTracker] H264 RTP %s opened with %s -> udp://%s:%d",
+                    "[MultiAssocTracker] H264 RTP/TCP %s opened with %s -> tcp://%s:%d",
                     self.name,
                     encoder,
                     self.target_host,
@@ -266,7 +266,8 @@ class H264RtpStreamer:
         )
         common_tail = (
             f"! h264parse ! rtph264pay config-interval=1 pt=96 "
-            f"! udpsink host={self.target_host} port={self.target_port} sync=false async=false"
+            f"! rtpstreampay ! tcpclientsink host={self.target_host} "
+            f"port={self.target_port} sync=false async=false"
         )
 
         if encoder == "nvv4l2h264enc":
@@ -687,7 +688,7 @@ class MultiAssocTrackerNode:
                 auto_fallback_software=self.result_stream_auto_fallback_software,
             )
             rospy.loginfo(
-                "[MultiAssocTracker] H264 RTP %s enabled -> udp://%s:%d fps=%.1f bitrate=%dkbps",
+                "[MultiAssocTracker] H264 RTP/TCP %s enabled -> tcp://%s:%d fps=%.1f bitrate=%dkbps",
                 self.cam_tag,
                 self.result_stream_host,
                 self.result_stream_port,

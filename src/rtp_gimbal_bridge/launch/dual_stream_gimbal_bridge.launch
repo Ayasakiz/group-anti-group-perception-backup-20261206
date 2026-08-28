@@ -60,7 +60,7 @@
     <arg name="short_input_topic"              default="$(arg raw_relay_short_output_topic)" if="$(arg enable_raw_relay_recorder)" />
 
     <!-- 短焦 RTP 编码参数：
-         short_target_port：短焦 RTP 目标 UDP 端口。
+         short_target_port：短焦 RTP 目标 TCP 端口。
          short_fps：推流目标帧率。
          short_bitrate_kbps：H264 码率，单位 kbps。
          short_output_width / short_output_height：推流前缩放后的输出分辨率。
@@ -82,7 +82,7 @@
     <arg name="long_input_topic"               default="$(arg raw_relay_long_output_topic)" if="$(arg enable_raw_relay_recorder)" />
 
     <!-- 长焦 RTP 编码参数：
-         long_target_port：长焦 RTP 目标 UDP 端口。
+         long_target_port：长焦 RTP 目标 TCP 端口。
          long_fps：推流目标帧率。
          long_bitrate_kbps：H264 码率，单位 kbps。
          long_output_width / long_output_height：推流前缩放后的输出分辨率。

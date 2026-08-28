@@ -4,7 +4,6 @@
 PLD80A-mipi/CMakeFiles/dual_camera_node.dir/src/dual_camera_node.cpp.o
  /home/ubuntu/catkin_ws/src/PLD80A-mipi/src/dual_camera_node.cpp
  /opt/ros/noetic/include/cv_bridge/cv_bridge.h
- /opt/ros/noetic/include/geometry_msgs/Vector3.h
  /opt/ros/noetic/include/image_transport/camera_publisher.h
  /opt/ros/noetic/include/image_transport/camera_subscriber.h
  /opt/ros/noetic/include/image_transport/exception.h

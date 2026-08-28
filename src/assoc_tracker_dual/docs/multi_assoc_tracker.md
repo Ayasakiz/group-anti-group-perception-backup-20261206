@@ -360,7 +360,9 @@ result_image_height
 地面站或另一台机器可按 RTP/H264 方式接收。示例：
 
 ```bash
-gst-launch-1.0 -v udpsrc port=5601 caps="application/x-rtp,media=video,encoding-name=H264,payload=96" \
+gst-launch-1.0 -v tcpserversrc host=0.0.0.0 port=5601 \
+  ! application/x-rtp-stream ! rtpstreamdepay \
+  ! "application/x-rtp,media=video,encoding-name=H264,payload=96,clock-rate=90000" \
   ! rtph264depay ! h264parse ! avdec_h264 ! videoconvert ! autovideosink sync=false
 ```
 
