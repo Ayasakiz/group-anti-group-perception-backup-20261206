@@ -190,7 +190,7 @@
     <arg name="result_stream_host" default="192.168.2.2" />
     <arg name="result_stream_port_short" default="5600" />
     <arg name="result_stream_port_long" default="5601" />
-    <arg name="result_stream_fps" default="5.0" />
+    <arg name="result_stream_fps" default="15.0" />
     <arg name="result_stream_bitrate_kbps" default="4000" />
     <arg name="result_stream_keyframe_interval" default="30" />
     <arg name="result_stream_use_hw_encoder" default="true" />

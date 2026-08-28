@@ -729,7 +729,7 @@ echo '{"cmd":"status"}' | nc -u -w1 127.0.0.1 6000
 ```text
 1. NX launch 里的 result_stream_host 是否等于地面站 IP。
 2. 地面站 viewer 的 --short-port/--long-port 是否是 5600/5601。
-3. 地面站防火墙或网络是否允许 TCP 5600/5601。
+3. 地面站防火墙或网络是否允许 UDP 5600/5601。
 ```
 
 可以在启动 tracker 时显式写：

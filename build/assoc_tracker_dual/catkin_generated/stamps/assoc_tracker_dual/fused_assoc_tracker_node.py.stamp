@@ -204,8 +204,7 @@ class H264RtpStreamer:
         )
         common_tail = (
             f"! h264parse ! rtph264pay config-interval=1 pt=96 "
-            f"! rtpstreampay ! tcpclientsink host={self.target_host} "
-            f"port={self.target_port} sync=false async=false"
+            f"! udpsink host={self.target_host} port={self.target_port} sync=false async=false"
         )
 
         if encoder == "nvv4l2h264enc":

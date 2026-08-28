@@ -372,8 +372,7 @@ def merge_scalar_status(current, incoming):
 def build_gst_pipeline(port, latency_ms, decoder):
     caps = "application/x-rtp,media=video,encoding-name=H264,payload=96,clock-rate=90000"
     return (
-        f'tcpserversrc host=0.0.0.0 port={port} '
-        f'! application/x-rtp-stream ! rtpstreamdepay ! {caps} '
+        f'udpsrc port={port} caps="{caps}" '
         f"! rtpjitterbuffer latency={latency_ms} drop-on-latency=true "
         f"! rtph264depay ! {decoder} ! videoconvert "
         f"! appsink sync=false drop=true max-buffers=1"
@@ -416,25 +415,25 @@ class StreamReceiver:
 
             if not cap.isOpened():
                 with self.lock:
-                    self.error_text = f"Open failed on TCP {self.port}"
+                    self.error_text = f"Open failed on UDP {self.port}"
                 time.sleep(1.0)
                 continue
 
             with self.lock:
-                self.error_text = f"Receiving TCP {self.port}"
+                self.error_text = f"Receiving UDP {self.port}"
 
             while not self.stop_event.is_set():
                 ok, frame = cap.read()
                 if not ok or frame is None:
                     with self.lock:
-                        self.error_text = f"Disconnected on TCP {self.port}"
+                        self.error_text = f"Disconnected on UDP {self.port}"
                     break
 
                 with self.lock:
                     self.frame = frame
                     self.frame_id += 1
                     self.last_ok_time = time.time()
-                    self.error_text = f"Receiving TCP {self.port}"
+                    self.error_text = f"Receiving UDP {self.port}"
 
             cap.release()
             time.sleep(0.5)
@@ -1972,14 +1971,14 @@ def select_record_frame(short_data, long_data, nx_state, record_source):
 
 
 def parse_args():
-    parser = argparse.ArgumentParser(description="Receive and view short/long TCP H264 streams.")
-    parser.add_argument("--short-port", type=int, default=5600, help="TCP port for short stream")
-    parser.add_argument("--long-port", type=int, default=5601, help="TCP port for long stream")
+    parser = argparse.ArgumentParser(description="Receive and view short/long UDP H264 streams.")
+    parser.add_argument("--short-port", type=int, default=5600, help="UDP port for short stream")
+    parser.add_argument("--long-port", type=int, default=5601, help="UDP port for long stream")
     parser.add_argument("--latency-ms", type=int, default=50, help="RTP jitterbuffer latency")
     parser.add_argument("--decoder", default="avdec_h264", help="GStreamer decoder element")
     parser.add_argument("--display-height", type=int, default=540, help="Display height per stream")
     parser.add_argument("--stale-after-sec", type=float, default=1.0, help="Mark stream stale after this age")
-    parser.add_argument("--window-name", default="Dual TCP Viewer", help="OpenCV window title")
+    parser.add_argument("--window-name", default="Dual UDP Viewer", help="OpenCV window title")
     parser.add_argument("--gimbal-host", default=DEFAULT_TARGET_HOST, help="NX IP for gimbal UDP control")
     parser.add_argument("--gimbal-port", type=int, default=DEFAULT_TARGET_PORT, help="NX UDP port for gimbal control")
     parser.add_argument("--gimbal-refresh-hz", type=float, default=DEFAULT_REFRESH_HZ, help="Refresh rate while holding a control key")
