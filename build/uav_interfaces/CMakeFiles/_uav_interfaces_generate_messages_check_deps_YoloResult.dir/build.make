@@ -54,7 +54,7 @@ CMAKE_BINARY_DIR = /home/ubuntu/catkin_ws/build
 include uav_interfaces/CMakeFiles/_uav_interfaces_generate_messages_check_deps_YoloResult.dir/progress.make
 
 uav_interfaces/CMakeFiles/_uav_interfaces_generate_messages_check_deps_YoloResult:
-	cd /home/ubuntu/catkin_ws/build/uav_interfaces && ../catkin_generated/env_cached.sh /usr/bin/python3 /opt/ros/noetic/share/genmsg/cmake/../../../lib/genmsg/genmsg_check_deps.py uav_interfaces /home/ubuntu/catkin_ws/src/uav_interfaces/msg/YoloResult.msg uav_interfaces/YoloDetection:std_msgs/Header
+	cd /home/ubuntu/catkin_ws/build/uav_interfaces && ../catkin_generated/env_cached.sh /usr/bin/python3 /opt/ros/noetic/share/genmsg/cmake/../../../lib/genmsg/genmsg_check_deps.py uav_interfaces /home/ubuntu/catkin_ws/src/uav_interfaces/msg/YoloResult.msg std_msgs/Header:uav_interfaces/YoloDetection
 
 _uav_interfaces_generate_messages_check_deps_YoloResult: uav_interfaces/CMakeFiles/_uav_interfaces_generate_messages_check_deps_YoloResult
 _uav_interfaces_generate_messages_check_deps_YoloResult: uav_interfaces/CMakeFiles/_uav_interfaces_generate_messages_check_deps_YoloResult.dir/build.make

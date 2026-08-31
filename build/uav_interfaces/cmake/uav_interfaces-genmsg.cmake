@@ -49,12 +49,12 @@ add_custom_target(_uav_interfaces_generate_messages_check_deps_${_filename}
 
 get_filename_component(_filename "/home/ubuntu/catkin_ws/src/uav_interfaces/msg/YoloResult.msg" NAME_WE)
 add_custom_target(_uav_interfaces_generate_messages_check_deps_${_filename}
-  COMMAND ${CATKIN_ENV} ${PYTHON_EXECUTABLE} ${GENMSG_CHECK_DEPS_SCRIPT} "uav_interfaces" "/home/ubuntu/catkin_ws/src/uav_interfaces/msg/YoloResult.msg" "uav_interfaces/YoloDetection:std_msgs/Header"
+  COMMAND ${CATKIN_ENV} ${PYTHON_EXECUTABLE} ${GENMSG_CHECK_DEPS_SCRIPT} "uav_interfaces" "/home/ubuntu/catkin_ws/src/uav_interfaces/msg/YoloResult.msg" "std_msgs/Header:uav_interfaces/YoloDetection"
 )
 
 get_filename_component(_filename "/home/ubuntu/catkin_ws/src/uav_interfaces/srv/YoloDetect.srv" NAME_WE)
 add_custom_target(_uav_interfaces_generate_messages_check_deps_${_filename}
-  COMMAND ${CATKIN_ENV} ${PYTHON_EXECUTABLE} ${GENMSG_CHECK_DEPS_SCRIPT} "uav_interfaces" "/home/ubuntu/catkin_ws/src/uav_interfaces/srv/YoloDetect.srv" "uav_interfaces/YoloDetection:std_msgs/Header:sensor_msgs/Image:uav_interfaces/YoloResult"
+  COMMAND ${CATKIN_ENV} ${PYTHON_EXECUTABLE} ${GENMSG_CHECK_DEPS_SCRIPT} "uav_interfaces" "/home/ubuntu/catkin_ws/src/uav_interfaces/srv/YoloDetect.srv" "uav_interfaces/YoloDetection:std_msgs/Header:uav_interfaces/YoloResult:sensor_msgs/Image"
 )
 
 #
@@ -102,7 +102,7 @@ _generate_msg_cpp(uav_interfaces
 _generate_msg_cpp(uav_interfaces
   "/home/ubuntu/catkin_ws/src/uav_interfaces/msg/YoloResult.msg"
   "${MSG_I_FLAGS}"
-  "/home/ubuntu/catkin_ws/src/uav_interfaces/msg/YoloDetection.msg;/opt/ros/noetic/share/std_msgs/cmake/../msg/Header.msg"
+  "/opt/ros/noetic/share/std_msgs/cmake/../msg/Header.msg;/home/ubuntu/catkin_ws/src/uav_interfaces/msg/YoloDetection.msg"
   ${CATKIN_DEVEL_PREFIX}/${gencpp_INSTALL_DIR}/uav_interfaces
 )
 
@@ -110,7 +110,7 @@ _generate_msg_cpp(uav_interfaces
 _generate_srv_cpp(uav_interfaces
   "/home/ubuntu/catkin_ws/src/uav_interfaces/srv/YoloDetect.srv"
   "${MSG_I_FLAGS}"
-  "/home/ubuntu/catkin_ws/src/uav_interfaces/msg/YoloDetection.msg;/opt/ros/noetic/share/std_msgs/cmake/../msg/Header.msg;/opt/ros/noetic/share/sensor_msgs/cmake/../msg/Image.msg;/home/ubuntu/catkin_ws/src/uav_interfaces/msg/YoloResult.msg"
+  "/home/ubuntu/catkin_ws/src/uav_interfaces/msg/YoloDetection.msg;/opt/ros/noetic/share/std_msgs/cmake/../msg/Header.msg;/home/ubuntu/catkin_ws/src/uav_interfaces/msg/YoloResult.msg;/opt/ros/noetic/share/sensor_msgs/cmake/../msg/Image.msg"
   ${CATKIN_DEVEL_PREFIX}/${gencpp_INSTALL_DIR}/uav_interfaces
 )
 
@@ -191,7 +191,7 @@ _generate_msg_eus(uav_interfaces
 _generate_msg_eus(uav_interfaces
   "/home/ubuntu/catkin_ws/src/uav_interfaces/msg/YoloResult.msg"
   "${MSG_I_FLAGS}"
-  "/home/ubuntu/catkin_ws/src/uav_interfaces/msg/YoloDetection.msg;/opt/ros/noetic/share/std_msgs/cmake/../msg/Header.msg"
+  "/opt/ros/noetic/share/std_msgs/cmake/../msg/Header.msg;/home/ubuntu/catkin_ws/src/uav_interfaces/msg/YoloDetection.msg"
   ${CATKIN_DEVEL_PREFIX}/${geneus_INSTALL_DIR}/uav_interfaces
 )
 
@@ -199,7 +199,7 @@ _generate_msg_eus(uav_interfaces
 _generate_srv_eus(uav_interfaces
   "/home/ubuntu/catkin_ws/src/uav_interfaces/srv/YoloDetect.srv"
   "${MSG_I_FLAGS}"
-  "/home/ubuntu/catkin_ws/src/uav_interfaces/msg/YoloDetection.msg;/opt/ros/noetic/share/std_msgs/cmake/../msg/Header.msg;/opt/ros/noetic/share/sensor_msgs/cmake/../msg/Image.msg;/home/ubuntu/catkin_ws/src/uav_interfaces/msg/YoloResult.msg"
+  "/home/ubuntu/catkin_ws/src/uav_interfaces/msg/YoloDetection.msg;/opt/ros/noetic/share/std_msgs/cmake/../msg/Header.msg;/home/ubuntu/catkin_ws/src/uav_interfaces/msg/YoloResult.msg;/opt/ros/noetic/share/sensor_msgs/cmake/../msg/Image.msg"
   ${CATKIN_DEVEL_PREFIX}/${geneus_INSTALL_DIR}/uav_interfaces
 )
 
@@ -280,7 +280,7 @@ _generate_msg_lisp(uav_interfaces
 _generate_msg_lisp(uav_interfaces
   "/home/ubuntu/catkin_ws/src/uav_interfaces/msg/YoloResult.msg"
   "${MSG_I_FLAGS}"
-  "/home/ubuntu/catkin_ws/src/uav_interfaces/msg/YoloDetection.msg;/opt/ros/noetic/share/std_msgs/cmake/../msg/Header.msg"
+  "/opt/ros/noetic/share/std_msgs/cmake/../msg/Header.msg;/home/ubuntu/catkin_ws/src/uav_interfaces/msg/YoloDetection.msg"
   ${CATKIN_DEVEL_PREFIX}/${genlisp_INSTALL_DIR}/uav_interfaces
 )
 
@@ -288,7 +288,7 @@ _generate_msg_lisp(uav_interfaces
 _generate_srv_lisp(uav_interfaces
   "/home/ubuntu/catkin_ws/src/uav_interfaces/srv/YoloDetect.srv"
   "${MSG_I_FLAGS}"
-  "/home/ubuntu/catkin_ws/src/uav_interfaces/msg/YoloDetection.msg;/opt/ros/noetic/share/std_msgs/cmake/../msg/Header.msg;/opt/ros/noetic/share/sensor_msgs/cmake/../msg/Image.msg;/home/ubuntu/catkin_ws/src/uav_interfaces/msg/YoloResult.msg"
+  "/home/ubuntu/catkin_ws/src/uav_interfaces/msg/YoloDetection.msg;/opt/ros/noetic/share/std_msgs/cmake/../msg/Header.msg;/home/ubuntu/catkin_ws/src/uav_interfaces/msg/YoloResult.msg;/opt/ros/noetic/share/sensor_msgs/cmake/../msg/Image.msg"
   ${CATKIN_DEVEL_PREFIX}/${genlisp_INSTALL_DIR}/uav_interfaces
 )
 
@@ -369,7 +369,7 @@ _generate_msg_nodejs(uav_interfaces
 _generate_msg_nodejs(uav_interfaces
   "/home/ubuntu/catkin_ws/src/uav_interfaces/msg/YoloResult.msg"
   "${MSG_I_FLAGS}"
-  "/home/ubuntu/catkin_ws/src/uav_interfaces/msg/YoloDetection.msg;/opt/ros/noetic/share/std_msgs/cmake/../msg/Header.msg"
+  "/opt/ros/noetic/share/std_msgs/cmake/../msg/Header.msg;/home/ubuntu/catkin_ws/src/uav_interfaces/msg/YoloDetection.msg"
   ${CATKIN_DEVEL_PREFIX}/${gennodejs_INSTALL_DIR}/uav_interfaces
 )
 
@@ -377,7 +377,7 @@ _generate_msg_nodejs(uav_interfaces
 _generate_srv_nodejs(uav_interfaces
   "/home/ubuntu/catkin_ws/src/uav_interfaces/srv/YoloDetect.srv"
   "${MSG_I_FLAGS}"
-  "/home/ubuntu/catkin_ws/src/uav_interfaces/msg/YoloDetection.msg;/opt/ros/noetic/share/std_msgs/cmake/../msg/Header.msg;/opt/ros/noetic/share/sensor_msgs/cmake/../msg/Image.msg;/home/ubuntu/catkin_ws/src/uav_interfaces/msg/YoloResult.msg"
+  "/home/ubuntu/catkin_ws/src/uav_interfaces/msg/YoloDetection.msg;/opt/ros/noetic/share/std_msgs/cmake/../msg/Header.msg;/home/ubuntu/catkin_ws/src/uav_interfaces/msg/YoloResult.msg;/opt/ros/noetic/share/sensor_msgs/cmake/../msg/Image.msg"
   ${CATKIN_DEVEL_PREFIX}/${gennodejs_INSTALL_DIR}/uav_interfaces
 )
 
@@ -458,7 +458,7 @@ _generate_msg_py(uav_interfaces
 _generate_msg_py(uav_interfaces
   "/home/ubuntu/catkin_ws/src/uav_interfaces/msg/YoloResult.msg"
   "${MSG_I_FLAGS}"
-  "/home/ubuntu/catkin_ws/src/uav_interfaces/msg/YoloDetection.msg;/opt/ros/noetic/share/std_msgs/cmake/../msg/Header.msg"
+  "/opt/ros/noetic/share/std_msgs/cmake/../msg/Header.msg;/home/ubuntu/catkin_ws/src/uav_interfaces/msg/YoloDetection.msg"
   ${CATKIN_DEVEL_PREFIX}/${genpy_INSTALL_DIR}/uav_interfaces
 )
 
@@ -466,7 +466,7 @@ _generate_msg_py(uav_interfaces
 _generate_srv_py(uav_interfaces
   "/home/ubuntu/catkin_ws/src/uav_interfaces/srv/YoloDetect.srv"
   "${MSG_I_FLAGS}"
-  "/home/ubuntu/catkin_ws/src/uav_interfaces/msg/YoloDetection.msg;/opt/ros/noetic/share/std_msgs/cmake/../msg/Header.msg;/opt/ros/noetic/share/sensor_msgs/cmake/../msg/Image.msg;/home/ubuntu/catkin_ws/src/uav_interfaces/msg/YoloResult.msg"
+  "/home/ubuntu/catkin_ws/src/uav_interfaces/msg/YoloDetection.msg;/opt/ros/noetic/share/std_msgs/cmake/../msg/Header.msg;/home/ubuntu/catkin_ws/src/uav_interfaces/msg/YoloResult.msg;/opt/ros/noetic/share/sensor_msgs/cmake/../msg/Image.msg"
   ${CATKIN_DEVEL_PREFIX}/${genpy_INSTALL_DIR}/uav_interfaces
 )
 
