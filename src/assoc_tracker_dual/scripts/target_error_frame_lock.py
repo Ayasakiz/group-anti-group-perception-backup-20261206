@@ -205,3 +205,74 @@ class TargetErrorFrameLocker:
         if route == 1:
             return "long"
         return str(route)
+
+
+class TargetErrorLinearDecay:
+    """Linearly scale target error for a configurable number of tracking frames.
+
+    The ramp starts when the tracker enters TRACKING after initialization (or
+    reacquisition).  Only x/y are scaled; the status/camera fields are kept.
+    """
+
+    def __init__(
+        self,
+        enabled=False,
+        decay_frames=0,
+        error_threshold=0.0,
+        start_scale=1.0,
+        end_scale=0.0,
+    ):
+        self.enabled = as_bool(enabled)
+        self.decay_frames = max(0, int(decay_frames))
+        self.error_threshold = max(0.0, finite_float(error_threshold, 0.0))
+        self.start_scale = finite_float(start_scale, 1.0)
+        self.end_scale = finite_float(end_scale, 0.0)
+        self.reset()
+
+    @classmethod
+    def from_ros_params(cls, rospy):
+        return cls(
+            enabled=rospy.get_param("~target_error_linear_decay_enable", False),
+            decay_frames=rospy.get_param("~target_error_linear_decay_frames", 0),
+            error_threshold=rospy.get_param("~target_error_linear_decay_threshold", 0.0),
+            start_scale=rospy.get_param("~target_error_linear_decay_start_scale", 1.0),
+            end_scale=rospy.get_param("~target_error_linear_decay_end_scale", 0.0),
+        )
+
+    def reset(self):
+        self._tracking = False
+        self._frame = 0
+
+    def apply(self, msg, state):
+        """Apply the ramp; state 1 is TRACKING, other states reset it."""
+        if not self.enabled or self.decay_frames <= 0:
+            return msg
+
+        try:
+            is_tracking = int(state) == 1
+        except (TypeError, ValueError):
+            is_tracking = False
+        if not is_tracking:
+            self.reset()
+            return msg
+
+        if max(abs(float(msg.x)), abs(float(msg.y))) <= self.error_threshold:
+            return msg
+
+        if not self._tracking:
+            self._tracking = True
+            self._frame = 0
+        progress = min(float(self._frame) / float(self.decay_frames), 1.0)
+        scale = self.start_scale + (self.end_scale - self.start_scale) * progress
+        out = self._copy_msg(msg, msg.x * scale, msg.y * scale)
+        self._frame += 1
+        return out
+
+    @staticmethod
+    def _copy_msg(msg, x, y):
+        out = Quaternion()
+        out.x = float(x)
+        out.y = float(y)
+        out.z = float(msg.z)
+        out.w = float(msg.w)
+        return out

@@ -72,6 +72,11 @@
     <arg name="target_error_frame_lock_interpolate_alpha" default="0.5" />
     <arg name="target_error_frame_lock_filter_alpha" default="0.35" />
     <arg name="target_error_frame_lock_prev_scale" default="1.0" />
+    <arg name="target_error_linear_decay_enable" default="true" />
+    <arg name="target_error_linear_decay_frames" default="60" />
+    <arg name="target_error_linear_decay_threshold" default="0.0" />
+    <arg name="target_error_linear_decay_start_scale" default="1.0" />
+    <arg name="target_error_linear_decay_end_scale" default="0.0" />
 
     <arg name="yolo_pkg" default="yolov5_ros" />
     <arg name="yolo_weights" default="/home/ubuntu/catkin_ws/src/yolov5_ros/xiaobaji_yolov5s_best_2k_1280_int8.engine" />
@@ -165,7 +170,7 @@
     <arg name="hist_v_min" default="20" />
     <arg name="hist_v_max" default="240" />
     <arg name="gate_dist_ratio" default="2.5" />
-    <arg name="gate_dist_abs_min" default="60.0" />
+    <arg name="gate_dist_abs_min" default="80.0" />
     <arg name="gate_area_ratio_min" default="0.3" />
     <arg name="gate_area_ratio_max" default="3.5" />
     <arg name="gate_iou_min" default="0.0" />
@@ -280,6 +285,11 @@
             <param name="target_error_frame_lock_interpolate_alpha" value="$(arg target_error_frame_lock_interpolate_alpha)" />
             <param name="target_error_frame_lock_filter_alpha" value="$(arg target_error_frame_lock_filter_alpha)" />
             <param name="target_error_frame_lock_prev_scale" value="$(arg target_error_frame_lock_prev_scale)" />
+            <param name="target_error_linear_decay_enable" value="$(arg target_error_linear_decay_enable)" />
+            <param name="target_error_linear_decay_frames" value="$(arg target_error_linear_decay_frames)" />
+            <param name="target_error_linear_decay_threshold" value="$(arg target_error_linear_decay_threshold)" />
+            <param name="target_error_linear_decay_start_scale" value="$(arg target_error_linear_decay_start_scale)" />
+            <param name="target_error_linear_decay_end_scale" value="$(arg target_error_linear_decay_end_scale)" />
             <param name="publish_lost_box" value="$(arg publish_lost_box)" />
             <param name="lost_box_keep_frames" value="$(arg lost_box_keep_frames)" />
             <param name="image_buffer_frames" value="$(arg image_buffer_frames)" />

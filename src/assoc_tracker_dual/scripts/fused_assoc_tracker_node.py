@@ -63,7 +63,7 @@ from assoc_tracker_core import (
     load_tracker_params,
     tracking_measurement_is_valid,
 )
-from target_error_frame_lock import TargetErrorFrameLocker
+from target_error_frame_lock import TargetErrorFrameLocker, TargetErrorLinearDecay
 from embedded_yolo import EmbeddedYolo, _load_yolov5_modules
 
 
@@ -334,6 +334,7 @@ class FusedAssocTrackerNode:
             log_func=lambda *args, **kwargs: None,
             log_label="[FusedAssocTracker] Target error",
         )
+        self.target_error_linear_decay = TargetErrorLinearDecay.from_ros_params(rospy)
 
         self.video_recording_enable_topic = rospy.get_param(
             "~video_recording_enable_topic", topics.control.video_recording_enable
@@ -548,6 +549,7 @@ class FusedAssocTrackerNode:
             self._publish_state()
         if not self.enabled:
             self.target_error_frame_locker.reset()
+            self.target_error_linear_decay.reset()
             with self.tracker_lock:
                 self.tracker.reset()
             self._publish_tracking_rect(None, 0.0, TrackerState.INITIALIZING)
@@ -805,6 +807,9 @@ class FusedAssocTrackerNode:
             out,
             route=self.camera_type,
             tracking_enabled=self.enabled,
+        )
+        out = self.target_error_linear_decay.apply(
+            out, 1 if lost == 0 else (0 if lost == 2 else 2)
         )
         self.pub_error.publish(out)
 
