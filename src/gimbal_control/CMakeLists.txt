@@ -20,6 +20,7 @@ include_directories(
 
 # Gimbal Tracking Node
 add_executable(gimbal_tracking_node src/gimbal_tracking_node.cpp)
+add_dependencies(gimbal_tracking_node ${catkin_EXPORTED_TARGETS})
 target_link_libraries(gimbal_tracking_node ${catkin_LIBRARIES})
 
 
