@@ -211,22 +211,25 @@ class TargetErrorLinearDecay:
     """Linearly scale target error for a configurable number of tracking frames.
 
     The ramp starts when the tracker enters TRACKING after initialization (or
-    reacquisition).  Only x/y are scaled; the status/camera fields are kept.
+    reacquisition).  X and Y have independent thresholds; only an axis whose
+    error exceeds its threshold is scaled.  Status/camera fields are kept.
     """
 
     def __init__(
         self,
         enabled=False,
         decay_frames=0,
-        error_threshold=0.0,
-        start_scale=1.0,
-        end_scale=0.0,
+        error_threshold_x=0.0,
+        error_threshold_y=0.0,
+        start_scale=0.0,
+        end_scale=1.0,
     ):
         self.enabled = as_bool(enabled)
         self.decay_frames = max(0, int(decay_frames))
-        self.error_threshold = max(0.0, finite_float(error_threshold, 0.0))
-        self.start_scale = finite_float(start_scale, 1.0)
-        self.end_scale = finite_float(end_scale, 0.0)
+        self.error_threshold_x = max(0.0, finite_float(error_threshold_x, 0.0))
+        self.error_threshold_y = max(0.0, finite_float(error_threshold_y, 0.0))
+        self.start_scale = finite_float(start_scale, 0.0)
+        self.end_scale = finite_float(end_scale, 1.0)
         self.reset()
 
     @classmethod
@@ -234,9 +237,16 @@ class TargetErrorLinearDecay:
         return cls(
             enabled=rospy.get_param("~target_error_linear_decay_enable", False),
             decay_frames=rospy.get_param("~target_error_linear_decay_frames", 0),
-            error_threshold=rospy.get_param("~target_error_linear_decay_threshold", 0.0),
-            start_scale=rospy.get_param("~target_error_linear_decay_start_scale", 1.0),
-            end_scale=rospy.get_param("~target_error_linear_decay_end_scale", 0.0),
+            error_threshold_x=rospy.get_param(
+                "~target_error_linear_decay_threshold_x",
+                rospy.get_param("~target_error_linear_decay_threshold", 0.0),
+            ),
+            error_threshold_y=rospy.get_param(
+                "~target_error_linear_decay_threshold_y",
+                rospy.get_param("~target_error_linear_decay_threshold", 0.0),
+            ),
+            start_scale=rospy.get_param("~target_error_linear_decay_start_scale", 0.0),
+            end_scale=rospy.get_param("~target_error_linear_decay_end_scale", 1.0),
         )
 
     def reset(self):
@@ -256,7 +266,9 @@ class TargetErrorLinearDecay:
             self.reset()
             return msg
 
-        if max(abs(float(msg.x)), abs(float(msg.y))) <= self.error_threshold:
+        x_active = abs(float(msg.x)) > self.error_threshold_x
+        y_active = abs(float(msg.y)) > self.error_threshold_y
+        if not x_active and not y_active:
             return msg
 
         if not self._tracking:
@@ -264,7 +276,11 @@ class TargetErrorLinearDecay:
             self._frame = 0
         progress = min(float(self._frame) / float(self.decay_frames), 1.0)
         scale = self.start_scale + (self.end_scale - self.start_scale) * progress
-        out = self._copy_msg(msg, msg.x * scale, msg.y * scale)
+        out = self._copy_msg(
+            msg,
+            msg.x * scale if x_active else msg.x,
+            msg.y * scale if y_active else msg.y,
+        )
         self._frame += 1
         return out
 

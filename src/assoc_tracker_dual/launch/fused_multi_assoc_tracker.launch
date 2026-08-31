@@ -74,9 +74,10 @@
     <arg name="target_error_frame_lock_prev_scale" default="1.0" />
     <arg name="target_error_linear_decay_enable" default="true" />
     <arg name="target_error_linear_decay_frames" default="60" />
-    <arg name="target_error_linear_decay_threshold" default="0.0" />
-    <arg name="target_error_linear_decay_start_scale" default="1.0" />
-    <arg name="target_error_linear_decay_end_scale" default="0.0" />
+    <arg name="target_error_linear_decay_threshold_x" default="300.0" />
+    <arg name="target_error_linear_decay_threshold_y" default="150.0" />
+    <arg name="target_error_linear_decay_start_scale" default="0.0" />
+    <arg name="target_error_linear_decay_end_scale" default="1.0" />
 
     <arg name="yolo_pkg" default="yolov5_ros" />
     <arg name="yolo_weights" default="/home/ubuntu/catkin_ws/src/yolov5_ros/xiaobaji_yolov5s_best_2k_1280_int8.engine" />
@@ -287,7 +288,8 @@
             <param name="target_error_frame_lock_prev_scale" value="$(arg target_error_frame_lock_prev_scale)" />
             <param name="target_error_linear_decay_enable" value="$(arg target_error_linear_decay_enable)" />
             <param name="target_error_linear_decay_frames" value="$(arg target_error_linear_decay_frames)" />
-            <param name="target_error_linear_decay_threshold" value="$(arg target_error_linear_decay_threshold)" />
+            <param name="target_error_linear_decay_threshold_x" value="$(arg target_error_linear_decay_threshold_x)" />
+            <param name="target_error_linear_decay_threshold_y" value="$(arg target_error_linear_decay_threshold_y)" />
             <param name="target_error_linear_decay_start_scale" value="$(arg target_error_linear_decay_start_scale)" />
             <param name="target_error_linear_decay_end_scale" value="$(arg target_error_linear_decay_end_scale)" />
             <param name="publish_lost_box" value="$(arg publish_lost_box)" />
