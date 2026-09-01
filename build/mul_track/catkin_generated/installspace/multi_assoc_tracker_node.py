@@ -56,9 +56,13 @@ from classifier_filter import ClassifierFilter  # noqa: E402
 from multi_assoc_tracker_core import MultiAssocParams, MultiAssocTracker  # noqa: E402
 
 try:
-    from target_error_frame_lock import TargetErrorFrameLocker  # noqa: E402
+    from target_error_frame_lock import (  # noqa: E402
+        TargetErrorFrameLocker,
+        TargetErrorLinearDecay,
+    )
 except Exception:  # pragma: no cover
     TargetErrorFrameLocker = None
+    TargetErrorLinearDecay = None
 
 try:
     from tools import AsyncVideoWriter  # noqa: E402
@@ -127,6 +131,15 @@ class _NoopTargetErrorFrameLocker:
 
     def apply(self, msg: Quaternion, route: float, tracking_enabled: bool) -> Quaternion:
         del route, tracking_enabled
+        return msg
+
+
+class _NoopTargetErrorLinearDecay:
+    def reset(self) -> None:
+        pass
+
+    def apply(self, msg: Quaternion, state: int) -> Quaternion:
+        del state
         return msg
 
 
@@ -419,6 +432,11 @@ class MultiAssocTrackerNode:
             )
         else:
             self.target_error_frame_locker = _NoopTargetErrorFrameLocker()
+        self.target_error_linear_decay = (
+            TargetErrorLinearDecay.from_ros_params(rospy)
+            if TargetErrorLinearDecay is not None
+            else _NoopTargetErrorLinearDecay()
+        )
 
         self.publish_lost_box = self._as_bool(rospy.get_param("~publish_lost_box", True))
         self.lost_box_keep_frames = int(rospy.get_param("~lost_box_keep_frames", 6))
@@ -941,6 +959,7 @@ class MultiAssocTrackerNode:
                 self._clear_single_target_lock_locked(reset_single=False)
                 self._reset_single_tracker_locked()
             self.target_error_frame_locker.reset()
+            self.target_error_linear_decay.reset()
             self._publish_tracking_rect(None, 0.0, TrackerState.INITIALIZING, None)
             self._publish_tracks([])
 
@@ -979,6 +998,7 @@ class MultiAssocTrackerNode:
             self._reset_single_tracker_locked(requested_id)
         rospy.loginfo("[MultiAssocTracker] requested target id -> %d", requested_id)
         self.target_error_frame_locker.reset()
+        self.target_error_linear_decay.reset()
         self._publish_selected_target_id_state()
         self._request_gimbal_target_mode(requested_id)
 
@@ -997,6 +1017,7 @@ class MultiAssocTrackerNode:
             with self.tracker_lock:
                 self._reset_single_tracker_locked()
             self.target_error_frame_locker.reset()
+            self.target_error_linear_decay.reset()
             self._publish_selected_target_id_state(0)
         elif enabled and self.requested_target_id <= 0:
             self.active_target_id = 0
@@ -1012,6 +1033,7 @@ class MultiAssocTrackerNode:
         with self.tracker_lock:
             self._reset_to_multi_select_locked()
         self.target_error_frame_locker.reset()
+        self.target_error_linear_decay.reset()
         self._publish_selected_target_id_state(0)
         rospy.loginfo("[MultiAssocTracker] reset to multi-target selection state")
 
@@ -1266,6 +1288,7 @@ class MultiAssocTrackerNode:
         if int(self.single_tracker_target_id) != target_id:
             self._reset_single_tracker_locked(target_id)
             self.target_error_frame_locker.reset()
+            self.target_error_linear_decay.reset()
 
         seeded = False
         if (
@@ -1772,6 +1795,9 @@ class MultiAssocTrackerNode:
             msg,
             route=self.camera_type,
             tracking_enabled=self.enabled,
+        )
+        msg = self.target_error_linear_decay.apply(
+            msg, 1 if lost == 0 else (0 if lost == 2 else 2)
         )
         self.pub_error.publish(msg)
 

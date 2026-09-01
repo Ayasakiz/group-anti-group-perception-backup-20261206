@@ -285,3 +285,6 @@ CATKIN_IGNORE
 **/logs/
 *.bag
 *.bag.active
+
+# json
+frame_zero_offset.json

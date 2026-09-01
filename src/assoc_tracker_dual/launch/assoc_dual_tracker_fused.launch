@@ -115,6 +115,12 @@
     <arg name="target_error_frame_lock_interpolate_alpha" default="0.5" />
     <arg name="target_error_frame_lock_filter_alpha" default="0.35" />
     <arg name="target_error_frame_lock_prev_scale" default="1.0" />
+    <arg name="target_error_linear_decay_enable" default="false" />
+    <arg name="target_error_linear_decay_frames" default="30" />
+    <arg name="target_error_linear_decay_threshold_x" default="0.0" />
+    <arg name="target_error_linear_decay_threshold_y" default="0.0" />
+    <arg name="target_error_linear_decay_start_scale" default="0.0" />
+    <arg name="target_error_linear_decay_end_scale" default="1.0" />
 
     <!-- YOLO 推理参数：
          yolo_pkg 可选 yolov5_ros / yolov5_tph_ros / yolov6_ros / yolov10_ros；
@@ -358,6 +364,12 @@
             <param name="target_error_frame_lock_interpolate_alpha" value="$(arg target_error_frame_lock_interpolate_alpha)" />
             <param name="target_error_frame_lock_filter_alpha" value="$(arg target_error_frame_lock_filter_alpha)" />
             <param name="target_error_frame_lock_prev_scale" value="$(arg target_error_frame_lock_prev_scale)" />
+            <param name="target_error_linear_decay_enable" value="$(arg target_error_linear_decay_enable)" />
+            <param name="target_error_linear_decay_frames" value="$(arg target_error_linear_decay_frames)" />
+            <param name="target_error_linear_decay_threshold_x" value="$(arg target_error_linear_decay_threshold_x)" />
+            <param name="target_error_linear_decay_threshold_y" value="$(arg target_error_linear_decay_threshold_y)" />
+            <param name="target_error_linear_decay_start_scale" value="$(arg target_error_linear_decay_start_scale)" />
+            <param name="target_error_linear_decay_end_scale" value="$(arg target_error_linear_decay_end_scale)" />
 
             <!-- 短焦 AssocTracker 关联、模板更新、状态机和运动模型参数。 -->
             <param name="hist_h_bins"         value="$(arg hist_h_bins)" />
@@ -471,6 +483,12 @@
             <param name="target_error_frame_lock_interpolate_alpha" value="$(arg target_error_frame_lock_interpolate_alpha)" />
             <param name="target_error_frame_lock_filter_alpha" value="$(arg target_error_frame_lock_filter_alpha)" />
             <param name="target_error_frame_lock_prev_scale" value="$(arg target_error_frame_lock_prev_scale)" />
+            <param name="target_error_linear_decay_enable" value="$(arg target_error_linear_decay_enable)" />
+            <param name="target_error_linear_decay_frames" value="$(arg target_error_linear_decay_frames)" />
+            <param name="target_error_linear_decay_threshold_x" value="$(arg target_error_linear_decay_threshold_x)" />
+            <param name="target_error_linear_decay_threshold_y" value="$(arg target_error_linear_decay_threshold_y)" />
+            <param name="target_error_linear_decay_start_scale" value="$(arg target_error_linear_decay_start_scale)" />
+            <param name="target_error_linear_decay_end_scale" value="$(arg target_error_linear_decay_end_scale)" />
 
             <!-- 长焦 AssocTracker 关联、模板更新、状态机和运动模型参数。 -->
             <param name="hist_h_bins"         value="$(arg hist_h_bins)" />

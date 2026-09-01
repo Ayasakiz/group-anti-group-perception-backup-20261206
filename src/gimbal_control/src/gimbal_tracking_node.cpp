@@ -61,6 +61,8 @@ public:
                                                aircraft_lla_valid_(false),
                                                target_geo_valid_(false),
                                                geo_guidance_active_(false),
+                                               use_fixed_target_altitude_(false),
+                                               fixed_target_altitude_m_(0.0),
                                                legacy_target_state_auto_switch_interface_enabled_(false),
                                                last_target_state_(std::numeric_limits<int>::min()),
                                                point_tracking_active_(false),
@@ -113,6 +115,8 @@ public:
         nh_.param("aircraft_state_topic", aircraft_state_topic_, std::string("/ego/state"));
         nh_.param("aircraft_lla_topic", aircraft_lla_topic_, std::string("/flight/aircraft_lla_deg_m"));
         nh_.param("geo_target_topic", geo_target_topic_, std::string("/target/state"));
+        nh_.param("use_fixed_target_altitude", use_fixed_target_altitude_, false);
+        nh_.param("fixed_target_altitude_m", fixed_target_altitude_m_, 0.0);
         nh_.param("geo_guidance_timeout", geo_guidance_timeout_, 1.0);
         nh_.param("aircraft_info_rate", aircraft_info_rate_, 10.0);
         nh_.param("enable_target_state_auto_switch", target_state_auto_switch_enabled_, false);
@@ -274,6 +278,11 @@ public:
                      home_topic_.c_str());
             ROS_DEBUG("Heading geo guidance: ego=%s, aircraft_lla=%s, target=%s",
                      aircraft_state_topic_.c_str(), aircraft_lla_topic_.c_str(), geo_target_topic_.c_str());
+            if (use_fixed_target_altitude_) {
+                ROS_DEBUG("Heading target altitude: fixed at %.3f m", fixed_target_altitude_m_);
+            } else {
+                ROS_DEBUG("Heading target altitude: from target topic");
+            }
             ROS_DEBUG("Target State Auto Switch: %s (%s, cmd topic: %s, state topic: %s, target state topic: %s, lost=%d -> heading, state>=%d -> target)",
                      target_state_auto_switch_enabled_ ? "ENABLED" : "DISABLED",
                      legacy_target_state_auto_switch_interface_enabled_ ? "local legacy manager" : "managed externally",
@@ -382,6 +391,8 @@ private:
     bool aircraft_lla_valid_;
     bool target_geo_valid_;
     bool geo_guidance_active_;
+    bool use_fixed_target_altitude_;
+    double fixed_target_altitude_m_;
     double aircraft_roll_rad_;
     double aircraft_pitch_rad_;
     double aircraft_yaw_rad_;
@@ -1593,14 +1604,22 @@ private:
     }
 
     void geoTargetCallback(const uav_interfaces::TargetState::ConstPtr& msg) {
+        const bool selected_altitude_valid = use_fixed_target_altitude_
+            ? std::isfinite(fixed_target_altitude_m_) && fixed_target_altitude_m_ >= 0.0
+            : std::isfinite(msg->alt_m) && msg->alt_m >= 0.0;
         const bool valid = msg->valid && (msg->source == 2 || msg->source == 3) &&
                            validLatitudeLongitude(msg->lat_deg, msg->lon_deg) &&
-                           std::isfinite(msg->alt_m) && msg->alt_m >= 0.0;
+                           selected_altitude_valid;
+        if (use_fixed_target_altitude_ && !selected_altitude_valid) {
+            ROS_ERROR_THROTTLE(2.0,
+                "Heading fixed target altitude is invalid: %.3f m. Set fixed_target_altitude_m to a non-negative value.",
+                fixed_target_altitude_m_);
+        }
         if (!valid) return;
         target_geo_valid_ = true;
         target_latitude_deg_ = msg->lat_deg;
         target_longitude_deg_ = msg->lon_deg;
-        target_altitude_m_ = msg->alt_m;
+        target_altitude_m_ = use_fixed_target_altitude_ ? fixed_target_altitude_m_ : msg->alt_m;
         const double lat_delta_m = (target_latitude_deg_ - aircraft_latitude_deg_) *
                                    111320.0;
         const double lon_delta_m = (target_longitude_deg_ - aircraft_longitude_deg_) *
@@ -1610,7 +1629,7 @@ private:
             std::abs(target_altitude_m_ - aircraft_altitude_m_) < 20.0) {
             ROS_WARN_THROTTLE(2.0,
                 "Heading target is coincident with aircraft (distance %.2fm, altitude delta %.1fm); "
-                "geo guidance will produce little/no gimbal rotation. Check /target/state publisher.",
+                "geo guidance will produce little/no gimbal rotation. Check target coordinates and altitude configuration.",
                 horizontal_delta_m, std::abs(target_altitude_m_ - aircraft_altitude_m_));
         }
         if (!is_enabled_ || control_mode_ != ControlMode::HEADING) {

@@ -72,6 +72,12 @@
     <arg name="target_error_frame_lock_interpolate_alpha" default="0.5" />
     <arg name="target_error_frame_lock_filter_alpha" default="0.35" />
     <arg name="target_error_frame_lock_prev_scale" default="1.0" />
+    <arg name="target_error_linear_decay_enable" default="false" />
+    <arg name="target_error_linear_decay_frames" default="30" />
+    <arg name="target_error_linear_decay_threshold_x" default="0.0" />
+    <arg name="target_error_linear_decay_threshold_y" default="0.0" />
+    <arg name="target_error_linear_decay_start_scale" default="0.0" />
+    <arg name="target_error_linear_decay_end_scale" default="1.0" />
 
     <arg name="yolo_pkg" default="yolov5_ros" />
     <arg name="yolo_weights"
@@ -212,6 +218,12 @@
             <param name="target_error_frame_lock_interpolate_alpha" value="$(arg target_error_frame_lock_interpolate_alpha)" />
             <param name="target_error_frame_lock_filter_alpha" value="$(arg target_error_frame_lock_filter_alpha)" />
             <param name="target_error_frame_lock_prev_scale" value="$(arg target_error_frame_lock_prev_scale)" />
+            <param name="target_error_linear_decay_enable" value="$(arg target_error_linear_decay_enable)" />
+            <param name="target_error_linear_decay_frames" value="$(arg target_error_linear_decay_frames)" />
+            <param name="target_error_linear_decay_threshold_x" value="$(arg target_error_linear_decay_threshold_x)" />
+            <param name="target_error_linear_decay_threshold_y" value="$(arg target_error_linear_decay_threshold_y)" />
+            <param name="target_error_linear_decay_start_scale" value="$(arg target_error_linear_decay_start_scale)" />
+            <param name="target_error_linear_decay_end_scale" value="$(arg target_error_linear_decay_end_scale)" />
 
             <param name="hist_h_bins"         value="$(arg hist_h_bins)" />
             <param name="hist_s_bins"         value="$(arg hist_s_bins)" />

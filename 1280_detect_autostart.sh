@@ -43,7 +43,7 @@ sleep 4
 
 run_window "tracker" "roslaunch assoc_tracker_dual fused_multi_assoc_tracker.launch \
 yolo_pkg:=yolov5_ros \
-yolo_weights:=/home/ubuntu/catkin_ws/src/yolov5_ros/yolov5s_best_nwd24_1280_5.9w_without_fixed_int8.engine \
+yolo_weights:=/home/ubuntu/catkin_ws/src/yolov5_ros/yolov5s_best_nwd24_1280_5.99w.engine \
 yolo_infer_w:=1280 \
 yolo_infer_h:=704 \
 publish_result_image:=false \
