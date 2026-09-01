@@ -138,9 +138,9 @@
     <arg name="min_detection_aspect_ratio" default="0.2" />
     <arg name="max_detection_aspect_ratio" default="5.0" />
     <arg name="iff_enable" default="true" />
-    <arg name="iff_engine_path" default="$(find yolov5_ros)/iff_mobilenetv3_large_ce_128_fp16_dyn.engine" />
+    <arg name="iff_engine_path" default="$(find yolov5_ros)/iff_multi_v8_e27_fp16_dyn.engine" />
     <arg name="iff_size" default="128" />
-    <arg name="iff_model" default="ce" />
+    <arg name="iff_model" default="multi" />
     <arg name="iff_temporal_enable" default="true" />
     <arg name="iff_temporal_window" default="40" />
     <arg name="iff_temporal_min_obs" default="30" />

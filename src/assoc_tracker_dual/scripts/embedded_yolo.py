@@ -477,12 +477,83 @@ class TRTEngine:
         return self._out_gpu[:n]
 
 
+
+class TRTEngine2Out:
+    """TensorRT engine with 2 outputs (logits + features) for multi-task IFF."""
+
+    def __init__(self, engine_path, device):
+        import tensorrt as trt
+        import struct
+        self.device = device
+        logger = trt.Logger(trt.Logger.ERROR)
+        trt.init_libnvinfer_plugins(logger, "")
+        with open(engine_path, "rb") as f:
+            raw = f.read()
+        pos = raw.rfind(_IFF_CENTER_MAGIC)
+        if pos >= 0:
+            raw = raw[:pos]
+        runtime = trt.Runtime(logger)
+        self.engine = runtime.deserialize_cuda_engine(raw)
+        if self.engine is None:
+            raise RuntimeError("Failed to deserialize: %s" % engine_path)
+        self.context = self.engine.create_execution_context()
+
+        self.input_name = None
+        self.output_names = []
+        for i in range(self.engine.num_bindings):
+            name = self.engine.get_binding_name(i)
+            if self.engine.binding_is_input(i):
+                self.input_name = name
+            else:
+                self.output_names.append(name)
+
+        self._in_idx = self.engine.get_binding_index(self.input_name)
+        self._out_indices = [self.engine.get_binding_index(n) for n in self.output_names]
+        in_shape = tuple(self.engine.get_binding_shape(self._in_idx))
+        self._dynamic = (-1 in in_shape)
+        if self._dynamic:
+            self._max_batch = self.engine.get_profile_shape(0, self.input_name)[2][0]
+        else:
+            self._max_batch = in_shape[0]
+        self._out_shapes = []
+        for idx in self._out_indices:
+            self._out_shapes.append(tuple(self.engine.get_binding_shape(idx)))
+        self._cached_n = -1
+        rospy.loginfo("[TRTEngine2Out] outputs=%s dynamic=%s max_batch=%d",
+                      self.output_names, self._dynamic, self._max_batch)
+
+    def infer(self, x):
+        n = x.shape[0]
+        if n > self._max_batch:
+            outs = [self.infer(x[i:i + self._max_batch]) for i in range(0, n, self._max_batch)]
+            return tuple(torch.cat(o) for o in zip(*outs))
+        addrs = [0] * self.engine.num_bindings
+        out_gpus = []
+        for i, idx in enumerate(self._out_indices):
+            out_dims = self._out_shapes[i]
+            if self._dynamic and -1 in out_dims:
+                out_full = (n,) + tuple(d for d in out_dims[1:])
+            else:
+                out_full = out_dims
+            og = torch.zeros(out_full, dtype=torch.float32, device=self.device)
+            out_gpus.append(og)
+            addrs[idx] = int(og.data_ptr())
+        if self._dynamic:
+            if n != self._cached_n:
+                self.context.set_binding_shape(self._in_idx, x.shape)
+                self._cached_n = n
+        addrs[self._in_idx] = int(x.data_ptr())
+        self.context.execute_v2(addrs)
+        return tuple(og[:n].clone() for og in out_gpus)
+
+
 class IFFClassifier:
     """敌我识别分类器 (TensorRT 动态 batch)。
 
-    支持两种模式:
+    支持三种模式:
       model="ce"   : CE 二分类, engine 输出 logits → softmax + 阈值
       model="svdd"  : CosSVDD 开集, engine 输出 raw embedding → F.normalize → cosine distance
+      model="multi" : Multi-task 单次推理, engine 输出 (logits, features) → AND 融合
 
     crop/resize/normalize 全在 GPU 上完成。
     """
@@ -506,14 +577,17 @@ class IFFClassifier:
         # SVDD: center 追加在 engine 文件尾部 (magic + dim + center_data)
         self.svdd_center = None
         self._svdd_center_np = None
-        if model == "svdd":
+        if model in ("svdd", "multi"):
             self.svdd_center = self._load_svdd_center(engine_path, device)
             self._svdd_center_np = self.svdd_center.cpu().numpy()
             rospy.loginfo("[IFF] svdd center loaded from engine, radius=%.4f",
                           self.svdd_radius)
 
         if device.type == "cuda" and os.path.exists(engine_path):
-            self.model = TRTEngine(engine_path, device)
+            if model == "multi":
+                self.model = TRTEngine2Out(engine_path, device)
+            else:
+                self.model = TRTEngine(engine_path, device)
             self.use_trt = True
             dummy = torch.randn(1, 3, size, size, device=device)
             for _ in range(3):
@@ -565,7 +639,23 @@ class IFFClassifier:
         with torch.no_grad():
             out = self.model.infer(batch) if self.use_trt else self.model(batch)
 
-        if self.model_type == "svdd":
+        if self.model_type == "multi":
+            # Multi-task: out = (logits, features) → AND fusion
+            logits, features = out
+            logits_np = logits.cpu().numpy()
+            mx = logits_np.max(axis=1, keepdims=True)
+            ex = np.exp(logits_np - mx)
+            probs = ex / ex.sum(axis=1, keepdims=True)
+            prob_ours = probs[:, 0]
+            ce_pred = prob_ours > IFF_THR
+            feat_np = features.cpu().numpy()
+            center_np = self._svdd_center_np
+            norms = np.sqrt((feat_np * feat_np).sum(axis=1, keepdims=True).clip(min=1e-12))
+            emb_np = feat_np / norms
+            cos_sim_np = (emb_np * center_np).sum(axis=1)
+            svdd_pred = cos_sim_np >= (1.0 - self.svdd_radius)
+            preds = (ce_pred & svdd_pred).astype(np.int64)
+        elif self.model_type == "svdd":
             # D2H first, then CPU postprocessing (avoid multiple small GPU kernels)
             out_np = out.cpu().numpy()
             center_np = self._svdd_center_np
