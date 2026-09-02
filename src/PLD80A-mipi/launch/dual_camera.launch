@@ -15,7 +15,7 @@
        约定 camera0 为短焦图像源，camera1 为长焦图像源；camera_manager 只通过 tracker/detector
        enable 话题切换使用哪一路，不会关闭这里已经启动的相机节点。
        enable_camera0/1 只在 roslaunch 启动时生效：false 表示对应相机节点不启动。 -->
-  <arg name="enable_camera0" default="true" />
+  <arg name="enable_camera0" default="false" />
   <arg name="enable_camera1" default="true" />
 
   <!-- Camera 0 -->

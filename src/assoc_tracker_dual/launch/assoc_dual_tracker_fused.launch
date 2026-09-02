@@ -88,6 +88,8 @@
     <arg name="target_error_height" default="1080" />
     <!-- TRACKING 内部仍保留旧 ID 时，连续多少个未命中帧后停止把旧框当作有效控制量。 -->
     <arg name="target_error_miss_stop_frames" default="5" />
+    <arg name="target_error_clamp_x" default="500.0" />
+    <arg name="target_error_clamp_y" default="300.0" />
     <!-- 活动路由的 lost=1 立即转发给云台，用于停止使用上一条脱靶量。 -->
     <arg name="forward_lost_target_error" default="true" />
 
@@ -109,18 +111,6 @@
          filter_alpha：低通滤波模式中越大响应越快。
          prev_scale：previous_scaled 模式中上一帧输出的缩放倍率。
          use_manager=true 时锁帧由 manager 做，tracker 内部锁帧会自动关闭，避免重复处理。 -->
-    <arg name="target_error_frame_lock_enable" default="false" />
-    <arg name="target_error_frame_lock_frames" default="0" />
-    <arg name="target_error_frame_lock_prelock_mode" default="raw" />
-    <arg name="target_error_frame_lock_interpolate_alpha" default="0.5" />
-    <arg name="target_error_frame_lock_filter_alpha" default="0.35" />
-    <arg name="target_error_frame_lock_prev_scale" default="1.0" />
-    <arg name="target_error_linear_decay_enable" default="false" />
-    <arg name="target_error_linear_decay_frames" default="30" />
-    <arg name="target_error_linear_decay_threshold_x" default="0.0" />
-    <arg name="target_error_linear_decay_threshold_y" default="0.0" />
-    <arg name="target_error_linear_decay_start_scale" default="0.0" />
-    <arg name="target_error_linear_decay_end_scale" default="1.0" />
 
     <!-- YOLO 推理参数：
          yolo_pkg 可选 yolov5_ros / yolov5_tph_ros / yolov6_ros / yolov10_ros；
@@ -358,18 +348,8 @@
             <param name="target_error_width"     value="$(arg target_error_width)" />
             <param name="target_error_height"    value="$(arg target_error_height)" />
             <param name="target_error_miss_stop_frames" value="$(arg target_error_miss_stop_frames)" />
-            <param name="target_error_frame_lock_enable" value="false" />
-            <param name="target_error_frame_lock_frames" value="$(arg target_error_frame_lock_frames)" />
-            <param name="target_error_frame_lock_prelock_mode" value="$(arg target_error_frame_lock_prelock_mode)" />
-            <param name="target_error_frame_lock_interpolate_alpha" value="$(arg target_error_frame_lock_interpolate_alpha)" />
-            <param name="target_error_frame_lock_filter_alpha" value="$(arg target_error_frame_lock_filter_alpha)" />
-            <param name="target_error_frame_lock_prev_scale" value="$(arg target_error_frame_lock_prev_scale)" />
-            <param name="target_error_linear_decay_enable" value="$(arg target_error_linear_decay_enable)" />
-            <param name="target_error_linear_decay_frames" value="$(arg target_error_linear_decay_frames)" />
-            <param name="target_error_linear_decay_threshold_x" value="$(arg target_error_linear_decay_threshold_x)" />
-            <param name="target_error_linear_decay_threshold_y" value="$(arg target_error_linear_decay_threshold_y)" />
-            <param name="target_error_linear_decay_start_scale" value="$(arg target_error_linear_decay_start_scale)" />
-            <param name="target_error_linear_decay_end_scale" value="$(arg target_error_linear_decay_end_scale)" />
+            <param name="target_error_clamp_x" value="$(arg target_error_clamp_x)" />
+            <param name="target_error_clamp_y" value="$(arg target_error_clamp_y)" />
 
             <!-- 短焦 AssocTracker 关联、模板更新、状态机和运动模型参数。 -->
             <param name="hist_h_bins"         value="$(arg hist_h_bins)" />
@@ -477,18 +457,8 @@
             <param name="target_error_width"     value="$(arg target_error_width)" />
             <param name="target_error_height"    value="$(arg target_error_height)" />
             <param name="target_error_miss_stop_frames" value="$(arg target_error_miss_stop_frames)" />
-            <param name="target_error_frame_lock_enable" value="false" />
-            <param name="target_error_frame_lock_frames" value="$(arg target_error_frame_lock_frames)" />
-            <param name="target_error_frame_lock_prelock_mode" value="$(arg target_error_frame_lock_prelock_mode)" />
-            <param name="target_error_frame_lock_interpolate_alpha" value="$(arg target_error_frame_lock_interpolate_alpha)" />
-            <param name="target_error_frame_lock_filter_alpha" value="$(arg target_error_frame_lock_filter_alpha)" />
-            <param name="target_error_frame_lock_prev_scale" value="$(arg target_error_frame_lock_prev_scale)" />
-            <param name="target_error_linear_decay_enable" value="$(arg target_error_linear_decay_enable)" />
-            <param name="target_error_linear_decay_frames" value="$(arg target_error_linear_decay_frames)" />
-            <param name="target_error_linear_decay_threshold_x" value="$(arg target_error_linear_decay_threshold_x)" />
-            <param name="target_error_linear_decay_threshold_y" value="$(arg target_error_linear_decay_threshold_y)" />
-            <param name="target_error_linear_decay_start_scale" value="$(arg target_error_linear_decay_start_scale)" />
-            <param name="target_error_linear_decay_end_scale" value="$(arg target_error_linear_decay_end_scale)" />
+            <param name="target_error_clamp_x" value="$(arg target_error_clamp_x)" />
+            <param name="target_error_clamp_y" value="$(arg target_error_clamp_y)" />
 
             <!-- 长焦 AssocTracker 关联、模板更新、状态机和运动模型参数。 -->
             <param name="hist_h_bins"         value="$(arg hist_h_bins)" />
@@ -651,12 +621,6 @@
             <param name="target_error_width"         value="$(arg target_error_width)" />
             <param name="target_error_height"        value="$(arg target_error_height)" />
             <param name="forward_lost_target_error" value="$(arg forward_lost_target_error)" />
-            <param name="target_error_frame_lock_enable" value="$(arg target_error_frame_lock_enable)" />
-            <param name="target_error_frame_lock_frames" value="$(arg target_error_frame_lock_frames)" />
-            <param name="target_error_frame_lock_prelock_mode" value="$(arg target_error_frame_lock_prelock_mode)" />
-            <param name="target_error_frame_lock_interpolate_alpha" value="$(arg target_error_frame_lock_interpolate_alpha)" />
-            <param name="target_error_frame_lock_filter_alpha" value="$(arg target_error_frame_lock_filter_alpha)" />
-            <param name="target_error_frame_lock_prev_scale" value="$(arg target_error_frame_lock_prev_scale)" />
             <param name="servo_stop_topic"           value="$(arg servo_stop_topic)" />
             <param name="servo_stop_on_target_lost"  value="$(arg servo_stop_on_target_lost)" />
             <param name="gimbal_control_mode_topic"  value="$(arg gimbal_control_mode_topic)" />

@@ -5,6 +5,7 @@ import os
 import sys
 import threading
 import time
+import math
 from typing import Any, Dict, List, Optional, Set, Tuple
 import cv2
 import numpy as np
@@ -53,14 +54,6 @@ from embedded_yolo import (  # noqa: E402
     _load_yolov5_modules,
 )
 
-try:
-    from target_error_frame_lock import (  # noqa: E402
-        TargetErrorFrameLocker,
-        TargetErrorLinearDecay,
-    )
-except Exception:  # pragma: no cover
-    TargetErrorFrameLocker = None
-    TargetErrorLinearDecay = None
 
 try:
     from tools import AsyncVideoWriter  # noqa: E402
@@ -147,22 +140,6 @@ def _iff_label(cls: int, conf: float = 0.0) -> str:
     return label + "?"
 
 
-class _NoopTargetErrorFrameLocker:
-    def reset(self) -> None:
-        pass
-
-    def apply(self, msg: Quaternion, route: float, tracking_enabled: bool) -> Quaternion:
-        del route, tracking_enabled
-        return msg
-
-
-class _NoopTargetErrorLinearDecay:
-    def reset(self) -> None:
-        pass
-
-    def apply(self, msg: Quaternion, state: int) -> Quaternion:
-        del state
-        return msg
 
 
 class H264RtpStreamer:
@@ -471,18 +448,13 @@ class MultiAssocTrackerNode:
             1,
             int(rospy.get_param("~target_error_miss_stop_frames", 5)),
         )
-        if TargetErrorFrameLocker is not None:
-            self.target_error_frame_locker = TargetErrorFrameLocker.from_ros_params(
-                rospy,
-                log_func=rospy.loginfo,
-                log_label="[MultiAssocTracker] Target error",
-            )
-        else:
-            self.target_error_frame_locker = _NoopTargetErrorFrameLocker()
-        self.target_error_linear_decay = (
-            TargetErrorLinearDecay.from_ros_params(rospy)
-            if TargetErrorLinearDecay is not None
-            else _NoopTargetErrorLinearDecay()
+        # 脱靶量双轴硬截断: 各轴超阈值则两轴同乘 min-scale, 方向不变。
+        # target_error_clamp_x/y 分别是 X/Y 方向(虚拟坐标系)的幅值上限; 0 关闭该轴。
+        self.target_error_clamp_x = float(
+            rospy.get_param("~target_error_clamp_x", 0.0)
+        )
+        self.target_error_clamp_y = float(
+            rospy.get_param("~target_error_clamp_y", 0.0)
         )
 
         self.publish_lost_box = self._as_bool(rospy.get_param("~publish_lost_box", True))
@@ -922,8 +894,6 @@ class MultiAssocTrackerNode:
                 self.selected_target_id = -1
                 self._reset_single_tracker_locked()
                 self._sky_stats.clear()
-            self.target_error_frame_locker.reset()
-            self.target_error_linear_decay.reset()
             self._publish_tracking_rect(None, 0.0, TrackerState.INITIALIZING, None)
             self._publish_tracks([])
 
@@ -959,10 +929,8 @@ class MultiAssocTrackerNode:
                 return
             # No active single target: record the selection as an intent.
             # _process_frame seeds the single tracker on the next frame.
-            self.selected_target_id = int(requested_id)
+        self.selected_target_id = int(requested_id)
         rospy.loginfo("[MultiAssocTracker] requested target id -> %d", requested_id)
-        self.target_error_frame_locker.reset()
-        self.target_error_linear_decay.reset()
 
     def _cb_auto_select_target(self, msg: Bool) -> None:
         enabled = bool(msg.data)
@@ -983,8 +951,6 @@ class MultiAssocTrackerNode:
             self.selected_target_id = -1
             self._reset_single_tracker_locked()
             self._sky_stats.clear()
-        self.target_error_frame_locker.reset()
-        self.target_error_linear_decay.reset()
         rospy.loginfo("[MultiAssocTracker] reset to multi-target selection state")
 
     def _cb_image(self, msg: Image) -> None:
@@ -1482,6 +1448,29 @@ class MultiAssocTrackerNode:
         ey = (cy - float(height) * 0.5) * (self.target_error_h / float(height))
         return float(ex), float(ey)
 
+    def _clamp_target_error(self, msg: Quaternion) -> None:
+        """Per-axis magnitude cap; when either axis exceeds its limit, both axes
+        are scaled by the same (smaller) ratio so the direction is preserved.
+
+        target_error_clamp_x/y are the X/Y limits in the virtual target-error
+        coordinate frame. 0 disables that axis.  Only the axis that exceeds its
+        limit drives the scale, but the scale is applied to both axes (min-scale
+        same-scale), so the vector direction never changes.
+        """
+        ex = float(msg.x)
+        ey = float(msg.y)
+        ax = float(msg.x)
+        ay = float(msg.y)
+        scale = 1.0
+        if self.target_error_clamp_x > 0.0 and abs(ex) > self.target_error_clamp_x:
+            scale = min(scale, self.target_error_clamp_x / abs(ex))
+        if self.target_error_clamp_y > 0.0 and abs(ey) > self.target_error_clamp_y:
+            scale = min(scale, self.target_error_clamp_y / abs(ey))
+        if scale >= 1.0:
+            return
+        msg.x = float(ex * scale)
+        msg.y = float(ey * scale)
+
     def _publish_tracks(
         self,
         snapshot: List[Dict[str, object]],
@@ -1633,14 +1622,7 @@ class MultiAssocTrackerNode:
         msg.y = float(ey)
         msg.z = float(lost)
         msg.w = float(self.camera_type)
-        msg = self.target_error_frame_locker.apply(
-            msg,
-            route=self.camera_type,
-            tracking_enabled=self.enabled,
-        )
-        msg = self.target_error_linear_decay.apply(
-            msg, 1 if lost == 0 else (0 if lost == 2 else 2)
-        )
+        self._clamp_target_error(msg)
         self.pub_error.publish(msg)
 
     def _publish_state(self) -> None:

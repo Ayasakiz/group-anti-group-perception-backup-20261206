@@ -14,6 +14,7 @@ route manager can keep controlling ``~enable`` and reading ``tracking_rect``.
 from __future__ import annotations
 
 import os
+import math
 import sys
 import threading
 import time
@@ -63,7 +64,6 @@ from assoc_tracker_core import (
     load_tracker_params,
     tracking_measurement_is_valid,
 )
-from target_error_frame_lock import TargetErrorFrameLocker, TargetErrorLinearDecay
 from embedded_yolo import EmbeddedYolo, _load_yolov5_modules
 
 
@@ -329,12 +329,9 @@ class FusedAssocTrackerNode:
             1,
             int(rospy.get_param("~target_error_miss_stop_frames", 5)),
         )
-        self.target_error_frame_locker = TargetErrorFrameLocker.from_ros_params(
-            rospy,
-            log_func=lambda *args, **kwargs: None,
-            log_label="[FusedAssocTracker] Target error",
-        )
-        self.target_error_linear_decay = TargetErrorLinearDecay.from_ros_params(rospy)
+        # 脱靶量幅值硬截断: hypot(ex,ey) 超限则等比缩, 方向不变; 0 关闭。
+        self.target_error_clamp_x = float(rospy.get_param("~target_error_clamp_x", 0.0))
+        self.target_error_clamp_y = float(rospy.get_param("~target_error_clamp_y", 0.0))
 
         self.video_recording_enable_topic = rospy.get_param(
             "~video_recording_enable_topic", topics.control.video_recording_enable
@@ -548,8 +545,6 @@ class FusedAssocTrackerNode:
         if self.enabled != was_enabled:
             self._publish_state()
         if not self.enabled:
-            self.target_error_frame_locker.reset()
-            self.target_error_linear_decay.reset()
             with self.tracker_lock:
                 self.tracker.reset()
             self._publish_tracking_rect(None, 0.0, TrackerState.INITIALIZING)
@@ -803,15 +798,21 @@ class FusedAssocTrackerNode:
         out.y = float(ey)
         out.z = float(lost)
         out.w = self.target_error_camera_type
-        out = self.target_error_frame_locker.apply(
-            out,
-            route=self.camera_type,
-            tracking_enabled=self.enabled,
-        )
-        out = self.target_error_linear_decay.apply(
-            out, 1 if lost == 0 else (0 if lost == 2 else 2)
-        )
+        self._clamp_target_error(out)
         self.pub_error.publish(out)
+
+    def _clamp_target_error(self, msg: Quaternion) -> None:
+        ex = float(msg.x)
+        ey = float(msg.y)
+        scale = 1.0
+        if self.target_error_clamp_x > 0.0 and abs(ex) > self.target_error_clamp_x:
+            scale = min(scale, self.target_error_clamp_x / abs(ex))
+        if self.target_error_clamp_y > 0.0 and abs(ey) > self.target_error_clamp_y:
+            scale = min(scale, self.target_error_clamp_y / abs(ey))
+        if scale >= 1.0:
+            return
+        msg.x = float(ex * scale)
+        msg.y = float(ey * scale)
 
     def _publish_result_image(
         self,

@@ -54,8 +54,10 @@
 
     <arg name="target_error_topic" value="target_error_internal" if="$(arg use_manager)" />
     <arg name="target_error_topic" value="/gimbal/target_error" unless="$(arg use_manager)" />
-    <arg name="target_error_width" default="1920" />
-    <arg name="target_error_height" default="1080" />
+    <arg name="target_error_width" default="640" />
+    <arg name="target_error_height" default="512" />
+    <arg name="target_error_clamp_x" default="200.0" />
+    <arg name="target_error_clamp_y" default="160.0" />
     <!-- /gimbal/target_error.w uses the internal camera index:
          0=可见1, 1=可见2, 2=红外1, 3=红外2.
          gimbal_tracking_node adds 1 before sending 0x4F, so w=2 becomes protocol source 3=红外1. -->
@@ -66,18 +68,6 @@
     <arg name="target_lock_confirm_frames" default="5" />
     <arg name="target_lost_confirm_frames" default="10" />
 
-    <arg name="target_error_frame_lock_enable" default="false" />
-    <arg name="target_error_frame_lock_frames" default="0" />
-    <arg name="target_error_frame_lock_prelock_mode" default="raw" />
-    <arg name="target_error_frame_lock_interpolate_alpha" default="0.5" />
-    <arg name="target_error_frame_lock_filter_alpha" default="0.35" />
-    <arg name="target_error_frame_lock_prev_scale" default="1.0" />
-    <arg name="target_error_linear_decay_enable" default="false" />
-    <arg name="target_error_linear_decay_frames" default="30" />
-    <arg name="target_error_linear_decay_threshold_x" default="0.0" />
-    <arg name="target_error_linear_decay_threshold_y" default="0.0" />
-    <arg name="target_error_linear_decay_start_scale" default="0.0" />
-    <arg name="target_error_linear_decay_end_scale" default="1.0" />
 
     <arg name="yolo_pkg" default="yolov5_ros" />
     <arg name="yolo_weights"
@@ -210,20 +200,9 @@
             <param name="enable_video_recording" value="$(arg enable_video_recording)" />
             <param name="target_error_width"     value="$(arg target_error_width)" />
             <param name="target_error_height"    value="$(arg target_error_height)" />
+            <param name="target_error_clamp_x" value="$(arg target_error_clamp_x)" />
+            <param name="target_error_clamp_y" value="$(arg target_error_clamp_y)" />
             <param name="target_error_camera_type" value="$(arg target_error_camera_type)" unless="$(arg use_manager)" />
-            <param name="target_error_frame_lock_enable"
-                   value="$(eval (str(arg('target_error_frame_lock_enable')).lower() == 'true') and (str(arg('use_manager')).lower() != 'true'))" />
-            <param name="target_error_frame_lock_frames" value="$(arg target_error_frame_lock_frames)" />
-            <param name="target_error_frame_lock_prelock_mode" value="$(arg target_error_frame_lock_prelock_mode)" />
-            <param name="target_error_frame_lock_interpolate_alpha" value="$(arg target_error_frame_lock_interpolate_alpha)" />
-            <param name="target_error_frame_lock_filter_alpha" value="$(arg target_error_frame_lock_filter_alpha)" />
-            <param name="target_error_frame_lock_prev_scale" value="$(arg target_error_frame_lock_prev_scale)" />
-            <param name="target_error_linear_decay_enable" value="$(arg target_error_linear_decay_enable)" />
-            <param name="target_error_linear_decay_frames" value="$(arg target_error_linear_decay_frames)" />
-            <param name="target_error_linear_decay_threshold_x" value="$(arg target_error_linear_decay_threshold_x)" />
-            <param name="target_error_linear_decay_threshold_y" value="$(arg target_error_linear_decay_threshold_y)" />
-            <param name="target_error_linear_decay_start_scale" value="$(arg target_error_linear_decay_start_scale)" />
-            <param name="target_error_linear_decay_end_scale" value="$(arg target_error_linear_decay_end_scale)" />
 
             <param name="hist_h_bins"         value="$(arg hist_h_bins)" />
             <param name="hist_s_bins"         value="$(arg hist_s_bins)" />
@@ -319,12 +298,8 @@
             <param name="forward_nontracking_target_error" value="$(arg forward_nontracking_target_error)" />
             <param name="target_error_width"         value="$(arg target_error_width)" />
             <param name="target_error_height"        value="$(arg target_error_height)" />
-            <param name="target_error_frame_lock_enable" value="$(arg target_error_frame_lock_enable)" />
-            <param name="target_error_frame_lock_frames" value="$(arg target_error_frame_lock_frames)" />
-            <param name="target_error_frame_lock_prelock_mode" value="$(arg target_error_frame_lock_prelock_mode)" />
-            <param name="target_error_frame_lock_interpolate_alpha" value="$(arg target_error_frame_lock_interpolate_alpha)" />
-            <param name="target_error_frame_lock_filter_alpha" value="$(arg target_error_frame_lock_filter_alpha)" />
-            <param name="target_error_frame_lock_prev_scale" value="$(arg target_error_frame_lock_prev_scale)" />
+            <param name="target_error_clamp_x" value="$(arg target_error_clamp_x)" />
+            <param name="target_error_clamp_y" value="$(arg target_error_clamp_y)" />
             <param name="servo_stop_topic"           value="$(arg servo_stop_topic)" />
             <param name="servo_stop_on_target_lost"  value="$(arg servo_stop_on_target_lost)" />
             <param name="gimbal_control_mode_topic"  value="$(arg gimbal_control_mode_topic)" />
