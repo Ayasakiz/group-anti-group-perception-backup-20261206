@@ -134,9 +134,9 @@
     <arg name="iff_size" default="128" />
     <arg name="iff_model" default="multi" />
     <arg name="iff_temporal_enable" default="true" />
-    <arg name="iff_temporal_window" default="40" />
-    <arg name="iff_temporal_min_obs" default="30" />
-    <arg name="iff_ours_reject_min_conf" default="0.75" />
+    <arg name="iff_temporal_window" default="20" />
+    <arg name="iff_temporal_min_obs" default="10" />
+    <arg name="iff_ours_reject_min_conf" default="0.6" />
 
     <arg name="selected_target_id_topic" default="selected_target_id" />
     <arg name="enable_selected_target_topic" default="true" />

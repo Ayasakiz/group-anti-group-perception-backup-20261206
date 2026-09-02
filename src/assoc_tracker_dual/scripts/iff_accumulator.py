@@ -79,16 +79,21 @@ class IffAccumulator:
     def observe(self, cls: int) -> None:
         """Record one frame's IFF verdict.
 
-       cls == 0 (drone/skipped) is recorded as ``_last`` but does **not**
-       participate in the vote, so skip-frame IFF works naturally: skipped
-       frames simply don't push any signal into the accumulator.
+        cls == 0 (drone/skipped) is a complete no-op: it is neither counted
+        nor decayed, so skip-frame IFF and small-box-skip do not weaken the
+        accumulated signal.  Only valid IFF observations (cls != 0) drive
+        decay + increment, making the window a true "last N valid verdicts"
+        window rather than "last N frames".
         """
         cls = int(cls)
         if cls != CLS_DRONE:
             self._last = cls
         if not self._enable:
             return
-        # Decay existing counts (exponential sliding window)
+        # cls == CLS_DRONE: pure no-op (no decay, no increment)
+        if cls == CLS_DRONE:
+            return
+        # Decay existing counts (exponential sliding window over VALID observations)
         decay = 1.0 - 1.0 / self._window
         self._ours *= decay
         self._baji *= decay
@@ -96,7 +101,6 @@ class IffAccumulator:
             self._ours += 1.0
         elif cls == CLS_BAJI:
             self._baji += 1.0
-        # cls == CLS_DRONE: not counted, just decayed
         self._total = int(self._ours + self._baji)
 
     # -- query -------------------------------------------------------------
