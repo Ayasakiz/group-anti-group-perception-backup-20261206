@@ -1385,9 +1385,8 @@ class MultiAssocTrackerNode:
         self.frame_count += 1
         now = time.time()
         if now - self.last_stat_time >= 2.0:
-            import numpy as _np
-            _vi = _np.array(self._infer_times) if self._infer_times else _np.array([0.0])
-            _vp = _np.array(self._proc_times) if self._proc_times else _np.array([0.0])
+            _vi = np.array(self._infer_times) if self._infer_times else np.array([0.0])
+            _vp = np.array(self._proc_times) if self._proc_times else np.array([0.0])
             fps = self.frame_count / max(1e-6, now - self.last_stat_time)
             total, tracking, initializing, lost = self.tracker.counts()
             rospy.loginfo(
@@ -1395,8 +1394,8 @@ class MultiAssocTrackerNode:
                 "infer avg=%.1f p99=%.1f | proc avg=%.1f p99=%.1f | n=%d",
                 total, tracking, initializing, lost,
                 primary_id, primary_state.name, len(detections), fps,
-                _vi.mean(), _np.percentile(_vi, 99),
-                _vp.mean(), _np.percentile(_vp, 99), len(_vi),
+                _vi.mean(), np.percentile(_vi, 99),
+                _vp.mean(), np.percentile(_vp, 99), len(_vi),
             )
             self._infer_times = []
             self._proc_times = []

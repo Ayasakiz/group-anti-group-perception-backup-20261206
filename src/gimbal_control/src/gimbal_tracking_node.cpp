@@ -580,7 +580,7 @@ private:
             const char* command_name = is_point_tracking_start
                 ? "start_tracking(0x0D)"
                 : (is_point_tracking_stop ? "stop_tracking(0x0E)" : "other");
-            ROS_INFO("Serial TX: stamp=%u.%09u, mode=%s, command=%s, bytes=%zu, frame=[%s]",
+            ROS_INFO_THROTTLE(1.0, "Serial TX: stamp=%u.%09u, mode=%s, command=%s, bytes=%zu, frame=[%s]",
                      stamp.sec,
                      stamp.nsec,
                      control_mode_ == ControlMode::HEADING ? "heading" : "target",

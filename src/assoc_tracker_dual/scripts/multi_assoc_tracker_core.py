@@ -901,7 +901,7 @@ class MultiAssocTracker:
         ]
         self._update_candidate_pool(bgr_img, unmatched_dets, det_hist_cache)
         self._promote_candidates()
-        return self.snapshot()
+        #return self.snapshot()
 
     def _inflate_for_track(self, track: MultiTrack) -> float:
         if track.state == TrackerState.LOST:

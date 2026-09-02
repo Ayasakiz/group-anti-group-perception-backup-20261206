@@ -98,6 +98,7 @@ int main(int argc, char** argv) {
     cv::Mat frame;
     sensor_msgs::ImagePtr msg;
     ros::Rate rate(fps);
+    const std::string frame_id = "camera_frame_" + std::to_string(sensor_id);
 
     ROS_INFO("Camera %d started", sensor_id);
 
@@ -114,10 +115,7 @@ int main(int argc, char** argv) {
             // 打包并发布图像
             msg = cv_bridge::CvImage(std_msgs::Header(), encoding, frame).toImageMsg();
             msg->header.stamp = ros::Time::now(); // 图像依然保留时间戳
-            
-            std::stringstream frame_id_ss;
-            frame_id_ss << "camera_frame_" << sensor_id;
-            msg->header.frame_id = frame_id_ss.str();
+            msg->header.frame_id = frame_id;
             pub.publish(msg);
             
         } else {

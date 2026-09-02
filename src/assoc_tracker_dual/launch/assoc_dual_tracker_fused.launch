@@ -150,7 +150,7 @@
          if="$(eval arg('yolo_pkg') == 'yolov5_ros')" />
     <arg name="yolo_conf" default="$(eval '0.25' if arg('yolo_pkg') == 'yolov5_tph_ros' else '0.3')" />
     <arg name="yolo_iou" default="$(eval '0.5' if arg('yolo_pkg') == 'yolov5_tph_ros' else '0.45')" />
-    <arg name="yolo_max_det" default="$(eval '1000' if arg('yolo_pkg') == 'yolov5_tph_ros' else '100')" />
+    <arg name="yolo_max_det" default="$(eval '1000' if arg('yolo_pkg') == 'yolov5_tph_ros' else '30')" />
     <arg name="yolo_agnostic_nms" default="true" />
     <arg name="yolo_device" default="0" />
     <arg name="yolo_half" default="false" />
