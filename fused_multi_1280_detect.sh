@@ -24,4 +24,4 @@ stream_result_h264:=true result_stream_host:=${GROUND_IP}; exec bash"
 
 gnome-terminal  --tab --title="video to ground" -- bash -c "roslaunch rtp_gimbal_bridge dual_stream_gimbal_bridge.launch target_host:=${GROUND_IP}; exec bash"
 
-gnome-terminal  --tab --title="gimbal_control" -- bash -c "roslaunch gimbal_control 1280_gimbal_tracking.launch; exec bash"
+gnome-terminal  --tab --title="gimbal_control" -- bash -c "roslaunch gimbal_control 1280_gimbal_tracking.launch use_fixed_target_altitude:=false; exec bash"
