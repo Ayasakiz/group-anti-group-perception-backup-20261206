@@ -1,0 +1,123 @@
+<launch>
+    <!--
+         Infrared single-camera multi-target tracking.
+
+         The tracking implementation is the existing fused multi-target
+         node.  This wrapper only supplies the infrared detector/model and
+         the infrared association parameters from assoc_ir_tracker.launch;
+         no new tracking script is required.
+
+         Default route is the long/tele infrared camera.  Use
+           single_camera:=short
+         for the short infrared route.
+    -->
+    <!-- Public wrapper arguments must be declared before the include so they
+         can be used in substitutions below. -->
+    <arg name="single_camera" default="long" />
+    <arg name="use_long"
+         default="$(eval str(arg('single_camera')).lower() in ['long', 'tele', 'telephoto', '1'])" />
+    <arg name="use_manager" default="true" />
+    <arg name="image_topic" default="/camera1/camera_node/image_raw" if="$(arg use_long)" />
+    <arg name="image_topic" default="/camera0/camera_node/image_raw" unless="$(arg use_long)" />
+    <!-- Keep this identical to assoc_ir_tracker.launch. -->
+    <arg name="yolo_weights" default="$(find yolov5_ros)/yolov5s_nwd_best_ir_640_3.3w.engine" />
+    <arg name="yolo_data" default="$(find yolov5_ros)/data.yaml" />
+    <arg name="result_stream_port" default="5601" if="$(arg use_long)" />
+    <arg name="result_stream_port" default="5600" unless="$(arg use_long)" />
+
+    <include file="$(find assoc_tracker_dual)/launch/fused_multi_assoc_tracker.launch">
+        <arg name="single_camera" value="$(arg single_camera)" />
+        <arg name="image_topic" value="$(arg image_topic)" />
+        <arg name="use_manager" value="$(arg use_manager)" />
+        <arg name="start_tracker" value="true" />
+
+        <!-- Keep the infrared single-target launch control contract. -->
+        <arg name="camera_mode_topic" value="/control/camera_mode_single_locked" />
+        <arg name="initial_gimbal_control_mode" value="target" />
+        <arg name="initial_gimbal_auto_switch" value="false" />
+        <arg name="forward_nontracking_target_error" value="false" />
+        <arg name="target_error_width" value="640" />
+        <arg name="target_error_height" value="512" />
+        <arg name="target_error_clamp_x" value="200.0" />
+        <arg name="target_error_clamp_y" value="160.0" />
+
+        <!-- Exactly the detector settings used by assoc_ir_tracker.launch. -->
+        <arg name="yolo_pkg" value="yolov5_ros" />
+        <arg name="yolo_weights" value="$(arg yolo_weights)" />
+        <arg name="yolo_data" value="$(arg yolo_data)" />
+        <arg name="yolo_conf" value="0.25" />
+        <arg name="yolo_iou" value="0.45" />
+        <arg name="yolo_max_det" value="30" />
+        <arg name="yolo_agnostic_nms" value="true" />
+        <arg name="fast_infer" value="false" />
+        <arg name="yolo_device" value="0" />
+        <arg name="yolo_half" value="false" />
+        <arg name="yolo_dnn" value="false" />
+        <arg name="yolo_infer_w" value="640" />
+        <arg name="yolo_infer_h" value="640" />
+
+        <!-- IR result output settings. -->
+        <arg name="publish_result_image" value="true" />
+        <arg name="result_image_width" value="640" />
+        <arg name="result_image_height" value="512" />
+        <arg name="stream_result_h264" value="true" />
+        <arg name="result_stream_host" value="192.168.2.2" />
+        <arg name="result_stream_port" value="$(arg result_stream_port)" />
+        <arg name="result_stream_fps" value="15.0" />
+        <arg name="result_stream_bitrate_kbps" value="4000" />
+        <arg name="result_stream_keyframe_interval" value="30" />
+        <arg name="result_stream_use_hw_encoder" value="true" />
+        <arg name="result_stream_auto_fallback_software" value="true" />
+
+        <!-- The single-target IR launch has no IFF stage. -->
+        <arg name="iff_enable" value="false" />
+        <arg name="allowed_detection_classes" value="" />
+        <arg name="allowed_detection_class_ids" value="0" />
+        <arg name="min_detection_confidence" value="0.25" />
+
+        <!-- IR HSV/association values copied from assoc_ir_tracker.launch. -->
+        <arg name="hist_s_min" value="0" />
+        <arg name="hist_v_min" value="0" />
+        <arg name="hist_v_max" value="255" />
+        <arg name="gate_dist_ratio" value="3.0" />
+        <arg name="gate_dist_abs_min" value="60.0" />
+        <arg name="gate_area_ratio_min" value="0.3" />
+        <arg name="gate_area_ratio_max" value="3.5" />
+        <arg name="gate_hist_dist" value="0.90" />
+        <arg name="w_dist" value="0.55" />
+        <arg name="w_area" value="0.2" />
+        <arg name="w_hist" value="0.25" />
+        <arg name="w_iou" value="0.0" />
+        <arg name="box_blend_alpha" value="0.65" />
+        <arg name="hist_blend_beta" value="0.08" />
+        <arg name="hist_update_cost_th" value="0.35" />
+        <arg name="init_confirm_frames" value="3" />
+        <arg name="init_window_size" value="12" />
+        <arg name="init_required_hits" value="6" />
+        <arg name="max_missed_tracking" value="18" />
+        <arg name="max_lost_frames" value="60" />
+        <arg name="lost_gate_inflate" value="1.25" />
+        <arg name="lost_gate_iou_min" value="0.0" />
+        <arg name="lost_reacquire_confirm_frames" value="8" />
+        <arg name="lost_reacquire_iou_min" value="0.05" />
+        <arg name="miss_retry_inflate" value="1.25" />
+        <arg name="tracking_switch_confirm_frames" value="15" />
+        <arg name="tracking_switch_dist_ratio" value="1.2" />
+        <arg name="tracking_switch_dist_abs_min" value="30.0" />
+        <arg name="tracking_switch_iou_min" value="0.03" />
+        <arg name="tracking_switch_candidate_iou_min" value="0.02" />
+        <arg name="init_conf_threshold" value="0.3" />
+        <arg name="init_candidate_max_missed" value="2" />
+        <arg name="use_velocity" value="false" />
+        <arg name="velocity_lr" value="0.3" />
+
+        <!-- Multi-target behavior.  All detections remain available on tracks. -->
+        <arg name="auto_select_target" value="false" />
+        <arg name="initial_selected_target_id" value="0" />
+        <arg name="publish_targets" value="true" />
+        <arg name="multi_target_publish_min_age_frames" value="5" />
+        <arg name="multi_tracker_backend" value="assoc" />
+        <arg name="sky_filter_enable" value="false" />
+    </include>
+
+</launch>
