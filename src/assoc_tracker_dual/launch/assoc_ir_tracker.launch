@@ -56,8 +56,8 @@
     <arg name="target_error_topic" value="/gimbal/target_error" unless="$(arg use_manager)" />
     <arg name="target_error_width" default="640" />
     <arg name="target_error_height" default="512" />
-    <arg name="target_error_clamp_x" default="200.0" />
-    <arg name="target_error_clamp_y" default="160.0" />
+    <arg name="target_error_clamp_x" default="1000.0" />
+    <arg name="target_error_clamp_y" default="1000.0" />
     <!-- /gimbal/target_error.w uses the internal camera index:
          0=可见1, 1=可见2, 2=红外1, 3=红外2.
          gimbal_tracking_node adds 1 before sending 0x4F, so w=2 becomes protocol source 3=红外1. -->

@@ -12,13 +12,14 @@ gnome-terminal --tab --title="gimbal" -- bash -c "roslaunch src/PLD80A-mipi/laun
 sleep 4
 
 gnome-terminal  --tab --title="tracker" -- bash -c "roslaunch assoc_tracker_dual assoc_ir_tracker.launch \
-yolo_pkg:=yolov5_ros yolo_weights:=/home/ubuntu/catkin_ws/src/yolov5_ros/yolov5s_best_p2_nwd24_ir_640_3.5w.engine \
+yolo_pkg:=yolov5_ros yolo_weights:=/home/ubuntu/catkin_ws/src/yolov5_ros/yolov5s_best_p2_nwd24_ir_640_3.55w.engine \
 yolo_infer_w:=640 yolo_infer_h:=512 publish_result_image:=false target_error_width:=640 target_error_height:=512 \
 stream_result_h264:=true result_stream_host:=${GROUND_IP}; exec bash"
 #yolov5s_nwd_best_ir_640_3.3w.engine
 #yolov5s_best_nwd24_ir_3.3w_640_int8.engine
 #yolov5s_best_nwd24_ir_640_3.5w.engine
 #yolov5s_best_p2_nwd24_ir_640_3.5w.engine
+#yolov5s_best_p2_nwd24_ir_640_3.55w.engine
 
 gnome-terminal  --tab --title="video to ground" -- bash -c "roslaunch rtp_gimbal_bridge dual_stream_gimbal_bridge.launch target_host:=${GROUND_IP} initial_camera_mode:=short; exec bash"
 
