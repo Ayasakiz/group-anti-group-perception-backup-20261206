@@ -24,7 +24,7 @@
   <arg name="aircraft_lla_topic" default="/flight/aircraft_lla_deg_m" />
   <arg name="geo_target_topic" default="/target/state" />
   <!-- heading目标高度：开启后使用固定海拔(米)，关闭时使用geo_target_topic中的alt_m -->
-  <arg name="use_fixed_target_altitude" default="true" />
+  <arg name="use_fixed_target_altitude" default="false" />
   <arg name="fixed_target_altitude_m" default="1369.0" />
   <arg name="geo_guidance_timeout" default="1.0" />
   <arg name="enable_target_state_auto_switch" default="false" />
