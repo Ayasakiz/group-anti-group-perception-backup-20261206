@@ -66,14 +66,14 @@
     <arg name="publish_result_image" default="true" />
     <arg name="result_image_topic" default="result_image" />
     <arg name="result_image_async" default="true" />
-    <arg name="result_image_width" default="640" />
-    <arg name="result_image_height" default="512" />
+    <arg name="result_image_width" default="320" />
+    <arg name="result_image_height" default="256" />
     <arg name="result_label_mode" default="compact" />
     <arg name="result_label_scale" default="0.75" />
     <arg name="result_label_thickness" default="2" />
     <arg name="stream_result_h264" default="true" />
     <arg name="result_stream_host" default="192.168.2.2" />
-    <arg name="result_stream_fps" default="15.0" />
+    <arg name="result_stream_fps" default="8.0" />
     <arg name="result_stream_bitrate_kbps" default="4000" />
     <arg name="result_stream_keyframe_interval" default="30" />
     <arg name="result_stream_use_hw_encoder" default="true" />
