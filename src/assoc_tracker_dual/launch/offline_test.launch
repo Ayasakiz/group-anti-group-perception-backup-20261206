@@ -19,6 +19,13 @@
     <arg name="fps" default="0" />
     <arg name="loop" default="false" />
     <arg name="max_frames" default="0" />
+    <arg name="ack_topic" default="/tracker_long/tracking_rect" />
+    <arg name="publish_lost_box" default="true" />
+    <arg name="initial_tracking_enable" default="true" />
+    <arg name="single_tracker_detection_mode" default="bound" />
+    <arg name="debug_trace_enable" default="false" />
+    <arg name="debug_trace_start_frame" default="0" />
+    <arg name="debug_trace_end_frame" default="-1" />
 
     <!-- ── IFF config (all overridable from command line) ─────────── -->
     <arg name="iff_engine" default="$(find yolov5_ros)/iff_multi_v8_e27_fp16_dyn.engine" />
@@ -39,7 +46,7 @@
           type="video_publisher.py" output="screen"
           args="$(arg video) --topic /camera1/camera_node/image_raw
                  --fps $(arg fps) --max-frames $(arg max_frames) --start-delay 12
-                 --ack-topic /tracker_long/tracking_rect" />
+                 --ack-topic $(arg ack_topic)" />
 
     <!-- ── Tracker node (exact same launch as production) ───────────── -->
     <include file="$(find assoc_tracker_dual)/launch/fused_multi_assoc_tracker.launch">
@@ -59,10 +66,15 @@
         <arg name="publish_result_image" value="true" />
         <arg name="stream_result_h264" value="false" />
         <arg name="use_manager" value="false" />
-        <arg name="initial_tracking_enable" value="true" />
+        <arg name="initial_tracking_enable" value="$(arg initial_tracking_enable)" />
         <arg name="initial_detection_enable" value="true" />
         <arg name="result_image_async" value="true" />
         <arg name="auto_select_target" value="true" />
+        <arg name="publish_lost_box" value="$(arg publish_lost_box)" />
+        <arg name="single_tracker_detection_mode" value="$(arg single_tracker_detection_mode)" />
+        <arg name="debug_trace_enable" value="$(arg debug_trace_enable)" />
+        <arg name="debug_trace_start_frame" value="$(arg debug_trace_start_frame)" />
+        <arg name="debug_trace_end_frame" value="$(arg debug_trace_end_frame)" />
     </include>
 
     <!-- ── Result recorder (saves rendered result as video) ─────────── -->

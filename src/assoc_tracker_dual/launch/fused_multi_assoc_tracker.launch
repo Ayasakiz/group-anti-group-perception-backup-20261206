@@ -149,6 +149,12 @@
     <arg name="initial_selected_target_id" default="0" />
     <arg name="auto_select_fail_frames" default="10" />
     <arg name="auto_select_tracks_frames" default="20" />
+    <!-- After a single tracker is seeded, bind its input to that multi-track's
+         matched detection.  "all" is only for legacy comparison/debugging. -->
+    <arg name="single_tracker_detection_mode" default="bound" />
+    <arg name="debug_trace_enable" default="false" />
+    <arg name="debug_trace_start_frame" default="0" />
+    <arg name="debug_trace_end_frame" default="-1" />
     <arg name="publish_targets" default="true" />
     <arg name="targets_topic" default="targets" />
     <arg name="target_count_topic" default="target_count" />
@@ -308,6 +314,10 @@
             <param name="initial_selected_target_id" value="$(arg initial_selected_target_id)" />
             <param name="auto_select_fail_frames" value="$(arg auto_select_fail_frames)" />
             <param name="auto_select_tracks_frames" value="$(arg auto_select_tracks_frames)" />
+            <param name="single_tracker_detection_mode" value="$(arg single_tracker_detection_mode)" />
+            <param name="debug_trace_enable" value="$(arg debug_trace_enable)" />
+            <param name="debug_trace_start_frame" value="$(arg debug_trace_start_frame)" />
+            <param name="debug_trace_end_frame" value="$(arg debug_trace_end_frame)" />
             <param name="publish_targets" value="$(arg publish_targets)" />
             <param name="targets_topic" value="$(arg targets_topic)" />
             <param name="target_count_topic" value="$(arg target_count_topic)" />

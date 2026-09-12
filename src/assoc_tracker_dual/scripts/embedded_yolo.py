@@ -653,8 +653,15 @@ class IFFClassifier:
             norms = np.sqrt((feat_np * feat_np).sum(axis=1, keepdims=True).clip(min=1e-12))
             emb_np = feat_np / norms
             cos_sim_np = (emb_np * center_np).sum(axis=1)
+            
+            # AND
             svdd_pred = cos_sim_np >= (1.0 - self.svdd_radius)
             preds = (ce_pred & svdd_pred).astype(np.int64)
+            
+            #Score fusion
+            #score = 0.5 * prob_ours + 0.5 * cos_sim_np
+            #preds = (score > 0.5).astype(np.int64)
+            
         elif self.model_type == "svdd":
             # D2H first, then CPU postprocessing (avoid multiple small GPU kernels)
             out_np = out.cpu().numpy()

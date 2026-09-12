@@ -549,6 +549,29 @@ class MultiAssocTrackerNode:
             0,
             int(rospy.get_param("~single_reseed_lost_frames", 3)),
         )
+        # Once a single target has been seeded from a multi-target track, do
+        # not let the independent single tracker choose from every detection.
+        # ``bound`` gives it only that track's matched detection; ``all`` is
+        # retained for compatibility and diagnostic A/B runs.
+        self.single_tracker_detection_mode = str(
+            rospy.get_param("~single_tracker_detection_mode", "bound")
+        ).strip().lower()
+        if self.single_tracker_detection_mode not in ("bound", "all"):
+            rospy.logwarn(
+                "[MultiAssocTracker] unknown single_tracker_detection_mode=%s; using bound",
+                self.single_tracker_detection_mode,
+            )
+            self.single_tracker_detection_mode = "bound"
+        self.debug_trace_enable = self._as_bool(
+            rospy.get_param("~debug_trace_enable", False)
+        )
+        self.debug_trace_start_frame = max(
+            0,
+            int(rospy.get_param("~debug_trace_start_frame", 0)),
+        )
+        self.debug_trace_end_frame = int(
+            rospy.get_param("~debug_trace_end_frame", -1)
+        )
 
         self.params = self._load_params()
         self._multi_tracker_backend = str(
@@ -1149,6 +1172,78 @@ class MultiAssocTrackerNode:
             iff_conf,
         )
 
+    def _single_tracker_inputs_locked(
+        self,
+        detections: List[Detection],
+    ) -> Tuple[List[Detection], List[int]]:
+        """Return detections visible to the locked single-target tracker.
+
+        A multi-track ID is the identity authority after seeding.  Passing all
+        detections here makes that ID merely a label: the single tracker can
+        accept a nearby, easier-to-detect aircraft and silently change target.
+        """
+        if self.single_tracker_detection_mode == "all":
+            return list(detections), list(range(len(detections)))
+
+        track = self.tracker.track_by_id(int(self.single_tracker_target_id))
+        if track is None:
+            return [], []
+        match_idx = int(getattr(track, "last_match_idx", -1))
+        if match_idx < 0 or match_idx >= len(detections):
+            return [], []
+        return [detections[match_idx]], [match_idx]
+
+    def _debug_trace_locked(
+        self,
+        frame_idx: int,
+        detections: List[Detection],
+        input_indices: List[int],
+        state_before: TrackerState,
+    ) -> None:
+        if not self.debug_trace_enable:
+            return
+        if frame_idx < self.debug_trace_start_frame:
+            return
+        if self.debug_trace_end_frame >= 0 and frame_idx > self.debug_trace_end_frame:
+            return
+
+        def box_text(box) -> str:
+            if box is None:
+                return "-"
+            return "(%.1f,%.1f,%.1f,%.1f)" % tuple(float(v) for v in box)
+
+        track_text = ";".join(
+            "id=%d/%s/m=%d/h=%d/miss=%d/b=%s"
+            % (
+                int(track.id),
+                track.state.name,
+                int(getattr(track, "last_match_idx", -1)),
+                int(getattr(track, "hits", 0)),
+                int(getattr(track, "missed_streak", 0)),
+                box_text(track.current_box_xywh()),
+            )
+            for track in self.tracker.tracks
+        )
+        det_text = ";".join(
+            "%d:(%.1f,%.1f,%.1f,%.1f)/c=%.2f"
+            % (idx, det.xmin, det.ymin, det.xmax, det.ymax, det.confidence)
+            for idx, det in enumerate(detections)
+        )
+        rospy.loginfo(
+            "[AssocTrace] f=%d mode=%s bound=%d in=%s single=%s->%s "
+            "sm=%d miss=%d tracks=[%s] det=[%s]",
+            frame_idx,
+            self.single_tracker_detection_mode,
+            int(self.single_tracker_target_id),
+            input_indices,
+            state_before.name,
+            self.single_tracker.state.name,
+            int(self.single_tracker.last_match_idx),
+            int(self.single_tracker.missed_streak),
+            track_text,
+            det_text,
+        )
+
     def _try_reseed_single_locked(self) -> Tuple[bool, bool]:
         """Try to initialize the single tracker from the selected id.
 
@@ -1307,7 +1402,23 @@ class MultiAssocTrackerNode:
                 if had_intent and not seeded:
                     self.reseed_fail_count += 1
             else:
-                self.single_tracker.step(bgr, detections, image_center)
+                state_before = self.single_tracker.state
+                tracking_detections, index_map = self._single_tracker_inputs_locked(
+                    detections
+                )
+                self.single_tracker.step(bgr, tracking_detections, image_center)
+                if 0 <= self.single_tracker.last_match_idx < len(index_map):
+                    self.single_tracker.last_match_idx = index_map[
+                        self.single_tracker.last_match_idx
+                    ]
+                else:
+                    self.single_tracker.last_match_idx = -1
+                self._debug_trace_locked(
+                    int(getattr(self.tracker, "frame_idx", 0)),
+                    detections,
+                    index_map,
+                    state_before,
+                )
                 self.reseed_fail_count = 0
                 self.tracks_publish_count = 0
                 # ── 时序 IFF self-check ──
