@@ -66,20 +66,25 @@
     <arg name="target_lock_confirm_frames" default="5" />
     <arg name="target_lost_confirm_frames" default="10" />
 
-    <!-- 脱靶量幅值硬截断: hypot(ex,ey) 超过此值则等比缩到该值, 方向不变。
-         仅压制幅值、不改变方向、随收敛自然透传; 0 表示不截断。 -->
-    <arg name="target_error_clamp_x" default="500.0" />
-    <arg name="target_error_clamp_y" default="300.0" />
-    <arg name="target_error_camera_type" default="-1" />
+    <arg name="target_error_frame_lock_enable" default="false" />
+    <arg name="target_error_frame_lock_frames" default="0" />
+    <arg name="target_error_frame_lock_prelock_mode" default="raw" />
+    <arg name="target_error_frame_lock_interpolate_alpha" default="0.5" />
+    <arg name="target_error_frame_lock_filter_alpha" default="0.35" />
+    <arg name="target_error_frame_lock_prev_scale" default="1.0" />
+    <arg name="target_error_linear_decay_enable" default="true" />
+    <arg name="target_error_linear_decay_frames" default="60" />
+    <arg name="target_error_linear_decay_threshold_x" default="300.0" />
+    <arg name="target_error_linear_decay_threshold_y" default="150.0" />
+    <arg name="target_error_linear_decay_start_scale" default="0.0" />
+    <arg name="target_error_linear_decay_end_scale" default="1.0" />
 
     <arg name="yolo_pkg" default="yolov5_ros" />
     <arg name="yolo_weights" default="/home/ubuntu/catkin_ws/src/yolov5_ros/xiaobaji_yolov5s_best_2k_1280_int8.engine" />
     <arg name="yolo_data" default="$(find yolov5_ros)/data.yaml" />
-    <arg name="ultralytics_root" default="" />
-    <arg name="yolo_classes" default="" />
     <arg name="yolo_conf" default="0.3" />
     <arg name="yolo_iou" default="0.45" />
-    <arg name="yolo_max_det" default="30" />
+    <arg name="yolo_max_det" default="100" />
     <arg name="yolo_agnostic_nms" default="true" />
     <arg name="fast_infer" default="true" />
     <arg name="yolo_device" default="0" />
@@ -137,9 +142,9 @@
     <arg name="iff_size" default="128" />
     <arg name="iff_model" default="multi" />
     <arg name="iff_temporal_enable" default="true" />
-    <arg name="iff_temporal_window" default="20" />
-    <arg name="iff_temporal_min_obs" default="10" />
-    <arg name="iff_ours_reject_min_conf" default="0.6" />
+    <arg name="iff_temporal_window" default="40" />
+    <arg name="iff_temporal_min_obs" default="30" />
+    <arg name="iff_ours_reject_min_conf" default="0.75" />
 
     <arg name="selected_target_id_topic" default="selected_target_id" />
     <arg name="enable_selected_target_topic" default="true" />
@@ -152,12 +157,6 @@
     <arg name="initial_selected_target_id" default="0" />
     <arg name="auto_select_fail_frames" default="10" />
     <arg name="auto_select_tracks_frames" default="20" />
-    <!-- After a single tracker is seeded, bind its input to that multi-track's
-         matched detection.  "all" is only for legacy comparison/debugging. -->
-    <arg name="single_tracker_detection_mode" default="bound" />
-    <arg name="debug_trace_enable" default="false" />
-    <arg name="debug_trace_start_frame" default="0" />
-    <arg name="debug_trace_end_frame" default="-1" />
     <arg name="publish_targets" default="true" />
     <arg name="targets_topic" default="targets" />
     <arg name="target_count_topic" default="target_count" />
@@ -171,32 +170,32 @@
     <arg name="hist_s_min" default="20" />
     <arg name="hist_v_min" default="20" />
     <arg name="hist_v_max" default="240" />
-    <arg name="gate_dist_ratio" default="2.8" />
-    <arg name="gate_dist_abs_min" default="90.0" />
-    <arg name="gate_area_ratio_min" default="0.2" />
-    <arg name="gate_area_ratio_max" default="4.0" />
+    <arg name="gate_dist_ratio" default="2.5" />
+    <arg name="gate_dist_abs_min" default="80.0" />
+    <arg name="gate_area_ratio_min" default="0.3" />
+    <arg name="gate_area_ratio_max" default="3.5" />
     <arg name="gate_iou_min" default="0.0" />
-    <arg name="gate_hist_dist" default="0.95" />
-    <arg name="w_dist" default="0.6" />
+    <arg name="gate_hist_dist" default="0.85" />
+    <arg name="w_dist" default="0.5" />
     <arg name="w_area" default="0.2" />
-    <arg name="w_hist" default="0.2" />
-    <arg name="w_iou" default="0.15" />
-    <arg name="box_blend_alpha" default="0.8" />
-    <arg name="hist_blend_beta" default="0.04" />
-    <arg name="hist_update_cost_th" default="0.25" />
+    <arg name="w_hist" default="0.3" />
+    <arg name="w_iou" default="0.25" />
+    <arg name="box_blend_alpha" default="0.65" />
+    <arg name="hist_blend_beta" default="0.08" />
+    <arg name="hist_update_cost_th" default="0.35" />
     <arg name="init_confirm_frames" default="3" />
-    <arg name="init_window_size" default="10" />
-    <arg name="init_required_hits" default="5" />
-    <arg name="max_missed_tracking" default="12" />
-    <arg name="max_lost_frames" default="20" />
-    <arg name="lost_gate_inflate" default="1.4" />
+    <arg name="init_window_size" default="12" />
+    <arg name="init_required_hits" default="6" />
+    <arg name="max_missed_tracking" default="18" />
+    <arg name="max_lost_frames" default="40" />
+    <arg name="lost_gate_inflate" default="1.25" />
     <arg name="lost_gate_iou_min" default="0.0" />
     <arg name="lost_reacquire_confirm_frames" default="8" />
     <arg name="lost_reacquire_iou_min" default="0.05" />
     <arg name="miss_retry_inflate" default="1.25" />
-    <arg name="tracking_switch_confirm_frames" default="3" />
+    <arg name="tracking_switch_confirm_frames" default="15" />
     <arg name="tracking_switch_dist_ratio" default="1.2" />
-    <arg name="tracking_switch_dist_abs_min" default="120.0" />
+    <arg name="tracking_switch_dist_abs_min" default="30.0" />
     <arg name="tracking_switch_iou_min" default="0.03" />
     <arg name="tracking_switch_candidate_iou_min" default="0.02" />
     <arg name="tracking_switch_candidate_dist_ratio" default="2.0" />
@@ -207,20 +206,18 @@
     <arg name="init_strategy" default="confidence" />
     <arg name="init_conf_threshold" default="0.3" />
     <arg name="init_candidate_max_missed" default="2" />
-    <arg name="use_velocity" default="true" />
-    <arg name="velocity_lr" default="0.35" />
+    <arg name="use_velocity" default="false" />
+    <arg name="velocity_lr" default="0.3" />
     <arg name="max_tracks" default="16" />
     <arg name="max_candidates" default="32" />
     <arg name="new_track_iou_thresh" default="0.3" />
-    <arg name="candidate_max_idle" default="3" />
-    <arg name="candidate_assoc_inflate" default="1.3" />
+    <arg name="candidate_max_idle" default="6" />
+    <arg name="candidate_assoc_inflate" default="1.2" />
     <arg name="primary_strategy" default="confidence" />
     <!-- Multi-target tracker backend: assoc (default) or bytetrack -->
     <arg name="multi_tracker_backend" default="assoc" />
     <!-- Sky/ground background filter for track publishing -->
     <arg name="sky_filter_enable" default="false" />
-    <arg name="sky_filter_min_sky_ratio" default="0.5" />
-    <arg name="sky_filter_window" default="20" />
 
     <group ns="$(arg route_ns)">
         <node pkg="assoc_tracker_dual" name="node" type="fused_multi_assoc_tracker_node.py" output="screen" if="$(arg start_tracker)">
@@ -240,8 +237,6 @@
             <param name="yolo_pkg" value="$(arg yolo_pkg)" />
             <param name="weights" value="$(arg yolo_weights)" />
             <param name="data" value="$(arg yolo_data)" />
-            <param name="ultralytics_root" value="$(arg ultralytics_root)" />
-            <param name="classes" value="$(arg yolo_classes)" />
             <param name="confidence_threshold" value="$(arg yolo_conf)" />
             <param name="iou_threshold" value="$(arg yolo_iou)" />
             <param name="maximum_detections" value="$(arg yolo_max_det)" />
@@ -284,9 +279,19 @@
             <param name="target_error_width" value="$(arg target_error_width)" />
             <param name="target_error_height" value="$(arg target_error_height)" />
             <param name="target_error_miss_stop_frames" value="$(arg target_error_miss_stop_frames)" />
-            <param name="target_error_clamp_x" value="$(arg target_error_clamp_x)" />
-            <param name="target_error_clamp_y" value="$(arg target_error_clamp_y)" />
-            <param name="target_error_camera_type" value="$(arg target_error_camera_type)" />
+            <param name="target_error_frame_lock_enable"
+                   value="$(eval (str(arg('target_error_frame_lock_enable')).lower() == 'true') and (str(arg('use_manager')).lower() != 'true'))" />
+            <param name="target_error_frame_lock_frames" value="$(arg target_error_frame_lock_frames)" />
+            <param name="target_error_frame_lock_prelock_mode" value="$(arg target_error_frame_lock_prelock_mode)" />
+            <param name="target_error_frame_lock_interpolate_alpha" value="$(arg target_error_frame_lock_interpolate_alpha)" />
+            <param name="target_error_frame_lock_filter_alpha" value="$(arg target_error_frame_lock_filter_alpha)" />
+            <param name="target_error_frame_lock_prev_scale" value="$(arg target_error_frame_lock_prev_scale)" />
+            <param name="target_error_linear_decay_enable" value="$(arg target_error_linear_decay_enable)" />
+            <param name="target_error_linear_decay_frames" value="$(arg target_error_linear_decay_frames)" />
+            <param name="target_error_linear_decay_threshold_x" value="$(arg target_error_linear_decay_threshold_x)" />
+            <param name="target_error_linear_decay_threshold_y" value="$(arg target_error_linear_decay_threshold_y)" />
+            <param name="target_error_linear_decay_start_scale" value="$(arg target_error_linear_decay_start_scale)" />
+            <param name="target_error_linear_decay_end_scale" value="$(arg target_error_linear_decay_end_scale)" />
             <param name="publish_lost_box" value="$(arg publish_lost_box)" />
             <param name="lost_box_keep_frames" value="$(arg lost_box_keep_frames)" />
             <param name="image_buffer_frames" value="$(arg image_buffer_frames)" />
@@ -322,10 +327,6 @@
             <param name="initial_selected_target_id" value="$(arg initial_selected_target_id)" />
             <param name="auto_select_fail_frames" value="$(arg auto_select_fail_frames)" />
             <param name="auto_select_tracks_frames" value="$(arg auto_select_tracks_frames)" />
-            <param name="single_tracker_detection_mode" value="$(arg single_tracker_detection_mode)" />
-            <param name="debug_trace_enable" value="$(arg debug_trace_enable)" />
-            <param name="debug_trace_start_frame" value="$(arg debug_trace_start_frame)" />
-            <param name="debug_trace_end_frame" value="$(arg debug_trace_end_frame)" />
             <param name="publish_targets" value="$(arg publish_targets)" />
             <param name="targets_topic" value="$(arg targets_topic)" />
             <param name="target_count_topic" value="$(arg target_count_topic)" />
@@ -385,8 +386,6 @@
             <param name="primary_strategy" value="$(arg primary_strategy)" />
             <param name="multi_tracker_backend" value="$(arg multi_tracker_backend)" />
             <param name="sky_filter_enable" value="$(arg sky_filter_enable)" />
-            <param name="sky_filter_min_sky_ratio" value="$(arg sky_filter_min_sky_ratio)" />
-            <param name="sky_filter_window" value="$(arg sky_filter_window)" />
         </node>
     </group>
 
@@ -435,6 +434,12 @@
             <param name="forward_nontracking_target_error" value="$(arg forward_nontracking_target_error)" />
             <param name="target_error_width" value="$(arg target_error_width)" />
             <param name="target_error_height" value="$(arg target_error_height)" />
+            <param name="target_error_frame_lock_enable" value="$(arg target_error_frame_lock_enable)" />
+            <param name="target_error_frame_lock_frames" value="$(arg target_error_frame_lock_frames)" />
+            <param name="target_error_frame_lock_prelock_mode" value="$(arg target_error_frame_lock_prelock_mode)" />
+            <param name="target_error_frame_lock_interpolate_alpha" value="$(arg target_error_frame_lock_interpolate_alpha)" />
+            <param name="target_error_frame_lock_filter_alpha" value="$(arg target_error_frame_lock_filter_alpha)" />
+            <param name="target_error_frame_lock_prev_scale" value="$(arg target_error_frame_lock_prev_scale)" />
             <param name="servo_stop_topic" value="$(arg servo_stop_topic)" />
             <param name="servo_stop_on_target_lost" value="$(arg servo_stop_on_target_lost)" />
             <param name="gimbal_control_mode_topic" value="$(arg gimbal_control_mode_topic)" />
@@ -454,7 +459,6 @@
             <param name="tracking_rect_topic_long" value="/tracker_long/tracking_rect" />
             <param name="target_error_topic_short" value="/tracker_short/target_error_internal" />
             <param name="target_error_topic_long" value="/tracker_long/target_error_internal" />
-            <param name="final_target_error_camera_type" value="$(arg target_error_camera_type)" />
             <param name="zoom_ratio" value="$(arg manager_zoom_ratio)" />
             <param name="match_tolerance" value="$(arg manager_match_tolerance)" />
             <param name="switch_frames" value="$(arg manager_switch_frames)" />
