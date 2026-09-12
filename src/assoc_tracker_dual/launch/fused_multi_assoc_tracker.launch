@@ -70,10 +70,13 @@
          仅压制幅值、不改变方向、随收敛自然透传; 0 表示不截断。 -->
     <arg name="target_error_clamp_x" default="500.0" />
     <arg name="target_error_clamp_y" default="300.0" />
+    <arg name="target_error_camera_type" default="-1" />
 
     <arg name="yolo_pkg" default="yolov5_ros" />
     <arg name="yolo_weights" default="/home/ubuntu/catkin_ws/src/yolov5_ros/xiaobaji_yolov5s_best_2k_1280_int8.engine" />
     <arg name="yolo_data" default="$(find yolov5_ros)/data.yaml" />
+    <arg name="ultralytics_root" default="" />
+    <arg name="yolo_classes" default="" />
     <arg name="yolo_conf" default="0.3" />
     <arg name="yolo_iou" default="0.45" />
     <arg name="yolo_max_det" default="30" />
@@ -216,6 +219,8 @@
     <arg name="multi_tracker_backend" default="assoc" />
     <!-- Sky/ground background filter for track publishing -->
     <arg name="sky_filter_enable" default="false" />
+    <arg name="sky_filter_min_sky_ratio" default="0.5" />
+    <arg name="sky_filter_window" default="20" />
 
     <group ns="$(arg route_ns)">
         <node pkg="assoc_tracker_dual" name="node" type="fused_multi_assoc_tracker_node.py" output="screen" if="$(arg start_tracker)">
@@ -235,6 +240,8 @@
             <param name="yolo_pkg" value="$(arg yolo_pkg)" />
             <param name="weights" value="$(arg yolo_weights)" />
             <param name="data" value="$(arg yolo_data)" />
+            <param name="ultralytics_root" value="$(arg ultralytics_root)" />
+            <param name="classes" value="$(arg yolo_classes)" />
             <param name="confidence_threshold" value="$(arg yolo_conf)" />
             <param name="iou_threshold" value="$(arg yolo_iou)" />
             <param name="maximum_detections" value="$(arg yolo_max_det)" />
@@ -279,6 +286,7 @@
             <param name="target_error_miss_stop_frames" value="$(arg target_error_miss_stop_frames)" />
             <param name="target_error_clamp_x" value="$(arg target_error_clamp_x)" />
             <param name="target_error_clamp_y" value="$(arg target_error_clamp_y)" />
+            <param name="target_error_camera_type" value="$(arg target_error_camera_type)" />
             <param name="publish_lost_box" value="$(arg publish_lost_box)" />
             <param name="lost_box_keep_frames" value="$(arg lost_box_keep_frames)" />
             <param name="image_buffer_frames" value="$(arg image_buffer_frames)" />
@@ -377,6 +385,8 @@
             <param name="primary_strategy" value="$(arg primary_strategy)" />
             <param name="multi_tracker_backend" value="$(arg multi_tracker_backend)" />
             <param name="sky_filter_enable" value="$(arg sky_filter_enable)" />
+            <param name="sky_filter_min_sky_ratio" value="$(arg sky_filter_min_sky_ratio)" />
+            <param name="sky_filter_window" value="$(arg sky_filter_window)" />
         </node>
     </group>
 
@@ -444,6 +454,7 @@
             <param name="tracking_rect_topic_long" value="/tracker_long/tracking_rect" />
             <param name="target_error_topic_short" value="/tracker_short/target_error_internal" />
             <param name="target_error_topic_long" value="/tracker_long/target_error_internal" />
+            <param name="final_target_error_camera_type" value="$(arg target_error_camera_type)" />
             <param name="zoom_ratio" value="$(arg manager_zoom_ratio)" />
             <param name="match_tolerance" value="$(arg manager_match_tolerance)" />
             <param name="switch_frames" value="$(arg manager_switch_frames)" />

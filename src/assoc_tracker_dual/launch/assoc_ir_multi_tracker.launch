@@ -1,0 +1,427 @@
+<launch>
+    <!--
+         Infrared single-camera multi-target tracking.
+
+         The tracking implementation is the existing fused multi-target
+         node.  This wrapper only supplies the infrared detector/model and
+         the infrared association parameters from assoc_ir_tracker.launch;
+         no new tracking script is required.
+
+         Default route is the short infrared camera.  Use
+           single_camera:=long
+         for the long/tele infrared route.
+    -->
+    <!-- Public wrapper arguments must be declared before the include so they
+         can be used in substitutions below. -->
+    <arg name="single_camera" default="short" />
+    <arg name="use_long"
+         default="$(eval str(arg('single_camera')).lower() in ['long', 'tele', 'telephoto', '1'])" />
+    <arg name="use_manager" default="true" />
+    <arg name="start_tracker" default="true" />
+    <arg name="initial_tracking_enable" default="true" />
+    <arg name="initial_detection_enable" default="true" />
+    <arg name="tracking_enable_topic" default="/control/tracking_enable" />
+    <arg name="tracking_state_topic" default="/control/tracking_enabled_state" />
+    <arg name="active_route_topic" default="/control/active_camera_type" />
+    <arg name="camera_mode_topic" default="/control/camera_mode_single_locked" />
+    <arg name="camera_mode_state_topic" default="/control/camera_mode_state" />
+    <arg name="target_state_topic" default="/control/target_state" />
+    <arg name="detection_enable_topic" default="/control/detection_enable" />
+    <arg name="detection_state_topic" default="/control/detection_enabled_state" />
+    <arg name="servo_stop_topic" default="/control/servo_stop" />
+    <arg name="uav_distance_topic" default="/control/uav_distance" />
+    <arg name="gimbal_control_mode_topic" default="/control/gimbal_control_mode" />
+    <arg name="gimbal_auto_switch_topic" default="/control/gimbal_auto_switch" />
+    <arg name="initial_gimbal_control_mode" default="target" />
+    <arg name="initial_gimbal_auto_switch" default="false" />
+    <arg name="servo_stop_on_target_lost" default="true" />
+    <arg name="forward_nontracking_target_error" default="false" />
+    <arg name="image_topic" default="/camera1/camera_node/image_raw" if="$(arg use_long)" />
+    <arg name="image_topic" default="/camera0/camera_node/image_raw" unless="$(arg use_long)" />
+    <!-- Keep this identical to assoc_ir_tracker.launch. -->
+    <arg name="yolo_pkg" default="yolov5_ros" />
+    <arg name="yolo_weights" default="$(find yolov5_ros)/yolov5s_nwd_best_ir_640_3.3w.engine" />
+    <arg name="yolo_data" default="$(find yolov5_ros)/data.yaml" />
+    <arg name="yolo_conf" default="0.25" />
+    <arg name="yolo_iou" default="0.45" />
+    <arg name="yolo_max_det" default="30" />
+    <arg name="yolo_agnostic_nms" default="true" />
+    <arg name="fast_infer" default="false" />
+    <arg name="yolo_device" default="0" />
+    <arg name="yolo_half" default="false" />
+    <arg name="yolo_dnn" default="false" />
+    <arg name="yolo_infer_w" default="640" />
+    <arg name="yolo_infer_h" default="640" />
+    <arg name="yolo_classes" default="" />
+    <arg name="yolo_log_model_config" default="false" />
+    <arg name="yolo_log_detections" default="false" />
+    <arg name="yolo_log_detection_every_n" default="60" />
+    <arg name="yolo_log_detection_max_boxes" default="5" />
+    <arg name="yolo_enable_timing_stats" default="false" />
+    <arg name="yolo_timing_log_interval" default="30" />
+    <arg name="yolo_log_fps_stats" default="false" />
+    <arg name="ultralytics_root" default="" />
+    <arg name="result_stream_port" default="5601" if="$(arg use_long)" />
+    <arg name="result_stream_port" default="5600" unless="$(arg use_long)" />
+    <arg name="publish_result_image" default="true" />
+    <arg name="result_image_topic" default="result_image" />
+    <arg name="result_image_async" default="true" />
+    <arg name="result_image_width" default="640" />
+    <arg name="result_image_height" default="512" />
+    <arg name="result_label_mode" default="compact" />
+    <arg name="result_label_scale" default="0.75" />
+    <arg name="result_label_thickness" default="2" />
+    <arg name="stream_result_h264" default="true" />
+    <arg name="result_stream_host" default="192.168.2.2" />
+    <arg name="result_stream_fps" default="15.0" />
+    <arg name="result_stream_bitrate_kbps" default="4000" />
+    <arg name="result_stream_keyframe_interval" default="30" />
+    <arg name="result_stream_use_hw_encoder" default="true" />
+    <arg name="result_stream_auto_fallback_software" default="true" />
+    <arg name="result_fps_topic" default="result_fps" />
+    <arg name="video_recording_enable_topic" default="/control/video_recording_enable" />
+    <arg name="video_recording_state_topic" default="/control/video_recording_enabled_state" />
+    <arg name="enable_video_recording" default="false" />
+    <arg name="video_fps" default="60.0" />
+    <arg name="target_error_width" default="640" />
+    <arg name="target_error_height" default="512" />
+    <arg name="target_error_miss_stop_frames" default="5" />
+    <arg name="target_error_clamp_x" default="1000.0" />
+    <arg name="target_error_clamp_y" default="1000.0" />
+    <!-- Internal camera index used by camera_manager when forwarding to gimbal. -->
+    <arg name="target_error_camera_type" default="2" />
+    <arg name="publish_lost_box" default="true" />
+    <arg name="lost_box_keep_frames" default="6" />
+    <arg name="image_buffer_frames" default="10" />
+    <arg name="match_stamp_tol_sec" default="0.2" />
+    <arg name="no_detection_step_timeout_sec" default="0.0" />
+    <arg name="allowed_detection_classes" default="" />
+    <arg name="allowed_detection_class_ids" default="0" />
+    <arg name="min_detection_confidence" default="0.25" />
+    <arg name="min_detection_box_area" default="4.0" />
+    <arg name="max_detection_box_area" default="0.0" />
+    <arg name="max_detection_box_area_ratio" default="0.0" />
+    <arg name="min_detection_aspect_ratio" default="0.2" />
+    <arg name="max_detection_aspect_ratio" default="5.0" />
+    <arg name="iff_enable" default="false" />
+    <arg name="iff_engine_path" default="$(find yolov5_ros)/iff_multi_v8_e27_fp16_dyn.engine" />
+    <arg name="iff_size" default="128" />
+    <arg name="iff_model" default="multi" />
+    <arg name="iff_temporal_enable" default="true" />
+    <arg name="iff_temporal_window" default="20" />
+    <arg name="iff_temporal_min_obs" default="10" />
+    <arg name="iff_ours_reject_min_conf" default="0.6" />
+    <arg name="hist_h_bins" default="16" />
+    <arg name="hist_s_bins" default="16" />
+    <arg name="hist_inner_ratio" default="0.7" />
+    <arg name="hist_s_min" default="0" />
+    <arg name="hist_v_min" default="0" />
+    <arg name="hist_v_max" default="255" />
+    <arg name="gate_dist_ratio" default="3.0" />
+    <arg name="gate_dist_abs_min" default="60.0" />
+    <arg name="gate_area_ratio_min" default="0.3" />
+    <arg name="gate_area_ratio_max" default="3.5" />
+    <arg name="gate_iou_min" default="0.0" />
+    <arg name="gate_hist_dist" default="0.90" />
+    <arg name="w_dist" default="0.55" />
+    <arg name="w_area" default="0.2" />
+    <arg name="w_hist" default="0.25" />
+    <arg name="w_iou" default="0.0" />
+    <arg name="box_blend_alpha" default="0.65" />
+    <arg name="hist_blend_beta" default="0.08" />
+    <arg name="hist_update_cost_th" default="0.35" />
+    <arg name="init_confirm_frames" default="3" />
+    <arg name="init_window_size" default="12" />
+    <arg name="init_required_hits" default="6" />
+    <arg name="max_missed_tracking" default="18" />
+    <arg name="max_lost_frames" default="60" />
+    <arg name="lost_gate_inflate" default="1.25" />
+    <arg name="lost_gate_iou_min" default="0.0" />
+    <arg name="lost_reacquire_confirm_frames" default="8" />
+    <arg name="lost_reacquire_iou_min" default="0.05" />
+    <arg name="miss_retry_inflate" default="1.25" />
+    <arg name="tracking_switch_confirm_frames" default="15" />
+    <arg name="tracking_switch_dist_ratio" default="1.2" />
+    <arg name="tracking_switch_dist_abs_min" default="30.0" />
+    <arg name="tracking_switch_iou_min" default="0.03" />
+    <arg name="tracking_switch_candidate_iou_min" default="0.02" />
+    <arg name="init_strategy" default="confidence" />
+    <arg name="init_conf_threshold" default="0.3" />
+    <arg name="init_candidate_max_missed" default="2" />
+    <arg name="use_velocity" default="false" />
+    <arg name="velocity_lr" default="0.3" />
+    <arg name="selected_target_id_topic" default="selected_target_id" />
+    <arg name="enable_selected_target_topic" default="true" />
+    <arg name="auto_select_target" default="false" />
+    <arg name="auto_select_target_topic" default="auto_select_target" />
+    <arg name="auto_select_target_state_topic" default="auto_select_target_state" />
+    <arg name="enable_auto_select_target_topic" default="true" />
+    <arg name="reset_multi_select_topic" default="reset_multi_select" />
+    <arg name="enable_reset_multi_select_topic" default="true" />
+    <arg name="initial_selected_target_id" default="0" />
+    <arg name="auto_select_fail_frames" default="10" />
+    <arg name="auto_select_tracks_frames" default="20" />
+    <arg name="publish_targets" default="true" />
+    <arg name="targets_topic" default="targets" />
+    <arg name="target_count_topic" default="target_count" />
+    <arg name="tracks_topic" default="tracks" />
+    <arg name="track_count_topic" default="track_count" />
+    <arg name="multi_target_publish_min_age_frames" default="5" />
+    <arg name="max_tracks" default="16" />
+    <arg name="max_candidates" default="32" />
+    <arg name="new_track_iou_thresh" default="0.3" />
+    <arg name="candidate_max_idle" default="3" />
+    <arg name="candidate_assoc_inflate" default="1.3" />
+    <arg name="primary_strategy" default="confidence" />
+    <arg name="tracking_switch_candidate_dist_ratio" default="2.0" />
+    <arg name="tracking_switch_candidate_dist_abs_min" default="12.0" />
+    <arg name="tracking_far_candidate_enable" default="false" />
+    <arg name="tracking_far_candidate_conf_min" default="0.5" />
+    <arg name="tracking_far_candidate_hist_dist" default="0.95" />
+    <arg name="sky_filter_enable" default="false" />
+    <arg name="sky_filter_min_sky_ratio" default="0.5" />
+    <arg name="sky_filter_window" default="20" />
+    <arg name="area_thresh_to_short_topic" default="/control/area_thresh_to_short" />
+    <arg name="area_thresh_to_short_state_topic" default="/control/area_thresh_to_short_state" />
+    <arg name="gimbal_control_mode_command_topic" default="/control/gimbal_control_mode_cmd" />
+    <arg name="gimbal_control_mode_state_topic" default="/control/gimbal_control_mode_state" />
+    <arg name="gimbal_auto_switch_state_topic" default="/control/gimbal_auto_switch_state" />
+    <arg name="target_state_lost_value" default="0" />
+    <arg name="target_state_target_min_value" default="2" />
+    <arg name="target_tracking_confirm_frames" default="3" />
+    <arg name="target_lock_error_thresh_px" default="1000" />
+    <arg name="target_lock_confirm_frames" default="5" />
+    <arg name="target_lost_confirm_frames" default="10" />
+    <arg name="area_thresh_to_long" default="10" />
+    <arg name="area_thresh_to_short" default="20" />
+    <arg name="manager_zoom_ratio" default="3.5" />
+    <arg name="manager_match_tolerance" default="0.6" />
+    <arg name="manager_switch_frames" default="2" />
+    <arg name="manager_switch_area_confirm_frames" default="2" />
+    <arg name="s2l_shrink_confirm_frames" default="10" />
+    <arg name="s2l_shrink_min_delta_px" default="0.0" />
+    <arg name="manager_active_timeout" default="0.5" />
+    <arg name="handover_short_timeout_sec" default="5.0" />
+    <arg name="cooldown_sec" default="1.0" />
+    <arg name="handover_lost_timeout_sec" default="10.0" />
+    <arg name="long_lost_fallback_sec" default="1000.0" />
+    <arg name="uav_real_size" default="0.45" />
+    <arg name="short_fov_x_deg" default="42.2" />
+    <arg name="short_fov_y_deg" default="24.5" />
+    <arg name="long_fov_x_deg" default="12.7" />
+    <arg name="long_fov_y_deg" default="7.1" />
+    <arg name="uav_distance_invalid_value" default="-1.0" />
+    <arg name="uav_distance_round_digits" default="2" />
+    <arg name="manager_position_tolerance" default="0.6" />
+    <arg name="manager_l2s_position_tolerance" default="0.80" />
+    <arg name="s2l_center_dist_thresh_px" default="400" />
+    <arg name="multi_tracker_backend" default="assoc" />
+
+    <include file="$(find assoc_tracker_dual)/launch/fused_multi_assoc_tracker.launch">
+        <arg name="single_camera" value="$(arg single_camera)" />
+        <arg name="image_topic" value="$(arg image_topic)" />
+        <arg name="use_manager" value="$(arg use_manager)" />
+        <arg name="start_tracker" value="$(arg start_tracker)" />
+        <arg name="initial_tracking_enable" value="$(arg initial_tracking_enable)" />
+        <arg name="initial_detection_enable" value="$(arg initial_detection_enable)" />
+        <arg name="tracking_enable_topic" value="$(arg tracking_enable_topic)" />
+        <arg name="tracking_state_topic" value="$(arg tracking_state_topic)" />
+        <arg name="active_route_topic" value="$(arg active_route_topic)" />
+        <arg name="area_thresh_to_short_topic" value="$(arg area_thresh_to_short_topic)" />
+        <arg name="area_thresh_to_short_state_topic" value="$(arg area_thresh_to_short_state_topic)" />
+        <arg name="gimbal_control_mode_command_topic" value="$(arg gimbal_control_mode_command_topic)" />
+        <arg name="gimbal_control_mode_state_topic" value="$(arg gimbal_control_mode_state_topic)" />
+        <arg name="gimbal_auto_switch_state_topic" value="$(arg gimbal_auto_switch_state_topic)" />
+        <arg name="target_state_lost_value" value="$(arg target_state_lost_value)" />
+        <arg name="target_state_target_min_value" value="$(arg target_state_target_min_value)" />
+        <arg name="target_tracking_confirm_frames" value="$(arg target_tracking_confirm_frames)" />
+        <arg name="target_lock_error_thresh_px" value="$(arg target_lock_error_thresh_px)" />
+        <arg name="target_lock_confirm_frames" value="$(arg target_lock_confirm_frames)" />
+        <arg name="target_lost_confirm_frames" value="$(arg target_lost_confirm_frames)" />
+
+        <!-- Keep the infrared single-target launch control contract. -->
+        <arg name="camera_mode_topic" value="$(arg camera_mode_topic)" />
+        <arg name="camera_mode_state_topic" value="$(arg camera_mode_state_topic)" />
+        <arg name="target_state_topic" value="$(arg target_state_topic)" />
+        <arg name="detection_enable_topic" value="$(arg detection_enable_topic)" />
+        <arg name="detection_state_topic" value="$(arg detection_state_topic)" />
+        <arg name="servo_stop_topic" value="$(arg servo_stop_topic)" />
+        <arg name="uav_distance_topic" value="$(arg uav_distance_topic)" />
+        <arg name="gimbal_control_mode_topic" value="$(arg gimbal_control_mode_topic)" />
+        <arg name="gimbal_auto_switch_topic" value="$(arg gimbal_auto_switch_topic)" />
+        <arg name="initial_gimbal_control_mode" value="$(arg initial_gimbal_control_mode)" />
+        <arg name="initial_gimbal_auto_switch" value="$(arg initial_gimbal_auto_switch)" />
+        <arg name="servo_stop_on_target_lost" value="$(arg servo_stop_on_target_lost)" />
+        <arg name="forward_nontracking_target_error" value="$(arg forward_nontracking_target_error)" />
+        <arg name="target_error_width" value="$(arg target_error_width)" />
+        <arg name="target_error_height" value="$(arg target_error_height)" />
+        <arg name="target_error_miss_stop_frames" value="$(arg target_error_miss_stop_frames)" />
+        <arg name="target_error_clamp_x" value="$(arg target_error_clamp_x)" />
+        <arg name="target_error_clamp_y" value="$(arg target_error_clamp_y)" />
+        <arg name="target_error_camera_type" value="$(arg target_error_camera_type)" />
+
+        <!-- Exactly the detector settings used by assoc_ir_tracker.launch. -->
+        <arg name="yolo_pkg" value="$(arg yolo_pkg)" />
+        <arg name="yolo_weights" value="$(arg yolo_weights)" />
+        <arg name="yolo_data" value="$(arg yolo_data)" />
+        <arg name="yolo_conf" value="$(arg yolo_conf)" />
+        <arg name="yolo_iou" value="$(arg yolo_iou)" />
+        <arg name="yolo_max_det" value="$(arg yolo_max_det)" />
+        <arg name="yolo_agnostic_nms" value="$(arg yolo_agnostic_nms)" />
+        <arg name="fast_infer" value="$(arg fast_infer)" />
+        <arg name="yolo_device" value="$(arg yolo_device)" />
+        <arg name="yolo_half" value="$(arg yolo_half)" />
+        <arg name="yolo_dnn" value="$(arg yolo_dnn)" />
+        <arg name="yolo_infer_w" value="$(arg yolo_infer_w)" />
+        <arg name="yolo_infer_h" value="$(arg yolo_infer_h)" />
+        <arg name="yolo_classes" value="$(arg yolo_classes)" />
+        <arg name="ultralytics_root" value="$(arg ultralytics_root)" />
+        <arg name="yolo_log_model_config" value="$(arg yolo_log_model_config)" />
+        <arg name="yolo_log_detections" value="$(arg yolo_log_detections)" />
+        <arg name="yolo_log_detection_every_n" value="$(arg yolo_log_detection_every_n)" />
+        <arg name="yolo_log_detection_max_boxes" value="$(arg yolo_log_detection_max_boxes)" />
+        <arg name="yolo_enable_timing_stats" value="$(arg yolo_enable_timing_stats)" />
+        <arg name="yolo_timing_log_interval" value="$(arg yolo_timing_log_interval)" />
+        <arg name="yolo_log_fps_stats" value="$(arg yolo_log_fps_stats)" />
+
+        <!-- IR result output settings. -->
+        <arg name="publish_result_image" value="$(arg publish_result_image)" />
+        <arg name="result_image_topic" value="$(arg result_image_topic)" />
+        <arg name="result_image_async" value="$(arg result_image_async)" />
+        <arg name="result_image_width" value="$(arg result_image_width)" />
+        <arg name="result_image_height" value="$(arg result_image_height)" />
+        <arg name="result_label_mode" value="$(arg result_label_mode)" />
+        <arg name="result_label_scale" value="$(arg result_label_scale)" />
+        <arg name="result_label_thickness" value="$(arg result_label_thickness)" />
+        <arg name="stream_result_h264" value="$(arg stream_result_h264)" />
+        <arg name="result_stream_host" value="$(arg result_stream_host)" />
+        <arg name="result_stream_port" value="$(arg result_stream_port)" />
+        <arg name="result_stream_fps" value="$(arg result_stream_fps)" />
+        <arg name="result_stream_bitrate_kbps" value="$(arg result_stream_bitrate_kbps)" />
+        <arg name="result_stream_keyframe_interval" value="$(arg result_stream_keyframe_interval)" />
+        <arg name="result_stream_use_hw_encoder" value="$(arg result_stream_use_hw_encoder)" />
+        <arg name="result_stream_auto_fallback_software" value="$(arg result_stream_auto_fallback_software)" />
+        <arg name="result_fps_topic" value="$(arg result_fps_topic)" />
+        <arg name="video_recording_enable_topic" value="$(arg video_recording_enable_topic)" />
+        <arg name="video_recording_state_topic" value="$(arg video_recording_state_topic)" />
+        <arg name="enable_video_recording" value="$(arg enable_video_recording)" />
+        <arg name="video_fps" value="$(arg video_fps)" />
+
+        <!-- The single-target IR launch has no IFF stage. -->
+        <arg name="iff_enable" value="$(arg iff_enable)" />
+        <arg name="iff_engine_path" value="$(arg iff_engine_path)" />
+        <arg name="iff_size" value="$(arg iff_size)" />
+        <arg name="iff_model" value="$(arg iff_model)" />
+        <arg name="iff_temporal_enable" value="$(arg iff_temporal_enable)" />
+        <arg name="iff_temporal_window" value="$(arg iff_temporal_window)" />
+        <arg name="iff_temporal_min_obs" value="$(arg iff_temporal_min_obs)" />
+        <arg name="iff_ours_reject_min_conf" value="$(arg iff_ours_reject_min_conf)" />
+        <arg name="allowed_detection_classes" value="$(arg allowed_detection_classes)" />
+        <arg name="allowed_detection_class_ids" value="$(arg allowed_detection_class_ids)" />
+        <arg name="min_detection_confidence" value="$(arg min_detection_confidence)" />
+        <arg name="min_detection_box_area" value="$(arg min_detection_box_area)" />
+        <arg name="max_detection_box_area" value="$(arg max_detection_box_area)" />
+        <arg name="max_detection_box_area_ratio" value="$(arg max_detection_box_area_ratio)" />
+        <arg name="min_detection_aspect_ratio" value="$(arg min_detection_aspect_ratio)" />
+        <arg name="max_detection_aspect_ratio" value="$(arg max_detection_aspect_ratio)" />
+
+        <!-- IR HSV/association values copied from assoc_ir_tracker.launch. -->
+        <arg name="hist_h_bins" value="$(arg hist_h_bins)" />
+        <arg name="hist_s_bins" value="$(arg hist_s_bins)" />
+        <arg name="hist_inner_ratio" value="$(arg hist_inner_ratio)" />
+        <arg name="hist_s_min" value="$(arg hist_s_min)" />
+        <arg name="hist_v_min" value="$(arg hist_v_min)" />
+        <arg name="hist_v_max" value="$(arg hist_v_max)" />
+        <arg name="gate_dist_ratio" value="$(arg gate_dist_ratio)" />
+        <arg name="gate_dist_abs_min" value="$(arg gate_dist_abs_min)" />
+        <arg name="gate_area_ratio_min" value="$(arg gate_area_ratio_min)" />
+        <arg name="gate_area_ratio_max" value="$(arg gate_area_ratio_max)" />
+        <arg name="gate_iou_min" value="$(arg gate_iou_min)" />
+        <arg name="gate_hist_dist" value="$(arg gate_hist_dist)" />
+        <arg name="w_dist" value="$(arg w_dist)" />
+        <arg name="w_area" value="$(arg w_area)" />
+        <arg name="w_hist" value="$(arg w_hist)" />
+        <arg name="w_iou" value="$(arg w_iou)" />
+        <arg name="box_blend_alpha" value="$(arg box_blend_alpha)" />
+        <arg name="hist_blend_beta" value="$(arg hist_blend_beta)" />
+        <arg name="hist_update_cost_th" value="$(arg hist_update_cost_th)" />
+        <arg name="init_confirm_frames" value="$(arg init_confirm_frames)" />
+        <arg name="init_window_size" value="$(arg init_window_size)" />
+        <arg name="init_required_hits" value="$(arg init_required_hits)" />
+        <arg name="max_missed_tracking" value="$(arg max_missed_tracking)" />
+        <arg name="max_lost_frames" value="$(arg max_lost_frames)" />
+        <arg name="lost_gate_inflate" value="$(arg lost_gate_inflate)" />
+        <arg name="lost_gate_iou_min" value="$(arg lost_gate_iou_min)" />
+        <arg name="lost_reacquire_confirm_frames" value="$(arg lost_reacquire_confirm_frames)" />
+        <arg name="lost_reacquire_iou_min" value="$(arg lost_reacquire_iou_min)" />
+        <arg name="miss_retry_inflate" value="$(arg miss_retry_inflate)" />
+        <arg name="tracking_switch_confirm_frames" value="$(arg tracking_switch_confirm_frames)" />
+        <arg name="tracking_switch_dist_ratio" value="$(arg tracking_switch_dist_ratio)" />
+        <arg name="tracking_switch_dist_abs_min" value="$(arg tracking_switch_dist_abs_min)" />
+        <arg name="tracking_switch_iou_min" value="$(arg tracking_switch_iou_min)" />
+        <arg name="tracking_switch_candidate_iou_min" value="$(arg tracking_switch_candidate_iou_min)" />
+        <arg name="init_strategy" value="$(arg init_strategy)" />
+        <arg name="init_conf_threshold" value="$(arg init_conf_threshold)" />
+        <arg name="init_candidate_max_missed" value="$(arg init_candidate_max_missed)" />
+        <arg name="use_velocity" value="$(arg use_velocity)" />
+        <arg name="velocity_lr" value="$(arg velocity_lr)" />
+
+        <!-- Multi-target behavior.  All detections remain available on tracks. -->
+        <arg name="selected_target_id_topic" value="$(arg selected_target_id_topic)" />
+        <arg name="enable_selected_target_topic" value="$(arg enable_selected_target_topic)" />
+        <arg name="auto_select_target" value="$(arg auto_select_target)" />
+        <arg name="auto_select_target_topic" value="$(arg auto_select_target_topic)" />
+        <arg name="auto_select_target_state_topic" value="$(arg auto_select_target_state_topic)" />
+        <arg name="enable_auto_select_target_topic" value="$(arg enable_auto_select_target_topic)" />
+        <arg name="reset_multi_select_topic" value="$(arg reset_multi_select_topic)" />
+        <arg name="enable_reset_multi_select_topic" value="$(arg enable_reset_multi_select_topic)" />
+        <arg name="initial_selected_target_id" value="$(arg initial_selected_target_id)" />
+        <arg name="auto_select_fail_frames" value="$(arg auto_select_fail_frames)" />
+        <arg name="auto_select_tracks_frames" value="$(arg auto_select_tracks_frames)" />
+        <arg name="publish_targets" value="$(arg publish_targets)" />
+        <arg name="targets_topic" value="$(arg targets_topic)" />
+        <arg name="target_count_topic" value="$(arg target_count_topic)" />
+        <arg name="tracks_topic" value="$(arg tracks_topic)" />
+        <arg name="track_count_topic" value="$(arg track_count_topic)" />
+        <arg name="multi_target_publish_min_age_frames" value="$(arg multi_target_publish_min_age_frames)" />
+        <arg name="max_tracks" value="$(arg max_tracks)" />
+        <arg name="max_candidates" value="$(arg max_candidates)" />
+        <arg name="new_track_iou_thresh" value="$(arg new_track_iou_thresh)" />
+        <arg name="candidate_max_idle" value="$(arg candidate_max_idle)" />
+        <arg name="candidate_assoc_inflate" value="$(arg candidate_assoc_inflate)" />
+        <arg name="primary_strategy" value="$(arg primary_strategy)" />
+        <arg name="tracking_switch_candidate_dist_ratio" value="$(arg tracking_switch_candidate_dist_ratio)" />
+        <arg name="tracking_switch_candidate_dist_abs_min" value="$(arg tracking_switch_candidate_dist_abs_min)" />
+        <arg name="tracking_far_candidate_enable" value="$(arg tracking_far_candidate_enable)" />
+        <arg name="tracking_far_candidate_conf_min" value="$(arg tracking_far_candidate_conf_min)" />
+        <arg name="tracking_far_candidate_hist_dist" value="$(arg tracking_far_candidate_hist_dist)" />
+        <arg name="multi_tracker_backend" value="$(arg multi_tracker_backend)" />
+        <arg name="sky_filter_enable" value="$(arg sky_filter_enable)" />
+        <arg name="sky_filter_min_sky_ratio" value="$(arg sky_filter_min_sky_ratio)" />
+        <arg name="sky_filter_window" value="$(arg sky_filter_window)" />
+        <arg name="manager_zoom_ratio" value="$(arg manager_zoom_ratio)" />
+        <arg name="manager_match_tolerance" value="$(arg manager_match_tolerance)" />
+        <arg name="manager_switch_frames" value="$(arg manager_switch_frames)" />
+        <arg name="manager_switch_area_confirm_frames" value="$(arg manager_switch_area_confirm_frames)" />
+        <arg name="s2l_shrink_confirm_frames" value="$(arg s2l_shrink_confirm_frames)" />
+        <arg name="s2l_shrink_min_delta_px" value="$(arg s2l_shrink_min_delta_px)" />
+        <arg name="manager_active_timeout" value="$(arg manager_active_timeout)" />
+        <arg name="area_thresh_to_long" value="$(arg area_thresh_to_long)" />
+        <arg name="area_thresh_to_short" value="$(arg area_thresh_to_short)" />
+        <arg name="handover_short_timeout_sec" value="$(arg handover_short_timeout_sec)" />
+        <arg name="cooldown_sec" value="$(arg cooldown_sec)" />
+        <arg name="handover_lost_timeout_sec" value="$(arg handover_lost_timeout_sec)" />
+        <arg name="long_lost_fallback_sec" value="$(arg long_lost_fallback_sec)" />
+        <arg name="uav_real_size" value="$(arg uav_real_size)" />
+        <arg name="short_fov_x_deg" value="$(arg short_fov_x_deg)" />
+        <arg name="short_fov_y_deg" value="$(arg short_fov_y_deg)" />
+        <arg name="long_fov_x_deg" value="$(arg long_fov_x_deg)" />
+        <arg name="long_fov_y_deg" value="$(arg long_fov_y_deg)" />
+        <arg name="uav_distance_invalid_value" value="$(arg uav_distance_invalid_value)" />
+        <arg name="uav_distance_round_digits" value="$(arg uav_distance_round_digits)" />
+        <arg name="manager_position_tolerance" value="$(arg manager_position_tolerance)" />
+        <arg name="manager_l2s_position_tolerance" value="$(arg manager_l2s_position_tolerance)" />
+        <arg name="s2l_center_dist_thresh_px" value="$(arg s2l_center_dist_thresh_px)" />
+    </include>
+
+</launch>
