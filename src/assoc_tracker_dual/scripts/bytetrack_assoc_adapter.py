@@ -51,6 +51,67 @@ from bytetrack_tracker import ByteTrackTracker, TrackResult  # noqa: E402
 from iff_accumulator import IffAccumulator  # noqa: E402
 
 
+def _bbox_iou(a: Tuple[float, float, float, float],
+              b: Tuple[float, float, float, float]) -> float:
+    ax2 = a[0] + a[2]
+    ay2 = a[1] + a[3]
+    bx2 = b[0] + b[2]
+    by2 = b[1] + b[3]
+    iw = max(0.0, min(ax2, bx2) - max(a[0], b[0]))
+    ih = max(0.0, min(ay2, by2) - max(a[1], b[1]))
+    inter = iw * ih
+    if inter <= 0.0:
+        return 0.0
+    union = a[2] * a[3] + b[2] * b[3] - inter
+    return inter / union if union > 0.0 else 0.0
+
+
+def _match_tracks_to_detections(
+    results: Sequence[TrackResult],
+    detections: Sequence[Detection],
+) -> List[int]:
+    """Map each ByteTrack result back to its best-matching original detection.
+
+    ByteTrack performs its own internal association and only exposes the final
+    track boxes (``TrackResult.tlbr``) --- it does not report which input
+    detection index each track was matched against.  The single-target tracker
+    in *bound* mode needs that index (via ``last_match_idx``) to decide which
+    detection to feed it.
+
+    This helper brute-force matches by IoU with a small center-distance
+    tiebreaker to recover the most likely detection index for each active
+    track result.
+    """
+    n = len(results)
+    det_boxes = [(d.xmin, d.ymin, d.w, d.h) for d in detections]
+    det_cxs = [d.cx for d in detections]
+    det_cys = [d.cy for d in detections]
+
+    assigned: List[int] = [-1] * n
+    used: set = set()
+    scored: List[Tuple[float, int, int]] = []
+    for ti, r in enumerate(results):
+        tlbr = r.tlbr
+        tbox = (
+            float(tlbr[0]), float(tlbr[1]),
+            float(tlbr[2] - tlbr[0]), float(tlbr[3] - tlbr[1]),
+        )
+        tcx = tbox[0] + 0.5 * tbox[2]
+        tcy = tbox[1] + 0.5 * tbox[3]
+        for di, dbox in enumerate(det_boxes):
+            iou = _bbox_iou(tbox, dbox)
+            dist = float(np.hypot(tcx - det_cxs[di], tcy - det_cys[di]))
+            score = iou - 0.001 * dist
+            scored.append((score, ti, di))
+    scored.sort(reverse=True)
+    for _score, ti, di in scored:
+        if assigned[ti] >= 0 or di in used:
+            continue
+        assigned[ti] = di
+        used.add(di)
+    return assigned
+
+
 def _normalize_hist(hist: np.ndarray) -> np.ndarray:
     total = float(hist.sum())
     return (hist / total).astype(np.float32) if total > 1e-6 else hist.astype(np.float32)
@@ -156,8 +217,16 @@ class _ByteTrackMultiTrack:
         self.box[1] += self.velocity[1]
         self.velocity *= 0.9
 
-    def update_from_result(self, bgr_img: np.ndarray, result: TrackResult) -> None:
-        """Sync from an active ByteTrack TrackResult (matched this frame)."""
+    def update_from_result(self, bgr_img: np.ndarray, result: TrackResult,
+                           det_idx: int = -1) -> None:
+        """Sync from an active ByteTrack TrackResult (matched this frame).
+
+        ``det_idx`` is the index into the original detections list that this
+        track was matched against (computed by ``_match_tracks_to_detections``
+        in ``step()``).  It is stored in ``last_match_idx`` so the node's
+        *bound* mode can feed the correct detection to the single-target
+        tracker.
+        """
         tlbr = np.asarray(result.tlbr, dtype=np.float32)
         new_box = np.array([tlbr[0], tlbr[1], tlbr[2] - tlbr[0], tlbr[3] - tlbr[1]],
                            dtype=np.float32)
@@ -193,7 +262,7 @@ class _ByteTrackMultiTrack:
         self.last_step_hit = True
         self.last_inflate = 1.0
         self.last_cost = 0.0
-        self.last_match_idx = -1
+        self.last_match_idx = int(det_idx)
 
     def mark_missed_step(self) -> bool:
         """Called when absent from this frame's ByteTrack output.
@@ -313,15 +382,19 @@ class MultiAssocTrackerByteTrack:
         results = self._bt.update(bgr_img, det_list)
         seen_ids = {int(r.track_id) for r in results}
 
+        # Map each active ByteTrack result back to its best-matching original
+        # detection index so the node's bound-mode single tracker gets fed.
+        det_indices = _match_tracks_to_detections(results, detections)
+
         # Update / create wrappers for active tracks.
-        for r in results:
+        for ri, r in enumerate(results):
             tid = int(r.track_id)
             wrap = self._by_id.get(tid)
             if wrap is None:
                 wrap = _ByteTrackMultiTrack(tid, self.p)
                 self._by_id[tid] = wrap
             wrap.age += 1
-            wrap.update_from_result(bgr_img, r)
+            wrap.update_from_result(bgr_img, r, det_idx=det_indices[ri])
 
         # Tracks absent from output → coast / mark lost / expire.
         kept: List[_ByteTrackMultiTrack] = []

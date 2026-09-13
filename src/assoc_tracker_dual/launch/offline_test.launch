@@ -23,6 +23,7 @@
     <arg name="publish_lost_box" default="true" />
     <arg name="initial_tracking_enable" default="true" />
     <arg name="single_tracker_detection_mode" default="bound" />
+    <arg name="multi_tracker_backend" default="assoc" />
     <arg name="debug_trace_enable" default="false" />
     <arg name="debug_trace_start_frame" default="0" />
     <arg name="debug_trace_end_frame" default="-1" />
@@ -72,6 +73,7 @@
         <arg name="auto_select_target" value="true" />
         <arg name="publish_lost_box" value="$(arg publish_lost_box)" />
         <arg name="single_tracker_detection_mode" value="$(arg single_tracker_detection_mode)" />
+        <arg name="multi_tracker_backend" value="$(arg multi_tracker_backend)" />
         <arg name="debug_trace_enable" value="$(arg debug_trace_enable)" />
         <arg name="debug_trace_start_frame" value="$(arg debug_trace_start_frame)" />
         <arg name="debug_trace_end_frame" value="$(arg debug_trace_end_frame)" />
