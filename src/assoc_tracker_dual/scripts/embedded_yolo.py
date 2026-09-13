@@ -397,7 +397,7 @@ _IFF_LABELS = ["baji", "ours"]  # preds: 0=baji(敌方), 1=ours(我方)
 _IFF_SKIP_AREA = 300.0  # 面积小于此值默认 drone, 不走 IFF
 
 IFF_THR = 0.56  # ours 概率阈值, 高于此才判我方, 否则判敌方
-IFF_SVDD_RADIUS = 0.04  # SVDD cosine distance 阈值, cos_d <= 此值 → ours(我方)
+IFF_SVDD_RADIUS = 0.08  # SVDD cosine distance 阈值, cos_d <= 此值 → ours(我方)
 _IFF_CENTER_MAGIC = b"IFC\x01\x00\x00\x00"  # center 区段标记, 追加在 engine 文件尾部
 
 class TRTEngine:

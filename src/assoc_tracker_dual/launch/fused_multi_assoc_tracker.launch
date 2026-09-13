@@ -138,7 +138,7 @@
     <arg name="iff_model" default="multi" />
     <arg name="iff_temporal_enable" default="true" />
     <arg name="iff_temporal_window" default="20" />
-    <arg name="iff_temporal_min_obs" default="10" />
+    <arg name="iff_temporal_min_obs" default="15" />
     <arg name="iff_ours_reject_min_conf" default="0.6" />
 
     <arg name="selected_target_id_topic" default="selected_target_id" />
@@ -151,7 +151,7 @@
     <arg name="enable_reset_multi_select_topic" default="true" />
     <arg name="initial_selected_target_id" default="0" />
     <arg name="auto_select_fail_frames" default="10" />
-    <arg name="auto_select_tracks_frames" default="20" />
+    <arg name="auto_select_tracks_frames" default="100" />
     <!-- After a single tracker is seeded, bind its input to that multi-track's
          matched detection.  "all" is only for legacy comparison/debugging. -->
     <arg name="single_tracker_detection_mode" default="bound" />
