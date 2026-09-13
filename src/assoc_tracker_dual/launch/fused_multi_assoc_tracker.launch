@@ -207,7 +207,7 @@
     <arg name="init_strategy" default="confidence" />
     <arg name="init_conf_threshold" default="0.3" />
     <arg name="init_candidate_max_missed" default="2" />
-    <arg name="use_velocity" default="false" />
+    <arg name="use_velocity" default="true" />
     <arg name="velocity_lr" default="0.3" />
     <arg name="max_tracks" default="16" />
     <arg name="max_candidates" default="32" />
