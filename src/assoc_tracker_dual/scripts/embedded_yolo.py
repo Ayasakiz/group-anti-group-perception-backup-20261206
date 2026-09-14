@@ -395,6 +395,7 @@ _IFF_MEAN = [0.485, 0.456, 0.406]
 _IFF_STD = [0.229, 0.224, 0.225]
 _IFF_LABELS = ["baji", "ours"]  # preds: 0=baji(敌方), 1=ours(我方)
 _IFF_SKIP_AREA = 300.0  # 面积小于此值默认 drone, 不走 IFF
+_IFF_SKIP_AREA_MAX = 20000.0  # 面积大于此值跳过 IFF, 目标太近拦截窗口已过
 
 IFF_THR = 0.56  # ours 概率阈值, 高于此才判我方, 否则判敌方
 IFF_SVDD_RADIUS = 0.08  # SVDD cosine distance 阈值, cos_d <= 此值 → ours(我方)
@@ -850,7 +851,7 @@ class FastYoloInfer:
         if self._iff_frame % 2 == 0:
             return det
         areas = (det[:, 2] - det[:, 0]) * (det[:, 3] - det[:, 1])
-        mask = areas >= _IFF_SKIP_AREA
+        mask = (areas >= _IFF_SKIP_AREA) & (areas <= _IFF_SKIP_AREA_MAX)
         det = det.copy()
         if mask.any():
             large = det[mask]
