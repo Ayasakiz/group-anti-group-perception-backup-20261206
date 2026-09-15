@@ -172,7 +172,7 @@
     <arg name="hist_v_min" default="20" />
     <arg name="hist_v_max" default="240" />
     <arg name="gate_dist_ratio" default="2.5" />
-    <arg name="gate_dist_abs_min" default="80.0" />
+    <arg name="gate_dist_abs_min" default="100.0" />
     <arg name="gate_area_ratio_min" default="0.3" />
     <arg name="gate_area_ratio_max" default="3.5" />
     <arg name="gate_iou_min" default="0.0" />
@@ -185,16 +185,16 @@
     <arg name="hist_blend_beta" default="0.08" />
     <arg name="hist_update_cost_th" default="0.35" />
     <arg name="init_confirm_frames" default="3" />
-    <arg name="init_window_size" default="12" />
-    <arg name="init_required_hits" default="6" />
-    <arg name="max_missed_tracking" default="18" />
-    <arg name="max_lost_frames" default="40" />
+    <arg name="init_window_size" default="6" />
+    <arg name="init_required_hits" default="3" />
+    <arg name="max_missed_tracking" default="15" />
+    <arg name="max_lost_frames" default="20" />
     <arg name="lost_gate_inflate" default="1.25" />
     <arg name="lost_gate_iou_min" default="0.0" />
-    <arg name="lost_reacquire_confirm_frames" default="8" />
+    <arg name="lost_reacquire_confirm_frames" default="3" />
     <arg name="lost_reacquire_iou_min" default="0.05" />
     <arg name="miss_retry_inflate" default="1.25" />
-    <arg name="tracking_switch_confirm_frames" default="15" />
+    <arg name="tracking_switch_confirm_frames" default="10" />
     <arg name="tracking_switch_dist_ratio" default="1.2" />
     <arg name="tracking_switch_dist_abs_min" default="30.0" />
     <arg name="tracking_switch_iou_min" default="0.03" />
