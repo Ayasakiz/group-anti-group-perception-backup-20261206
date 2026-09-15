@@ -222,7 +222,7 @@
          gate_iou_min：检测框与预测框的最小 IoU；用于防止小目标多候选时跳到完全不重叠的框。
          gate_hist_dist：Bhattacharyya 直方图距离上限，0 最像，1 最不像。 -->
     <arg name="gate_dist_ratio"     default="2.5" />
-    <arg name="gate_dist_abs_min"   default="90.0" />
+    <arg name="gate_dist_abs_min"   default="100.0" />
     <arg name="gate_area_ratio_min" default="0.3" />
     <arg name="gate_area_ratio_max" default="3.5" />
     <arg name="gate_iou_min"        default="0.0" />
@@ -264,16 +264,16 @@
          init_candidate_max_missed：INIT 候选最多允许连续丢几帧，0 表示一丢就清。
          use_velocity/velocity_lr：是否使用常速度外推，以及速度 EMA 学习率。 -->
     <arg name="init_confirm_frames" default="3" />
-    <arg name="init_window_size"    default="12" />
-    <arg name="init_required_hits"  default="6" />
-    <arg name="max_missed_tracking" default="18" />
-    <arg name="max_lost_frames"     default="40" />
+    <arg name="init_window_size"    default="6" />
+    <arg name="init_required_hits"  default="3" />
+    <arg name="max_missed_tracking" default="15" />
+    <arg name="max_lost_frames"     default="20" />
     <arg name="lost_gate_inflate"   default="1.25" />
     <arg name="lost_gate_iou_min"   default="0.0" />
-    <arg name="lost_reacquire_confirm_frames" default="8" />
+    <arg name="lost_reacquire_confirm_frames" default="3" />
     <arg name="lost_reacquire_iou_min" default="0.05" />
     <arg name="miss_retry_inflate"  default="1.25" />
-    <arg name="tracking_switch_confirm_frames" default="3" />
+    <arg name="tracking_switch_confirm_frames" default="5" />
     <arg name="tracking_switch_dist_ratio" default="1.2" />
     <arg name="tracking_switch_dist_abs_min" default="60.0" />
     <arg name="tracking_switch_iou_min" default="0.03" />
