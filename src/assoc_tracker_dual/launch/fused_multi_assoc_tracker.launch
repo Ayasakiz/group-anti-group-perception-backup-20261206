@@ -151,7 +151,7 @@
     <arg name="enable_reset_multi_select_topic" default="true" />
     <arg name="initial_selected_target_id" default="0" />
     <arg name="auto_select_fail_frames" default="10" />
-    <arg name="auto_select_tracks_frames" default="100" />
+    <arg name="auto_select_tracks_frames" default="20" />
     <!-- After a single tracker is seeded, bind its input to that multi-track's
          matched detection.  "all" is only for legacy comparison/debugging. -->
     <arg name="single_tracker_detection_mode" default="bound" />
@@ -185,8 +185,8 @@
     <arg name="hist_blend_beta" default="0.08" />
     <arg name="hist_update_cost_th" default="0.35" />
     <arg name="init_confirm_frames" default="3" />
-    <arg name="init_window_size" default="6" />
-    <arg name="init_required_hits" default="3" />
+    <arg name="init_window_size" default="8" />
+    <arg name="init_required_hits" default="4" />
     <arg name="max_missed_tracking" default="15" />
     <arg name="max_lost_frames" default="20" />
     <arg name="lost_gate_inflate" default="1.25" />
@@ -207,7 +207,7 @@
     <arg name="init_strategy" default="confidence" />
     <arg name="init_conf_threshold" default="0.3" />
     <arg name="init_candidate_max_missed" default="2" />
-    <arg name="use_velocity" default="true" />
+    <arg name="use_velocity" default="false" />
     <arg name="velocity_lr" default="0.3" />
     <arg name="max_tracks" default="16" />
     <arg name="max_candidates" default="32" />

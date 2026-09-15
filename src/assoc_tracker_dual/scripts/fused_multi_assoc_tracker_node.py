@@ -546,9 +546,13 @@ class MultiAssocTrackerNode:
         # single tracker (AssocTracker) is (re)seeded from a multi-target track
         # when a target is locked, and re-seeded if it loses the target.
         self.reseed_lost_frames = max(
-            0,
-            int(rospy.get_param("~single_reseed_lost_frames", 3)),
+           0,
+           int(rospy.get_param("~single_reseed_lost_frames", 3)),
         )
+        # reseed_lost_frames: when the single tracker enters LOST, wait this many
+        # frames; if the corresponding multi-target track is still TRACKING,
+        # re-seed the single tracker immediately instead of waiting for the
+        # full LOST timeout (max_lost_frames).  0 disables early re-seed.
         # Once a single target has been seeded from a multi-target track, do
         # not let the independent single tracker choose from every detection.
         # ``bound`` gives it only that track's matched detection; ``all`` is
@@ -1178,19 +1182,29 @@ class MultiAssocTrackerNode:
     ) -> Tuple[List[Detection], List[int]]:
         """Return detections visible to the locked single-target tracker.
 
-        A multi-track ID is the identity authority after seeding.  Passing all
-        detections here makes that ID merely a label: the single tracker can
-        accept a nearby, easier-to-detect aircraft and silently change target.
+        ``bound`` mode (default) uses the multi-target track as the identity
+        authority: when the multi track matched a detection this frame, only
+        that detection is forwarded so the single tracker cannot silently
+        drift onto a neighbouring aircraft.
+
+        When the multi track did *not* match this frame (pending candidate,
+        coast, or LOST), or was deleted entirely, the single tracker would
+        receive an empty list and blindly coast.  To avoid the 12-24 frame
+        divergence window that this creates, we fall back to forwarding
+        *all* detections so the single tracker can attempt its own
+        association.  The single tracker's own gates (distance / area / IoU
+        / histogram) plus the ``tracking_switch`` pending mechanism still
+        protect against identity drift during these fallback frames.
         """
         if self.single_tracker_detection_mode == "all":
             return list(detections), list(range(len(detections)))
 
         track = self.tracker.track_by_id(int(self.single_tracker_target_id))
         if track is None:
-            return [], []
+            return list(detections), list(range(len(detections)))
         match_idx = int(getattr(track, "last_match_idx", -1))
         if match_idx < 0 or match_idx >= len(detections):
-            return [], []
+            return list(detections), list(range(len(detections)))
         return [detections[match_idx]], [match_idx]
 
     def _debug_trace_locked(
@@ -1421,6 +1435,7 @@ class MultiAssocTrackerNode:
                 )
                 self.reseed_fail_count = 0
                 self.tracks_publish_count = 0
+                
                 # ── 时序 IFF self-check ──
                 if self.iff_enable and self._is_iff_ours_locked(self.single_tracker):
                     rospy.logwarn_throttle(

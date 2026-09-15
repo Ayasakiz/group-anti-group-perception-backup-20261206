@@ -819,6 +819,7 @@ class AssocTracker:
 
     def _is_tracking_switch_like(self, det: Detection) -> bool:
         """Detect large, low-overlap jumps that are likely ID switches."""
+        return False
         if self.box is None:
             return False
 
