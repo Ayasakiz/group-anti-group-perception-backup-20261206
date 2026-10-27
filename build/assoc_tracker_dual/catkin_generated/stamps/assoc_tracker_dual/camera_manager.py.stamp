@@ -12,7 +12,6 @@ if _HERE not in sys.path:
     sys.path.insert(0, _HERE)
 
 from assoc_topics import DEFAULT_TOPICS
-from target_error_frame_lock import TargetErrorFrameLocker
 
 # 跟踪器状态常量（与 C++ TrackerState 枚举一致）
 TRACKER_INIT     = 0
@@ -242,11 +241,6 @@ class CameraManager:
         )
         self.TARGET_ERROR_W = float(rospy.get_param('~target_error_width', 1920.0))
         self.TARGET_ERROR_H = float(rospy.get_param('~target_error_height', 1080.0))
-        self.target_error_frame_locker = TargetErrorFrameLocker.from_ros_params(
-            rospy,
-            log_func=lambda *args, **kwargs: None,
-            log_label="[Manager] Target error",
-        )
         self.forward_nontracking_target_error = param_bool(
             '~forward_nontracking_target_error', False
         )
@@ -698,9 +692,6 @@ class CameraManager:
         self.target_lock_count = 0
         self.target_lost_count = 0
 
-    def reset_target_error_frame_lock(self):
-        self.target_error_frame_locker.reset()
-
     def set_target_state(self, state):
         old_state = int(self.target_state)
         self.target_state = int(state)
@@ -733,7 +724,6 @@ class CameraManager:
             self.target_lost_count = self.TARGET_LOST_CONFIRM_FRAMES
             self.last_target_eval_camera = None
             self.last_target_eval_seq = -1
-            self.reset_target_error_frame_lock()
             self.set_target_state(TARGET_LOST)
             self.publish_uav_distance()
             return
@@ -748,7 +738,6 @@ class CameraManager:
             self.reset_target_state_counters()
             self.target_lost_count = self.TARGET_LOST_CONFIRM_FRAMES
             self.last_target_eval_seq = seq
-            self.reset_target_error_frame_lock()
             self.set_target_state(TARGET_LOST)
             self.publish_uav_distance()
             return
@@ -780,7 +769,6 @@ class CameraManager:
         self.target_tracking_count = 0
         self.target_lock_count = 0
         self.target_lost_count += 1
-        self.reset_target_error_frame_lock()
         if self.target_lost_count >= self.TARGET_LOST_CONFIRM_FRAMES:
             self.set_target_state(TARGET_LOST)
         else:
@@ -797,7 +785,6 @@ class CameraManager:
 
         self.camera_mode = mode
         self.reset_transition_state()
-        self.reset_target_error_frame_lock()
         if self.camera_mode == 'short':
             self.state = 0
             self.long_box = None
@@ -838,7 +825,6 @@ class CameraManager:
         self.tracking_enabled = new_state
         self.publish_tracking_state()
         self.publish_active_route()
-        self.reset_target_error_frame_lock()
         self.update_target_state()
         if self.tracking_enabled:
             self.apply_current_state(force=True)
@@ -1041,19 +1027,13 @@ class CameraManager:
             # STOP_TRACKING at the image rate only adds serial traffic.
             if previous_state == 1:
                 return
-            self.reset_target_error_frame_lock()
             self.pub_final_error.publish(self.final_target_error_msg(msg))
             return
 
         if target_error_state != 0 and not self.forward_nontracking_target_error:
             return
 
-        out = self.target_error_frame_locker.apply(
-            msg,
-            route=route,
-            tracking_enabled=self.tracking_enabled,
-        )
-        self.pub_final_error.publish(self.final_target_error_msg(out))
+        self.pub_final_error.publish(self.final_target_error_msg(msg))
 
     # ── 主循环 ────────────────────────────────────────────────────────────────
 

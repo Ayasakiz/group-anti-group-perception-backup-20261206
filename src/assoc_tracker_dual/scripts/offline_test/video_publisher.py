@@ -41,10 +41,23 @@ def main():
                     help="topic used for backpressure ack (fps=0 only)")
     ap.add_argument("--ack-timeout", type=float, default=3.0,
                     help="max seconds to wait for ack before publishing next frame")
+    ap.add_argument("--use-shm", action="store_true",
+                    help="use shared memory transport instead of ROS Image")
+    ap.add_argument("--shm-name", default="tracker_img_shm",
+                    help="shared memory block name")
     args = ap.parse_args(rospy.myargv()[1:])
 
     rospy.init_node("video_publisher", anonymous=True)
-    pub = rospy.Publisher(args.topic, Image, queue_size=1)
+    if args.use_shm:
+        import sys, os
+        scripts_dir = os.path.join(os.path.dirname(os.path.abspath(__file__)), "..")
+        if scripts_dir not in sys.path:
+            sys.path.insert(0, scripts_dir)
+        from shm_image_transport import ShmImagePublisher
+        pub = ShmImagePublisher(args.topic, args.shm_name)
+        rospy.loginfo("video_publisher: using shared memory transport (shm=%s)", args.shm_name)
+    else:
+        pub = rospy.Publisher(args.topic, Image, queue_size=1, tcp_nodelay=True)
 
     use_ack = args.fps <= 0
     ack_received = {"flag": False}
@@ -81,37 +94,80 @@ def main():
     frame_idx = 0
     rate = rospy.Rate(args.fps) if args.fps > 0 else None
     dropped = 0
-    while not rospy.is_shutdown():
+
+    import time as _time
+
+    # ── Prefetch: read + serialize the next frame while tracker processes ──
+    def _read_and_serialize():
+        _rt0 = _time.perf_counter()
         ok, frame = cap.read()
+        _read_ms = (_time.perf_counter() - _rt0) * 1000.0
         if not ok:
+            return None, _read_ms, 0.0
+        if args.use_shm:
+            return frame, _read_ms, 0.0
+        _st0 = _time.perf_counter()
+        msg = bridge.cv2_to_imgmsg(frame, "bgr8")
+        _ser_ms = (_time.perf_counter() - _st0) * 1000.0
+        msg.header.stamp = rospy.Time.now()
+        msg.header.frame_id = "camera"
+        return msg, _read_ms, _ser_ms
+
+    _pfps_t0 = _time.time()
+
+    # Prime the first frame
+    next_msg, _read_ms, _ser_ms = _read_and_serialize()
+
+    while not rospy.is_shutdown():
+        if next_msg is None:
             if args.loop:
                 cap.set(cv2.CAP_PROP_POS_FRAMES, 0)
                 frame_idx = 0
+                next_msg, _read_ms, _ser_ms = _read_and_serialize()
                 continue
             break
 
-        msg = bridge.cv2_to_imgmsg(frame, "bgr8")
-        msg.header.stamp = rospy.Time.now()
-        msg.header.frame_id = "camera"
-
         if use_ack and ack_sub is not None:
             ack_received["flag"] = False
-            pub.publish(msg)
+            _pt0 = _time.perf_counter()
+            pub.publish(next_msg)
+            _pub_ms = (_time.perf_counter() - _pt0) * 1000.0
             frame_idx += 1
-            t0 = rospy.Time.now()
+            # Prefetch next frame *while* waiting for ack — read + serialize
+            # overlaps with tracker's infer + process on the current frame.
+            prefetch_msg, _read_ms, _ser_ms = _read_and_serialize()
+            _at0 = _time.perf_counter()
             while not ack_received["flag"]:
                 if rospy.is_shutdown():
                     break
-                elapsed = (rospy.Time.now() - t0).to_sec()
+                elapsed = _time.perf_counter() - _at0
                 if elapsed > args.ack_timeout:
                     dropped += 1
                     break
                 rospy.sleep(0.001)
+            _ack_ms = (_time.perf_counter() - _at0) * 1000.0
+            next_msg = prefetch_msg
             if frame_idx % 200 == 0:
-                rospy.loginfo("video_publisher: %d frames sent (ack_timeouts=%d)", frame_idx, dropped)
+                rospy.loginfo(
+                    "video_publisher: %d frames sent (ack_timeouts=%d) | "
+                    "read=%.1f ser=%.1f pub=%.1f ack=%.1f",
+                    frame_idx, dropped, _read_ms, _ser_ms, _pub_ms, _ack_ms,
+                )
         else:
-            pub.publish(msg)
+            _pt0 = _time.perf_counter()
+            pub.publish(next_msg)
+            _pub_ms = (_time.perf_counter() - _pt0) * 1000.0
             frame_idx += 1
+            next_msg, _read_ms, _ser_ms = _read_and_serialize()
+            if frame_idx % 200 == 0:
+                _now = _time.time()
+                _pfps = 200.0 / max(1e-6, _now - _pfps_t0)
+                _pfps_t0 = _now
+                rospy.loginfo(
+                    "video_publisher: %d frames sent | "
+                    "read=%.1f ser=%.1f pub=%.1f pub_fps=%.1f",
+                    frame_idx, _read_ms, _ser_ms, _pub_ms, _pfps,
+                )
 
         if args.max_frames and frame_idx >= args.max_frames:
             break

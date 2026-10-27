@@ -108,10 +108,10 @@ uav_interfaces/CMakeFiles/uav_interfaces_generate_messages_eus: /home/ubuntu/cat
 
 /home/ubuntu/catkin_ws/devel/share/roseus/ros/uav_interfaces/srv/YoloDetect.l: /opt/ros/noetic/lib/geneus/gen_eus.py
 /home/ubuntu/catkin_ws/devel/share/roseus/ros/uav_interfaces/srv/YoloDetect.l: /home/ubuntu/catkin_ws/src/uav_interfaces/srv/YoloDetect.srv
-/home/ubuntu/catkin_ws/devel/share/roseus/ros/uav_interfaces/srv/YoloDetect.l: /home/ubuntu/catkin_ws/src/uav_interfaces/msg/YoloDetection.msg
 /home/ubuntu/catkin_ws/devel/share/roseus/ros/uav_interfaces/srv/YoloDetect.l: /opt/ros/noetic/share/std_msgs/msg/Header.msg
-/home/ubuntu/catkin_ws/devel/share/roseus/ros/uav_interfaces/srv/YoloDetect.l: /home/ubuntu/catkin_ws/src/uav_interfaces/msg/YoloResult.msg
 /home/ubuntu/catkin_ws/devel/share/roseus/ros/uav_interfaces/srv/YoloDetect.l: /opt/ros/noetic/share/sensor_msgs/msg/Image.msg
+/home/ubuntu/catkin_ws/devel/share/roseus/ros/uav_interfaces/srv/YoloDetect.l: /home/ubuntu/catkin_ws/src/uav_interfaces/msg/YoloResult.msg
+/home/ubuntu/catkin_ws/devel/share/roseus/ros/uav_interfaces/srv/YoloDetect.l: /home/ubuntu/catkin_ws/src/uav_interfaces/msg/YoloDetection.msg
 	@$(CMAKE_COMMAND) -E cmake_echo_color --switch=$(COLOR) --blue --bold --progress-dir=/home/ubuntu/catkin_ws/build/CMakeFiles --progress-num=$(CMAKE_PROGRESS_8) "Generating EusLisp code from uav_interfaces/YoloDetect.srv"
 	cd /home/ubuntu/catkin_ws/build/uav_interfaces && ../catkin_generated/env_cached.sh /usr/bin/python3 /opt/ros/noetic/share/geneus/cmake/../../../lib/geneus/gen_eus.py /home/ubuntu/catkin_ws/src/uav_interfaces/srv/YoloDetect.srv -Iuav_interfaces:/home/ubuntu/catkin_ws/src/uav_interfaces/msg -Igeometry_msgs:/opt/ros/noetic/share/geometry_msgs/cmake/../msg -Istd_msgs:/opt/ros/noetic/share/std_msgs/cmake/../msg -Isensor_msgs:/opt/ros/noetic/share/sensor_msgs/cmake/../msg -p uav_interfaces -o /home/ubuntu/catkin_ws/devel/share/roseus/ros/uav_interfaces/srv
 

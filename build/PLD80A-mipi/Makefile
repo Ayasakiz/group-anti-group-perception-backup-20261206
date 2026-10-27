@@ -90,6 +90,28 @@ list_install_components/fast: list_install_components
 
 .PHONY : list_install_components/fast
 
+# Special rule for the target rebuild_cache
+rebuild_cache:
+	@$(CMAKE_COMMAND) -E cmake_echo_color --switch=$(COLOR) --cyan "Running CMake to regenerate build system..."
+	/usr/bin/cmake -S$(CMAKE_SOURCE_DIR) -B$(CMAKE_BINARY_DIR)
+.PHONY : rebuild_cache
+
+# Special rule for the target rebuild_cache
+rebuild_cache/fast: rebuild_cache
+
+.PHONY : rebuild_cache/fast
+
+# Special rule for the target edit_cache
+edit_cache:
+	@$(CMAKE_COMMAND) -E cmake_echo_color --switch=$(COLOR) --cyan "No interactive CMake dialog available..."
+	/usr/bin/cmake -E echo No\ interactive\ CMake\ dialog\ available.
+.PHONY : edit_cache
+
+# Special rule for the target edit_cache
+edit_cache/fast: edit_cache
+
+.PHONY : edit_cache/fast
+
 # Special rule for the target install
 install: preinstall
 	@$(CMAKE_COMMAND) -E cmake_echo_color --switch=$(COLOR) --cyan "Install the project..."
@@ -112,28 +134,6 @@ test:
 test/fast: test
 
 .PHONY : test/fast
-
-# Special rule for the target rebuild_cache
-rebuild_cache:
-	@$(CMAKE_COMMAND) -E cmake_echo_color --switch=$(COLOR) --cyan "Running CMake to regenerate build system..."
-	/usr/bin/cmake -S$(CMAKE_SOURCE_DIR) -B$(CMAKE_BINARY_DIR)
-.PHONY : rebuild_cache
-
-# Special rule for the target rebuild_cache
-rebuild_cache/fast: rebuild_cache
-
-.PHONY : rebuild_cache/fast
-
-# Special rule for the target edit_cache
-edit_cache:
-	@$(CMAKE_COMMAND) -E cmake_echo_color --switch=$(COLOR) --cyan "No interactive CMake dialog available..."
-	/usr/bin/cmake -E echo No\ interactive\ CMake\ dialog\ available.
-.PHONY : edit_cache
-
-# Special rule for the target edit_cache
-edit_cache/fast: edit_cache
-
-.PHONY : edit_cache/fast
 
 # The main all target
 all: cmake_check_build_system
@@ -211,6 +211,21 @@ rosgraph_msgs_generate_messages_nodejs: PLD80A-mipi/CMakeFiles/rosgraph_msgs_gen
 rosgraph_msgs_generate_messages_nodejs/fast:
 	cd /home/ubuntu/catkin_ws/build && $(MAKE) -f PLD80A-mipi/CMakeFiles/rosgraph_msgs_generate_messages_nodejs.dir/build.make PLD80A-mipi/CMakeFiles/rosgraph_msgs_generate_messages_nodejs.dir/build
 .PHONY : rosgraph_msgs_generate_messages_nodejs/fast
+
+# Convenience name for target.
+PLD80A-mipi/CMakeFiles/video_publisher.dir/rule:
+	cd /home/ubuntu/catkin_ws/build && $(MAKE) -f CMakeFiles/Makefile2 PLD80A-mipi/CMakeFiles/video_publisher.dir/rule
+.PHONY : PLD80A-mipi/CMakeFiles/video_publisher.dir/rule
+
+# Convenience name for target.
+video_publisher: PLD80A-mipi/CMakeFiles/video_publisher.dir/rule
+
+.PHONY : video_publisher
+
+# fast build rule for target.
+video_publisher/fast:
+	cd /home/ubuntu/catkin_ws/build && $(MAKE) -f PLD80A-mipi/CMakeFiles/video_publisher.dir/build.make PLD80A-mipi/CMakeFiles/video_publisher.dir/build
+.PHONY : video_publisher/fast
 
 # Convenience name for target.
 PLD80A-mipi/CMakeFiles/roscpp_generate_messages_py.dir/rule:
@@ -359,6 +374,33 @@ src/dual_camera_node.cpp.s:
 	cd /home/ubuntu/catkin_ws/build && $(MAKE) -f PLD80A-mipi/CMakeFiles/dual_camera_node.dir/build.make PLD80A-mipi/CMakeFiles/dual_camera_node.dir/src/dual_camera_node.cpp.s
 .PHONY : src/dual_camera_node.cpp.s
 
+src/video_publisher.o: src/video_publisher.cpp.o
+
+.PHONY : src/video_publisher.o
+
+# target to build an object file
+src/video_publisher.cpp.o:
+	cd /home/ubuntu/catkin_ws/build && $(MAKE) -f PLD80A-mipi/CMakeFiles/video_publisher.dir/build.make PLD80A-mipi/CMakeFiles/video_publisher.dir/src/video_publisher.cpp.o
+.PHONY : src/video_publisher.cpp.o
+
+src/video_publisher.i: src/video_publisher.cpp.i
+
+.PHONY : src/video_publisher.i
+
+# target to preprocess a source file
+src/video_publisher.cpp.i:
+	cd /home/ubuntu/catkin_ws/build && $(MAKE) -f PLD80A-mipi/CMakeFiles/video_publisher.dir/build.make PLD80A-mipi/CMakeFiles/video_publisher.dir/src/video_publisher.cpp.i
+.PHONY : src/video_publisher.cpp.i
+
+src/video_publisher.s: src/video_publisher.cpp.s
+
+.PHONY : src/video_publisher.s
+
+# target to generate assembly for a file
+src/video_publisher.cpp.s:
+	cd /home/ubuntu/catkin_ws/build && $(MAKE) -f PLD80A-mipi/CMakeFiles/video_publisher.dir/build.make PLD80A-mipi/CMakeFiles/video_publisher.dir/src/video_publisher.cpp.s
+.PHONY : src/video_publisher.cpp.s
+
 # Help Target
 help:
 	@echo "The following are some of the valid targets for this Makefile:"
@@ -368,9 +410,12 @@ help:
 	@echo "... install/strip"
 	@echo "... install/local"
 	@echo "... list_install_components"
+	@echo "... rebuild_cache"
+	@echo "... edit_cache"
 	@echo "... roscpp_generate_messages_cpp"
 	@echo "... roscpp_generate_messages_eus"
 	@echo "... rosgraph_msgs_generate_messages_nodejs"
+	@echo "... video_publisher"
 	@echo "... roscpp_generate_messages_py"
 	@echo "... install"
 	@echo "... roscpp_generate_messages_nodejs"
@@ -378,14 +423,15 @@ help:
 	@echo "... rosgraph_msgs_generate_messages_eus"
 	@echo "... rosgraph_msgs_generate_messages_lisp"
 	@echo "... test"
-	@echo "... rebuild_cache"
-	@echo "... edit_cache"
 	@echo "... roscpp_generate_messages_lisp"
 	@echo "... rosgraph_msgs_generate_messages_py"
 	@echo "... dual_camera_node"
 	@echo "... src/dual_camera_node.o"
 	@echo "... src/dual_camera_node.i"
 	@echo "... src/dual_camera_node.s"
+	@echo "... src/video_publisher.o"
+	@echo "... src/video_publisher.i"
+	@echo "... src/video_publisher.s"
 .PHONY : help
 
 

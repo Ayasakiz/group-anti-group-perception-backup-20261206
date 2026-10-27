@@ -25,7 +25,11 @@ catkin_package(
 include_directories(
   ${catkin_INCLUDE_DIRS}
   ${OpenCV_INCLUDE_DIRS}
+  include
 )
 
 add_executable(dual_camera_node src/dual_camera_node.cpp)
-target_link_libraries(dual_camera_node ${catkin_LIBRARIES} ${OpenCV_LIBRARIES})
+target_link_libraries(dual_camera_node ${catkin_LIBRARIES} ${OpenCV_LIBRARIES} rt)
+
+add_executable(video_publisher src/video_publisher.cpp)
+target_link_libraries(video_publisher ${catkin_LIBRARIES} ${OpenCV_LIBRARIES} rt)

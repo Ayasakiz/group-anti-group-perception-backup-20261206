@@ -99,8 +99,11 @@
     <arg name="publish_result_image" default="false" />
     <arg name="result_image_topic" default="result_image" />
     <arg name="result_image_async" default="true" />
-    <arg name="result_image_width" default="320" />
-    <arg name="result_image_height" default="320" />
+    <arg name="result_image_width" default="0" />
+    <arg name="result_image_height" default="0" />
+    <arg name="result_image_jpeg" default="false" />
+    <arg name="use_shm" default="false" />
+    <arg name="shm_name" default="tracker_img_shm" />
     <arg name="result_label_mode" default="compact" />
     <arg name="result_label_scale" default="0.75" />
     <arg name="result_label_thickness" default="2" />
@@ -264,6 +267,9 @@
             <param name="result_image_async" value="$(arg result_image_async)" />
             <param name="result_image_width" value="$(arg result_image_width)" />
             <param name="result_image_height" value="$(arg result_image_height)" />
+            <param name="result_image_jpeg" value="$(arg result_image_jpeg)" />
+            <param name="use_shm" value="$(arg use_shm)" />
+            <param name="shm_name" value="$(arg shm_name)" />
             <param name="result_label_mode" value="$(arg result_label_mode)" />
             <param name="result_label_scale" value="$(arg result_label_scale)" />
             <param name="result_label_thickness" value="$(arg result_label_thickness)" />

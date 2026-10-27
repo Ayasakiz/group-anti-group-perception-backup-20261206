@@ -6,6 +6,7 @@
 #include <opencv2/core/utils/logger.hpp>
 #include <string>
 #include <sstream>
+#include "shm_image_writer.h"
 
 std::string v4l2_pipeline(const std::string& device,
                           const std::string& source_backend,
@@ -40,7 +41,7 @@ std::string v4l2_pipeline(const std::string& device,
     ss << "nvvidconv interpolation-method=0 ! "
        << "video/x-raw,format=BGRx,width=" << output_width
        << ",height=" << output_height << " ! "
-       << "videoconvert ! video/x-raw,format=BGR ! "
+       << "nvvideoconvert compute-hw=1 ! video/x-raw,format=BGR ! "
        << "appsink max-buffers=1 drop=true sync=false";
     return ss.str();
 }
@@ -75,6 +76,11 @@ int main(int argc, char** argv) {
     nh.param("cap_buffers", cap_buffers, 8);
     nh.param<std::string>("pixel_format", pixel_format, "UYVY");
 
+    bool use_shm;
+    nh.param("use_shm", use_shm, false);
+    std::string shm_name;
+    nh.param<std::string>("shm_name", shm_name, "tracker_img_shm");
+
     if (cap_buffers < 2) {
         cap_buffers = 2;
     } else if (cap_buffers > 16) {
@@ -95,9 +101,24 @@ int main(int argc, char** argv) {
     image_transport::ImageTransport it(nh);
     image_transport::Publisher pub = it.advertise("image_raw", 1);
 
+    // Shared memory transport (zero serialization, matches Python ShmImageSubscriber)
+    ShmImageWriter* shm_writer = nullptr;
+    if (use_shm) {
+        shm_writer = new ShmImageWriter("image_raw", shm_name, width, height, 3);
+        if (!shm_writer->valid()) {
+            ROS_WARN("Failed to init shared memory writer, falling back to ROS Image");
+            delete shm_writer;
+            shm_writer = nullptr;
+        }
+    }
+
     cv::Mat frame;
-    sensor_msgs::ImagePtr msg;
-    ros::Rate rate(fps);
+    // Pre-allocate a reusable Image message to avoid per-frame allocation
+    sensor_msgs::ImagePtr msg(new sensor_msgs::Image());
+    msg->encoding = "bgr8";
+    msg->is_bigendian = 0;
+    msg->step = width * 3;
+    msg->data.resize(width * height * 3);
     const std::string frame_id = "camera_frame_" + std::to_string(sensor_id);
 
     ROS_INFO("Camera %d started", sensor_id);
@@ -112,11 +133,25 @@ int main(int argc, char** argv) {
                 encoding = "bgra8";
             }
 
-            // 打包并发布图像
-            msg = cv_bridge::CvImage(std_msgs::Header(), encoding, frame).toImageMsg();
-            msg->header.stamp = ros::Time::now(); // 图像依然保留时间戳
-            msg->header.frame_id = frame_id;
-            pub.publish(msg);
+            if (shm_writer && shm_writer->valid()) {
+                // Shared memory path: zero serialization
+                int channels = frame.channels();
+                shm_writer->publish(frame.data, frame.rows, frame.cols, channels);
+            } else {
+                // ROS Image path (fallback)
+                msg->header.stamp = ros::Time::now();
+                msg->header.frame_id = frame_id;
+                msg->height = frame.rows;
+                msg->width = frame.cols;
+                msg->step = frame.step;
+                msg->encoding = encoding;
+                size_t data_size = frame.total() * frame.elemSize();
+                if (msg->data.size() != data_size) {
+                    msg->data.resize(data_size);
+                }
+                memcpy(msg->data.data(), frame.data, data_size);
+                pub.publish(msg);
+            }
             
         } else {
             ROS_WARN("Camera %d: Failed to capture frame", sensor_id);
@@ -137,6 +172,10 @@ int main(int argc, char** argv) {
         ros::spinOnce();
     }
 
+    if (shm_writer) {
+        delete shm_writer;
+    }
     cap.release();
     return 0;
+
 }

@@ -12,9 +12,15 @@ import numpy as np
 
 import rospy
 import torch.backends.cudnn as cudnn
+
+# Ensure scripts dir is on sys.path for shm_image_transport
+sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+from shm_image_transport import ShmImageSubscriber
 from cv_bridge import CvBridge
 from geometry_msgs.msg import Quaternion
-from sensor_msgs.msg import Image
+from sensor_msgs.msg import Image, CompressedImage
+# shm_image_transport import is deferred until after sys.path setup below
+
 from std_msgs.msg import (
     Bool,
     Float32,
@@ -310,6 +316,8 @@ class MultiAssocTrackerNode:
         topics = DEFAULT_TOPICS
 
         self.input_image_topic = rospy.get_param("~input_image_topic", topics.short.image_raw)
+        self.use_shm = self._as_bool(rospy.get_param("~use_shm", False))
+        self.shm_name = str(rospy.get_param("~shm_name", "tracker_img_shm"))
         self.error_topic = rospy.get_param("~error_topic", topics.short.local_target_error_internal)
         self.enable_topic = rospy.get_param("~enable_topic", "enable")
         self.initial_enable = self._as_bool(rospy.get_param("~initial_enable", True))
@@ -390,6 +398,9 @@ class MultiAssocTrackerNode:
         )
         self.result_image_width = int(rospy.get_param("~result_image_width", 0))
         self.result_image_height = int(rospy.get_param("~result_image_height", 0))
+        self.result_image_jpeg = self._as_bool(
+            rospy.get_param("~result_image_jpeg", False)
+        )
         self.stream_result_h264 = self._as_bool(
             rospy.get_param("~stream_result_h264", False)
         )
@@ -658,7 +669,9 @@ class MultiAssocTrackerNode:
             latch=True,
         )
         self.pub_result = (
-            rospy.Publisher(self.result_image_topic, Image, queue_size=2)
+            rospy.Publisher(self.result_image_topic,
+                            CompressedImage if self.result_image_jpeg else Image,
+                            queue_size=2)
             if self.publish_result_image
             else None
         )
@@ -713,13 +726,23 @@ class MultiAssocTrackerNode:
                     self.video_fps,
                 )
 
-        rospy.Subscriber(
-            self.input_image_topic,
-            Image,
-            self._cb_image,
-            queue_size=1,
-            buff_size=2 ** 24,
-        )
+        if self.use_shm:
+            self._shm_sub = ShmImageSubscriber(
+                self.input_image_topic,
+                self._cb_image_bgr,
+                shm_name=self.shm_name,
+                queue_size=1,
+            )
+            rospy.loginfo("[FusedMultiAssocTracker] using shared memory transport (shm=%s)", self.shm_name)
+        else:
+            rospy.Subscriber(
+                self.input_image_topic,
+                Image,
+                self._cb_image,
+                queue_size=1,
+                buff_size=2 ** 24,
+                tcp_nodelay=True,
+            )
         rospy.Subscriber(self.enable_topic, Bool, self._cb_enable, queue_size=1)
         rospy.Subscriber(
             self.detection_state_topic,
@@ -758,8 +781,10 @@ class MultiAssocTrackerNode:
 
         self.frame_count = 0
         self.last_stat_time = time.time()
+        self._stat_started = False
         self._infer_times = []
         self._proc_times = []
+        self._decode_times = []
         rospy.on_shutdown(self._on_shutdown)
         self._publish_state()
         self._publish_video_recording_state()
@@ -980,6 +1005,11 @@ class MultiAssocTrackerNode:
             self._sky_stats.clear()
         rospy.loginfo("[MultiAssocTracker] reset to multi-target selection state")
 
+    def _cb_image_bgr(self, bgr: np.ndarray) -> None:
+        """Shared-memory callback: bgr is already a decoded numpy array."""
+        self._cb_image_core(bgr)
+
+
     def _cb_image(self, msg: Image) -> None:
         tracker_enabled = self.enabled
         effective_detection = bool(self.detection_enabled)
@@ -987,11 +1017,28 @@ class MultiAssocTrackerNode:
         if not tracker_enabled and not effective_detection and not need_visual:
             return
 
+        _dt0 = time.perf_counter()
         try:
             bgr = self.bridge.imgmsg_to_cv2(msg, desired_encoding="bgr8")
         except Exception as exc:
             rospy.logwarn_throttle(5.0, "[FusedMultiAssocTracker] cv_bridge failed: %s", exc)
             return
+        _decode_ms = (time.perf_counter() - _dt0) * 1000.0
+        self._cb_image_core(bgr, _decode_ms)
+
+    def _cb_image_core(self, bgr: np.ndarray, _decode_ms: float = 0.0) -> None:
+        tracker_enabled = self.enabled
+        effective_detection = bool(self.detection_enabled)
+        need_visual = self._has_result_output()
+        if not tracker_enabled and not effective_detection and not need_visual:
+            return
+
+        if not self._stat_started:
+            self._stat_started = True
+            self.last_stat_time = time.time()
+            self.frame_count = 0
+
+        self._decode_times.append(_decode_ms)
 
         writer = self.video_writer
         if writer is not None:
@@ -1187,14 +1234,16 @@ class MultiAssocTrackerNode:
         that detection is forwarded so the single tracker cannot silently
         drift onto a neighbouring aircraft.
 
-        When the multi track did *not* match this frame (pending candidate,
-        coast, or LOST), or was deleted entirely, the single tracker would
-        receive an empty list and blindly coast.  To avoid the 12-24 frame
-        divergence window that this creates, we fall back to forwarding
-        *all* detections so the single tracker can attempt its own
-        association.  The single tracker's own gates (distance / area / IoU
-        / histogram) plus the ``tracking_switch`` pending mechanism still
-        protect against identity drift during these fallback frames.
+        When the bound multi-track exists but did *not* match this frame
+        (pending candidate, coast, or LOST), the single tracker receives an
+        empty list and freezes.  The bound track typically recovers within
+        1-3 frames, and the single tracker's ``max_missed_tracking`` gives
+        ample headroom.  This prevents the single tracker from drifting onto
+        a neighbouring target during the brief gap.
+
+        When the bound track is deleted entirely (``track_by_id`` returns
+        None), all detections are forwarded so the reseed / auto-select
+        mechanism can pick up a new target.
         """
         if self.single_tracker_detection_mode == "all":
             return list(detections), list(range(len(detections)))
@@ -1204,7 +1253,7 @@ class MultiAssocTrackerNode:
             return list(detections), list(range(len(detections)))
         match_idx = int(getattr(track, "last_match_idx", -1))
         if match_idx < 0 or match_idx >= len(detections):
-            return list(detections), list(range(len(detections)))
+            return [], []
         return [detections[match_idx]], [match_idx]
 
     def _debug_trace_locked(
@@ -1346,12 +1395,13 @@ class MultiAssocTrackerNode:
         # 稳定且判定为 ours → 排除
         return iff_conf >= min_conf and iff_cls == CLS_OURS
 
-    def _select_primary_track_locked(self):
-        """Pick the best TRACKING multi-target track to seed/output.
+    def _select_primary_track_locked(self, image_center=(0.0, 0.0)):
+        """Pick the TRACKING multi-target track closest to image center.
 
-        Returns the track with the highest (confidence, hits, -id), or None when
-        no TRACKING candidate exists.  Tracks whose temporal-IFF verdict is
-        "ours" (我方) are excluded so the system never locks onto a friendly.
+        Returns the track whose box center is nearest to *image_center*, or
+        None when no TRACKING candidate exists.  Tracks whose temporal-IFF
+        verdict is "ours" (我方) are excluded so the system never locks onto
+        a friendly.
         """
         candidates = [
             track
@@ -1362,7 +1412,17 @@ class MultiAssocTrackerNode:
         ]
         if not candidates:
             return None
-        return max(candidates, key=lambda t: (float(t.confidence), int(t.hits), -int(t.id)))
+        cx0, cy0 = float(image_center[0]), float(image_center[1])
+
+        def _dist(t):
+            box = t.current_box_xywh()
+            if box is None:
+                return float("inf")
+            bx = float(box[0]) + 0.5 * float(box[2])
+            by = float(box[1]) + 0.5 * float(box[3])
+            return (bx - cx0) ** 2 + (by - cy0) ** 2
+
+        return min(candidates, key=_dist)
 
     def _box_for_output(
         self,
@@ -1404,7 +1464,7 @@ class MultiAssocTrackerNode:
                     self.reseed_fail_count >= self.auto_select_fail_frames
                     or self.tracks_publish_count >= self.auto_select_tracks_frames
                 ):
-                    primary = self._select_primary_track_locked()
+                    primary = self._select_primary_track_locked(image_center)
                     if primary is not None and self._seed_single_tracker_from_multitrack_locked(primary):
                         self.single_tracker_target_id = int(primary.id)
                         seeded = True
@@ -1513,18 +1573,27 @@ class MultiAssocTrackerNode:
         if now - self.last_stat_time >= 2.0:
             _vi = np.array(self._infer_times) if self._infer_times else np.array([0.0])
             _vp = np.array(self._proc_times) if self._proc_times else np.array([0.0])
-            fps = self.frame_count / max(1e-6, now - self.last_stat_time)
+            _vd = np.array(self._decode_times) if self._decode_times else np.array([0.0])
+            # Processing FPS: based on total compute time (decode + infer + process),
+            # excluding any time spent waiting for the next image to arrive.
+            _compute_total_ms = float(_vd.sum()) + float(_vi.sum()) + float(_vp.sum())
+            proc_fps = (len(_vp) / (_compute_total_ms / 1000.0)) if _compute_total_ms > 0 else 0.0
+            wall_fps = self.frame_count / max(1e-6, now - self.last_stat_time)
             total, tracking, initializing, lost = self.tracker.counts()
             rospy.loginfo(
-                "[MultiAssocTracker] tracks=%d tracking=%d init=%d lost=%d primary=%d state=%s det=%d fps=%.1f | "
-                "infer avg=%.1f p99=%.1f | proc avg=%.1f p99=%.1f | n=%d",
+                "[MultiAssocTracker] tracks=%d tracking=%d init=%d lost=%d primary=%d state=%s det=%d "
+                "proc_fps=%.1f wall_fps=%.1f | "
+                "decode avg=%.1f p99=%.1f | infer avg=%.1f p99=%.1f | proc avg=%.1f p99=%.1f | n=%d",
                 total, tracking, initializing, lost,
-                primary_id, primary_state.name, len(detections), fps,
+                primary_id, primary_state.name, len(detections),
+                proc_fps, wall_fps,
+                _vd.mean(), np.percentile(_vd, 99),
                 _vi.mean(), np.percentile(_vi, 99),
                 _vp.mean(), np.percentile(_vp, 99), len(_vi),
             )
             self._infer_times = []
             self._proc_times = []
+            self._decode_times = []
             self.frame_count = 0
             self.last_stat_time = now
 
@@ -1854,9 +1923,16 @@ class MultiAssocTrackerNode:
         output_written = False
         if self._has_result_ros_subscribers():
             try:
-                out = self.bridge.cv2_to_imgmsg(output_img, "bgr8")
-                self.pub_result.publish(out)
-                output_written = True
+                if self.result_image_jpeg:
+                    ok, enc = cv2.imencode(".jpg", output_img, [cv2.IMWRITE_JPEG_QUALITY, 80])
+                    if ok:
+                        msg = CompressedImage(format="jpeg", data=enc.tobytes())
+                        self.pub_result.publish(msg)
+                        output_written = True
+                else:
+                    out = self.bridge.cv2_to_imgmsg(output_img, "bgr8")
+                    self.pub_result.publish(out)
+                    output_written = True
             except Exception as exc:
                 rospy.logwarn_throttle(
                     5.0,

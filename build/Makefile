@@ -701,6 +701,19 @@ rosgraph_msgs_generate_messages_nodejs/fast:
 .PHONY : rosgraph_msgs_generate_messages_nodejs/fast
 
 #=============================================================================
+# Target rules for targets named video_publisher
+
+# Build rule for target.
+video_publisher: cmake_check_build_system
+	$(MAKE) -f CMakeFiles/Makefile2 video_publisher
+.PHONY : video_publisher
+
+# fast build rule for target.
+video_publisher/fast:
+	$(MAKE) -f PLD80A-mipi/CMakeFiles/video_publisher.dir/build.make PLD80A-mipi/CMakeFiles/video_publisher.dir/build
+.PHONY : video_publisher/fast
+
+#=============================================================================
 # Target rules for targets named roscpp_generate_messages_py
 
 # Build rule for target.
@@ -1131,6 +1144,7 @@ help:
 	@echo "... roscpp_generate_messages_cpp"
 	@echo "... roscpp_generate_messages_eus"
 	@echo "... rosgraph_msgs_generate_messages_nodejs"
+	@echo "... video_publisher"
 	@echo "... roscpp_generate_messages_py"
 	@echo "... roscpp_generate_messages_nodejs"
 	@echo "... rosgraph_msgs_generate_messages_cpp"
