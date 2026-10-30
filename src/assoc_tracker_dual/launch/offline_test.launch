@@ -2,9 +2,27 @@
     <!-- Offline IFF tracker test: video -> tracker -> result video
 
          Usage:
+           # Crop mode (default): full-frame 1280x704 detection until the
+           # single tracker enters TRACKING, then 640x640 crop detection.
            roslaunch assoc_tracker_dual offline_test.launch \
              video:=/path/to/video.mp4 \
-             output:=/home/ubuntu/IFF/result.mp4
+             output:=/home/ubuntu/IFF/result_crop.mp4
+
+           # Full-frame baseline for A/B comparison.
+           roslaunch assoc_tracker_dual offline_test.launch \
+             video:=/path/to/video.mp4 \
+             output:=/home/ubuntu/IFF/result_full.mp4 \
+             single_tracker_crop_detection_enable:=false
+
+         Defaults are tuned for offline comparison:
+           - Input transport: SHM (use_shm:=false switches to ROS Image)
+           - Result transport: JPEG (result_image_jpeg:=false switches to raw Image)
+           - Full-frame engine: yolov5s_best_nwd24_1280_5.99w.engine, 1280x704
+           - Crop engine: yolov5s_best_nwd24_640_5.9w_int8.engine, 640x640
+           - Output FPS: 30 (rec_fps:=60 for real-time playback speed)
+
+         Use different output files for each run. Keep all other arguments
+         identical when comparing crop and full-frame results.
 
          All IFF / tracker params can be overridden on the command line, e.g.:
            iff_temporal_window:=20 iff_temporal_min_obs:=10 iff_ours_reject_min_conf:=0.6
@@ -27,6 +45,11 @@
     <arg name="debug_trace_enable" default="false" />
     <arg name="debug_trace_start_frame" default="0" />
     <arg name="debug_trace_end_frame" default="-1" />
+    <arg name="single_tracker_crop_detection_enable" default="false" />
+    <arg name="crop_weights"
+         default="/home/ubuntu/catkin_ws/src/yolov5_ros/yolov5s_best_nwd24_640_5.9w_int8.engine" />
+    <arg name="single_tracker_crop_w" default="640" />
+    <arg name="single_tracker_crop_h" default="640" />
 
     <!-- ── Tracker tuning (all overridable from command line) ────────── -->
     <arg name="yolo_conf" default="0.3" />
@@ -47,8 +70,8 @@
     <arg name="result_image_width" default="0" />
     <arg name="result_image_height" default="0" />
     <arg name="publish_result_image" default="true" />
-    <arg name="result_image_jpeg" default="false" />
-    <arg name="use_shm" default="false" />
+    <arg name="result_image_jpeg" default="true" />
+    <arg name="use_shm" default="true" />
 
     <!-- ── IFF config (all overridable from command line) ─────────── -->
     <arg name="iff_engine" default="$(find yolov5_ros)/iff_multi_v8_e27_fp16_dyn.engine" />
@@ -118,6 +141,10 @@
         <arg name="debug_trace_enable" value="$(arg debug_trace_enable)" />
         <arg name="debug_trace_start_frame" value="$(arg debug_trace_start_frame)" />
         <arg name="debug_trace_end_frame" value="$(arg debug_trace_end_frame)" />
+        <arg name="single_tracker_crop_detection_enable" value="$(arg single_tracker_crop_detection_enable)" />
+        <arg name="crop_weights" value="$(arg crop_weights)" />
+        <arg name="single_tracker_crop_w" value="$(arg single_tracker_crop_w)" />
+        <arg name="single_tracker_crop_h" value="$(arg single_tracker_crop_h)" />
     </include>
 
     <!-- ── Result recorder (saves rendered result as video) ─────────── -->

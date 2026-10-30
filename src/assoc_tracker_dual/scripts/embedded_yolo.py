@@ -695,7 +695,8 @@ class FastYoloInfer:
     def __init__(self, modules, weights, data, device, dnn, half,
                  inference_size_h, inference_size_w, conf_thres, iou_thres,
                  agnostic_nms, max_det, classes, letterbox_auto, iff_engine="", iff_size=128,
-                 iff_model="ce"):
+                 iff_model="ce", secondary_weights="", secondary_inference_size_h=0,
+                 secondary_inference_size_w=0):
         DetectMultiBackend = modules["DetectMultiBackend"]
         check_img_size = modules["check_img_size"]
         self.device = device
@@ -708,6 +709,8 @@ class FastYoloInfer:
         self.model = DetectMultiBackend(weights, device=device, dnn=dnn, data=data)
         self.names = self.model.names
         self.stride = int(self.model.stride)
+        self.secondary_model = None
+        self.secondary_img_size = None
         self._iff = None
         self._iff_frame = 0
         if iff_engine:
@@ -718,7 +721,7 @@ class FastYoloInfer:
         self.half = bool(half) and self.model.engine and device.type != "cpu"
 
         self.img_size = [int(inference_size_h), int(inference_size_w)]
-        engine_size = self._static_engine_img_size()
+        engine_size = self._static_engine_img_size(self.model)
         if engine_size is not None:
             if list(engine_size) != self.img_size:
                 rospy.logwarn(
@@ -730,16 +733,37 @@ class FastYoloInfer:
             self.img_size = check_img_size(self.img_size, s=self.stride)
 
         self.model.warmup(imgsz=(1, 3, self.img_size[0], self.img_size[1]))
+        if secondary_weights:
+            self.secondary_model = DetectMultiBackend(
+                secondary_weights, device=device, dnn=dnn, data=data
+            )
+            self.secondary_img_size = [int(secondary_inference_size_h), int(secondary_inference_size_w)]
+            secondary_engine_size = self._static_engine_img_size(self.secondary_model)
+            if secondary_engine_size is not None:
+                if list(secondary_engine_size) != self.secondary_img_size:
+                    rospy.logwarn(
+                        "[FastYolo] secondary TensorRT fixed input %dx%d; overriding requested %dx%d",
+                        secondary_engine_size[1], secondary_engine_size[0],
+                        self.secondary_img_size[1], self.secondary_img_size[0],
+                    )
+                self.secondary_img_size = list(secondary_engine_size)
+            else:
+                self.secondary_img_size = check_img_size(self.secondary_img_size, s=self.stride)
+            self.secondary_model.warmup(
+                imgsz=(1, 3, self.secondary_img_size[0], self.secondary_img_size[1])
+            )
         rospy.loginfo(
-            "[FastYolo] ready: infer=%dx%d  half=%s  stride=%d",
-            self.img_size[1], self.img_size[0], self.half, self.stride,
+            "[FastYolo] ready: infer=%dx%d secondary=%s half=%s stride=%d",
+            self.img_size[1], self.img_size[0],
+            "%dx%d" % tuple(self.secondary_img_size[::-1]) if self.secondary_img_size else "disabled",
+            self.half, self.stride,
         )
 
-    def _static_engine_img_size(self):
-        if not getattr(self.model, "engine", False) or getattr(self.model, "dynamic", False):
+    def _static_engine_img_size(self, model):
+        if not getattr(model, "engine", False) or getattr(model, "dynamic", False):
             return None
-        bindings = getattr(self.model, "bindings", None)
-        name = getattr(self.model, "trt_input_name", None)
+        bindings = getattr(model, "bindings", None)
+        name = getattr(model, "trt_input_name", None)
         if not bindings or not name or name not in bindings:
             return None
         shape = tuple(getattr(bindings[name], "shape", ()))
@@ -747,14 +771,14 @@ class FastYoloInfer:
             return None
         return int(shape[2]), int(shape[3])
 
-    def _preprocess(self, im0):
+    def _preprocess(self, im0, img_size):
         """Direct upload: permute + BGR->RGB + normalize on GPU.
 
         Skips letterbox entirely when the frame already matches the engine's
         fixed input size (the production case). Returns (tensor, gain, pad).
         """
         h0, w0 = im0.shape[:2]
-        ih, iw = self.img_size[0], self.img_size[1]
+        ih, iw = img_size[0], img_size[1]
 
         if h0 == ih and w0 == iw:
             im = torch.from_numpy(im0).to(self.device, non_blocking=True)
@@ -817,8 +841,14 @@ class FastYoloInfer:
         tensor for GPU crop, eliminating the second H2D upload.
         """
         h0, w0 = bgr.shape[:2]
-        im, gain, pad_x, pad_y = self._preprocess(bgr)
-        pred = self.model(im, augment=False, visualize=False)
+        if self.secondary_model is not None and bgr.shape[:2] == tuple(self.secondary_img_size):
+            model = self.secondary_model
+            img_size = self.secondary_img_size
+        else:
+            model = self.model
+            img_size = self.img_size
+        im, gain, pad_x, pad_y = self._preprocess(bgr, img_size)
+        pred = model(im, augment=False, visualize=False)
         det = self._fast_nms(pred)  # CPU numpy array
         if det.shape[0] == 0:
             return np.zeros((0, 6), dtype=np.float32)

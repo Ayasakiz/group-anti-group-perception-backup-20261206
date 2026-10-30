@@ -60,10 +60,11 @@ _use_shm:=$SHM_VAL \
 _shm_name:=tracker_img_shm; exec bash"
 sleep 4
 
-# 2. tracker（与 fused_multi_1280_detect.sh 一致，加 use_shm 透传）
+# 2. tracker：未锁定时全图 1280 检测；单目标锁定后切换 640×640 crop 检测
 gnome-terminal --tab --title="tracker" -- bash -c "roslaunch assoc_tracker_dual fused_multi_assoc_tracker.launch \
 yolo_pkg:=yolov5_ros yolo_weights:=/home/ubuntu/catkin_ws/src/yolov5_ros/yolov5s_best_nwd24_1280_5.99w.engine \
-yolo_infer_w:=1280 yolo_infer_h:=704 publish_result_image:=false iff_enable:=true \
+yolo_infer_w:=1280 yolo_infer_h:=704 crop_weights:=/home/ubuntu/catkin_ws/src/yolov5_ros/yolov5s_best_nwd24_640_5.9w_int8.engine \
+publish_result_image:=true single_tracker_crop_detection_enable:=false iff_enable:=true \
 stream_result_h264:=true result_stream_host:=${GROUND_IP} ${TRACKER_SHM_ARG}; exec bash"
 
 # 3. video to ground (rtp_gimbal_bridge)

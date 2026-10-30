@@ -158,6 +158,10 @@
     <!-- After a single tracker is seeded, bind its input to that multi-track's
          matched detection.  "all" is only for legacy comparison/debugging. -->
     <arg name="single_tracker_detection_mode" default="bound" />
+    <arg name="single_tracker_crop_detection_enable" default="false" />
+    <arg name="crop_weights" default="" />
+    <arg name="single_tracker_crop_w" default="640" />
+    <arg name="single_tracker_crop_h" default="640" />
     <arg name="debug_trace_enable" default="false" />
     <arg name="debug_trace_start_frame" default="0" />
     <arg name="debug_trace_end_frame" default="-1" />
@@ -329,6 +333,10 @@
             <param name="auto_select_fail_frames" value="$(arg auto_select_fail_frames)" />
             <param name="auto_select_tracks_frames" value="$(arg auto_select_tracks_frames)" />
             <param name="single_tracker_detection_mode" value="$(arg single_tracker_detection_mode)" />
+            <param name="single_tracker_crop_detection_enable" value="$(arg single_tracker_crop_detection_enable)" />
+            <param name="crop_weights" value="$(arg crop_weights)" />
+            <param name="single_tracker_crop_w" value="$(arg single_tracker_crop_w)" />
+            <param name="single_tracker_crop_h" value="$(arg single_tracker_crop_h)" />
             <param name="debug_trace_enable" value="$(arg debug_trace_enable)" />
             <param name="debug_trace_start_frame" value="$(arg debug_trace_start_frame)" />
             <param name="debug_trace_end_frame" value="$(arg debug_trace_end_frame)" />

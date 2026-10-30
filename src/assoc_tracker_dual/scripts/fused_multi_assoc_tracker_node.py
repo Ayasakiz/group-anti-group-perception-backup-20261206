@@ -340,6 +340,20 @@ class MultiAssocTrackerNode:
         self.model_lock = threading.Lock()
         self.model_config_logged = False
         self.weights = rospy.get_param("~weights")
+        self.crop_weights = str(
+            rospy.get_param("~crop_weights", "")
+        )
+        self.single_tracker_crop_detection_enable = self._as_bool(
+            rospy.get_param("~single_tracker_crop_detection_enable", True)
+        )
+        self.single_tracker_crop_w = max(
+            1,
+            int(rospy.get_param("~single_tracker_crop_w", 640)),
+        )
+        self.single_tracker_crop_h = max(
+            1,
+            int(rospy.get_param("~single_tracker_crop_h", 640)),
+        )
         self.data = rospy.get_param("~data", None)
         self.ultralytics_root = rospy.get_param("~ultralytics_root", "")
         self.dnn = self._as_bool(rospy.get_param("~dnn", False))
@@ -363,6 +377,14 @@ class MultiAssocTrackerNode:
         self.iff_size = int(rospy.get_param("~iff_size", 128))
         self.iff_enable = self._as_bool(rospy.get_param("~iff_enable", False))
         self.iff_model = str(rospy.get_param("~iff_model", "ce"))  # "ce" or "svdd"
+
+        self.frame_count = 0
+        self.last_stat_time = time.time()
+        self._stat_started = False
+        self._infer_times = []
+        self._proc_times = []
+        self._decode_times = []
+        self._crop_detection_frames = 0
 
         if self.detection_enabled:
             self._ensure_model_loaded()
@@ -779,12 +801,6 @@ class MultiAssocTrackerNode:
                 queue_size=1,
             )
 
-        self.frame_count = 0
-        self.last_stat_time = time.time()
-        self._stat_started = False
-        self._infer_times = []
-        self._proc_times = []
-        self._decode_times = []
         rospy.on_shutdown(self._on_shutdown)
         self._publish_state()
         self._publish_video_recording_state()
@@ -1051,11 +1067,17 @@ class MultiAssocTrackerNode:
                 return
             _it0 = time.perf_counter()
             try:
-                det = self.model.infer(bgr)
+                crop, crop_offset = self._single_tracker_crop(bgr)
+                infer_image = bgr if crop is None else crop
+                det = self.model.infer(infer_image)
+                if crop_offset is not None:
+                    det = self._offset_detections(det, crop_offset, bgr.shape[:2])
             except Exception as exc:
                 rospy.logerr_throttle(2.0, "[FusedMultiAssocTracker] inference failed: %s", exc)
                 return
             _infer_ms = (time.perf_counter() - _it0) * 1000.0
+            if crop is not None:
+                self._crop_detection_frames += 1
             detections = self._detections_to_assoc(det, bgr.shape[:2])
 
         if tracker_enabled and effective_detection:
@@ -1077,52 +1099,82 @@ class MultiAssocTrackerNode:
                 return True
             try:
                 device = self.modules["select_device"](self.device_name)
-                if self._fast_infer:
-                    self.model = FastYoloInfer(
-                        modules=self.modules,
-                        weights=self.weights,
-                        data=self.data,
-                        device=device,
-                        dnn=self.dnn,
-                        half=self.half,
-                        inference_size_h=self.inference_size_h,
-                        inference_size_w=self.inference_size_w,
-                        conf_thres=self.conf_thres,
-                        iou_thres=self.iou_thres,
-                        agnostic_nms=self.agnostic_nms,
-                        max_det=self.max_det,
-                        classes=self.classes,
-                        letterbox_auto=self.letterbox_auto,
-                        iff_engine=self.iff_engine_path if self.iff_enable else "",
-                        iff_size=self.iff_size,
-                        iff_model=self.iff_model,
-                    )
-                    rospy.loginfo("[FusedMultiAssocTracker] fast inference backend enabled")
-                else:
-                    self.model = EmbeddedYolo(
-                        name="fused_multi",
-                        modules=self.modules,
-                        weights=self.weights,
-                        data=self.data,
-                        device=device,
-                        dnn=self.dnn,
-                        half=self.half,
-                        inference_size_h=self.inference_size_h,
-                        inference_size_w=self.inference_size_w,
-                        conf_thres=self.conf_thres,
-                        iou_thres=self.iou_thres,
-                        agnostic_nms=self.agnostic_nms,
-                        max_det=self.max_det,
-                        classes=self.classes,
-                        letterbox_auto=self.letterbox_auto,
-                        profile_infer=False,
-                        profile_sync_cuda=True,
-                        ultralytics_root=self.ultralytics_root,
+                self.model = self._build_model(
+                    weights=self.weights,
+                    device=device,
+                    inference_size_h=self.inference_size_h,
+                    inference_size_w=self.inference_size_w,
+                    name="full-frame",
+                    secondary_weights=self.crop_weights
+                    if self.single_tracker_crop_detection_enable
+                    else "",
+                    secondary_inference_size_h=self.single_tracker_crop_h,
+                    secondary_inference_size_w=self.single_tracker_crop_w,
+                )
+                if self.single_tracker_crop_detection_enable and not self.crop_weights:
+                    rospy.logwarn(
+                        "[FusedMultiAssocTracker] crop_weights is empty; 640 crop engine disabled"
                     )
                 return True
             except Exception as exc:
                 rospy.logerr_throttle(2.0, "[FusedMultiAssocTracker] model load failed: %s", exc)
                 return False
+
+    def _build_model(
+        self,
+        *,
+        weights: str,
+        device,
+        inference_size_h: int,
+        inference_size_w: int,
+        name: str,
+        secondary_weights: str = "",
+        secondary_inference_size_h: int = 0,
+        secondary_inference_size_w: int = 0,
+    ):
+        if self._fast_infer:
+            return FastYoloInfer(
+                modules=self.modules,
+                weights=weights,
+                data=self.data,
+                device=device,
+                dnn=self.dnn,
+                half=self.half,
+                inference_size_h=inference_size_h,
+                inference_size_w=inference_size_w,
+                conf_thres=self.conf_thres,
+                iou_thres=self.iou_thres,
+                agnostic_nms=self.agnostic_nms,
+                max_det=self.max_det,
+                classes=self.classes,
+                letterbox_auto=self.letterbox_auto,
+                iff_engine=self.iff_engine_path if self.iff_enable else "",
+                iff_size=self.iff_size,
+                iff_model=self.iff_model,
+                secondary_weights=secondary_weights,
+                secondary_inference_size_h=secondary_inference_size_h,
+                secondary_inference_size_w=secondary_inference_size_w,
+            )
+        return EmbeddedYolo(
+            name=name,
+            modules=self.modules,
+            weights=weights,
+            data=self.data,
+            device=device,
+            dnn=self.dnn,
+            half=self.half,
+            inference_size_h=inference_size_h,
+            inference_size_w=inference_size_w,
+            conf_thres=self.conf_thres,
+            iou_thres=self.iou_thres,
+            agnostic_nms=self.agnostic_nms,
+            max_det=self.max_det,
+            classes=self.classes,
+            letterbox_auto=self.letterbox_auto,
+            profile_infer=False,
+            profile_sync_cuda=True,
+            ultralytics_root=self.ultralytics_root,
+        )
 
     def _detections_to_assoc(self, det, img_hw: Tuple[int, int]) -> List[Detection]:
         H, W = img_hw
@@ -1582,11 +1634,12 @@ class MultiAssocTrackerNode:
             total, tracking, initializing, lost = self.tracker.counts()
             rospy.loginfo(
                 "[MultiAssocTracker] tracks=%d tracking=%d init=%d lost=%d primary=%d state=%s det=%d "
-                "proc_fps=%.1f wall_fps=%.1f | "
+                "proc_fps=%.1f wall_fps=%.1f crop=%d | "
                 "decode avg=%.1f p99=%.1f | infer avg=%.1f p99=%.1f | proc avg=%.1f p99=%.1f | n=%d",
                 total, tracking, initializing, lost,
                 primary_id, primary_state.name, len(detections),
                 proc_fps, wall_fps,
+                self._crop_detection_frames,
                 _vd.mean(), np.percentile(_vd, 99),
                 _vi.mean(), np.percentile(_vi, 99),
                 _vp.mean(), np.percentile(_vp, 99), len(_vi),
@@ -1594,8 +1647,51 @@ class MultiAssocTrackerNode:
             self._infer_times = []
             self._proc_times = []
             self._decode_times = []
+            self._crop_detection_frames = 0
             self.frame_count = 0
             self.last_stat_time = now
+
+    def _single_tracker_crop(
+        self, bgr: np.ndarray
+    ) -> Tuple[Optional[np.ndarray], Optional[Tuple[int, int]]]:
+        if not self.single_tracker_crop_detection_enable or not self.crop_weights:
+            return None, None
+
+        with self.tracker_lock:
+            if self.single_tracker.state != TrackerState.TRACKING:
+                return None, None
+            box = self.single_tracker.current_box_xywh()
+
+        if box is None:
+            return None, None
+        height, width = bgr.shape[:2]
+        crop_h = min(self.single_tracker_crop_h, height)
+        crop_w = min(self.single_tracker_crop_w, width)
+        center_x = float(box[0]) + 0.5 * float(box[2])
+        center_y = float(box[1]) + 0.5 * float(box[3])
+        x1 = int(round(center_x - crop_w * 0.5))
+        y1 = int(round(center_y - crop_h * 0.5))
+        x1 = min(max(x1, 0), width - crop_w)
+        y1 = min(max(y1, 0), height - crop_h)
+        if not np.isfinite([x1, y1, center_x, center_y]).all():
+            return None, None
+        return bgr[y1 : y1 + crop_h, x1 : x1 + crop_w], (x1, y1)
+
+    @staticmethod
+    def _offset_detections(
+        det: np.ndarray,
+        offset: Tuple[int, int],
+        image_hw: Tuple[int, int],
+    ) -> np.ndarray:
+        if det.size == 0:
+            return det
+        det = det.copy()
+        height, width = image_hw
+        det[:, 0] = np.clip(det[:, 0] + offset[0], 0, width)
+        det[:, 1] = np.clip(det[:, 1] + offset[1], 0, height)
+        det[:, 2] = np.clip(det[:, 2] + offset[0], 0, width)
+        det[:, 3] = np.clip(det[:, 3] + offset[1], 0, height)
+        return det
 
     def _publish_tracking_rect(
         self,
