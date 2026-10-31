@@ -66,6 +66,14 @@ from assoc_tracker_core import (
 )
 from embedded_yolo import EmbeddedYolo, _load_yolov5_modules
 
+try:
+    # Built by catkin when pybind11/OpenCV development files are available.
+    # Keeping this import optional preserves the original Python implementation
+    # as a deployment fallback on machines that have not rebuilt the workspace.
+    from assoc_tracker_cpp import AssocTracker as CppAssocTracker
+except ImportError:
+    CppAssocTracker = None
+
 
 STATE_COLORS = {
     TrackerState.INITIALIZING: (0, 255, 255),
@@ -365,7 +373,23 @@ class FusedAssocTrackerNode:
             self._ensure_model_loaded()
 
         self.params = self._load_tracker_params()
-        self.tracker = AssocTracker(self.params)
+        self.tracker_backend = str(rospy.get_param("~tracker_backend", "cpp")).strip().lower()
+        self.using_cpp_tracker = False
+        self.tracker = None
+        if self.tracker_backend in ("cpp", "auto") and CppAssocTracker is not None:
+            try:
+                self.tracker = CppAssocTracker(vars(self.params))
+                self.using_cpp_tracker = True
+                rospy.loginfo("[FusedAssocTracker(%s)] using C++ association tracker", self.cam_tag)
+            except Exception as exc:
+                rospy.logwarn(
+                    "[FusedAssocTracker(%s)] C++ tracker unavailable (%s); using Python tracker",
+                    self.cam_tag,
+                    exc,
+                )
+        if self.tracker is None:
+            self.tracker = AssocTracker(self.params)
+            rospy.loginfo("[FusedAssocTracker(%s)] using Python association tracker", self.cam_tag)
         self.tracker_lock = threading.Lock()
 
         self.bridge = CvBridge()
@@ -700,7 +724,11 @@ class FusedAssocTrackerNode:
         H, W = bgr.shape[:2]
         image_center = (W * 0.5, H * 0.5)
         with self.tracker_lock:
-            state, box, conf = self.tracker.step(bgr, detections, image_center)
+            if self.using_cpp_tracker:
+                state_value, box, conf = self.tracker.step(bgr, detections, image_center)
+                state = TrackerState(int(state_value))
+            else:
+                state, box, conf = self.tracker.step(bgr, detections, image_center)
             match_idx = self.tracker.last_match_idx
             lost_frames = self.tracker.lost_frames
             last_step_hit = self.tracker.last_step_hit

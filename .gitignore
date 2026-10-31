@@ -288,3 +288,9 @@ CATKIN_IGNORE
 
 # json
 frame_zero_offset.json
+
+# Local native tracker benchmark outputs
+.tmp_cpp_build/
+.tmp_tracker_*/
+/bench_9_*/
+/CMakeFiles/

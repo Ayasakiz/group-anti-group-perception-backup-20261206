@@ -19,6 +19,12 @@
   <depend>cv_bridge</depend>
   <depend>detection_msgs</depend>
 
+  <!-- Optional native backend.  CMake keeps the Python implementation
+       available when these development packages are not present. -->
+  <build_depend>python3-dev</build_depend>
+  <build_depend>pybind11-dev</build_depend>
+  <exec_depend>python3-numpy</exec_depend>
+
   <export>
   </export>
 </package>

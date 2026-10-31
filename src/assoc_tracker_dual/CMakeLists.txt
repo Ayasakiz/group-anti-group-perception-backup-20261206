@@ -10,6 +10,14 @@ find_package(catkin REQUIRED COMPONENTS
   detection_msgs
 )
 
+# The Python implementation remains the portable fallback.  When pybind11,
+# Python development headers, OpenCV and the native tracker implementation are
+# available, build the drop-in ``assoc_tracker_cpp`` extension beside the
+# installed Python scripts.
+find_package(OpenCV QUIET COMPONENTS core imgproc)
+find_package(Python3 QUIET COMPONENTS Interpreter Development.Module)
+find_package(pybind11 CONFIG QUIET)
+
 catkin_package(
   CATKIN_DEPENDS rospy std_msgs sensor_msgs geometry_msgs cv_bridge detection_msgs
 )
@@ -28,12 +36,45 @@ install(PROGRAMS
   scripts/classifier_filter.py
   scripts/embedded_yolo.py
   scripts/multi_assoc_tracker_core.py
+  scripts/offline_tracker_benchmark.py
   scripts/bytetrack_tracker.py
   scripts/bytetrack_assoc_adapter.py
   scripts/background_context.py
   scripts/target_error_frame_lock.py
   scripts/tools.py
   DESTINATION ${CATKIN_PACKAGE_BIN_DESTINATION}
+)
+
+if(pybind11_FOUND AND OpenCV_FOUND AND Python3_Development.Module_FOUND
+   AND EXISTS "${CMAKE_CURRENT_SOURCE_DIR}/src/assoc_tracker.cpp")
+  pybind11_add_module(assoc_tracker_cpp MODULE
+    src/assoc_tracker.cpp
+    src/assoc_tracker_py.cpp
+  )
+  target_compile_features(assoc_tracker_cpp PRIVATE cxx_std_14)
+  target_include_directories(assoc_tracker_cpp PRIVATE
+    include
+    ${OpenCV_INCLUDE_DIRS}
+  )
+  target_link_libraries(assoc_tracker_cpp PRIVATE ${OpenCV_LIBRARIES})
+  set_target_properties(assoc_tracker_cpp PROPERTIES
+    LIBRARY_OUTPUT_DIRECTORY
+      "${CATKIN_DEVEL_PREFIX}/${CATKIN_PACKAGE_PYTHON_DESTINATION}"
+    RUNTIME_OUTPUT_DIRECTORY
+      "${CATKIN_DEVEL_PREFIX}/${CATKIN_PACKAGE_PYTHON_DESTINATION}"
+  )
+  install(TARGETS assoc_tracker_cpp
+    LIBRARY DESTINATION ${CATKIN_PACKAGE_PYTHON_DESTINATION}
+    RUNTIME DESTINATION ${CATKIN_PACKAGE_PYTHON_DESTINATION}
+  )
+else()
+  message(STATUS
+    "assoc_tracker_cpp disabled: install pybind11, Python development headers, "
+    "OpenCV and src/assoc_tracker.cpp to enable the native backend")
+endif()
+
+install(DIRECTORY include/${PROJECT_NAME}/
+  DESTINATION ${CATKIN_PACKAGE_INCLUDE_DESTINATION}
 )
 
 install(DIRECTORY scripts/yolo_runtime/

@@ -16,6 +16,8 @@
          initial_tracking_enable 是 manager 的总跟踪初始开关。
          initial_detection_enable 是两路 fused tracker 的 YOLO 检测总开关，单路是否运行还会受 route_enable 控制。 -->
     <arg name="use_manager" default="true" />
+    <!-- Native C++ association backend built by assoc_tracker_dual/CMakeLists.txt. -->
+    <arg name="tracker_backend" default="cpp" />
     <arg name="initial_tracking_enable" default="true" />
     <arg name="initial_detection_enable" default="true" />
 
@@ -297,6 +299,7 @@
                  detection_enable_topic 是全局检测开关，route_enable_topic 是 manager 控制的单路检测开关。
                  initial_detection_enable 只按总检测开关初始化；initial_route_enable 决定启动时短焦是否为活动路。 -->
             <param name="input_image_topic"      value="$(arg image_topic_short)" />
+            <param name="tracker_backend"         value="$(arg tracker_backend)" />
             <param name="error_topic"            value="$(arg target_error_topic)" />
             <param name="enable_topic"           value="enable" />
             <param name="initial_enable"         value="$(arg enable_short)" />
@@ -405,6 +408,7 @@
                  input_image_topic 是长焦图像输入；camera_type=1 表示长焦。
                  其它控制语义与短焦节点相同，但使用 /tracker_long 命名空间和长焦路由话题。 -->
             <param name="input_image_topic"      value="$(arg image_topic_long)" />
+            <param name="tracker_backend"         value="$(arg tracker_backend)" />
             <param name="error_topic"            value="$(arg target_error_topic)" />
             <param name="enable_topic"           value="enable" />
             <param name="initial_enable"         value="$(arg enable_long)" />
