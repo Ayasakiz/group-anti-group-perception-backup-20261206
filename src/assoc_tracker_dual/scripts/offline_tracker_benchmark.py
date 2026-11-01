@@ -30,7 +30,7 @@ import math
 import os
 import sys
 import time
-from dataclasses import dataclass
+from dataclasses import dataclass, fields
 from pathlib import Path
 from typing import Any, Dict, Iterable, List, Optional, Sequence, Tuple
 
@@ -56,6 +56,31 @@ class StepResult:
     state: int
     box: Optional[Tuple[float, float, float, float]]
     confidence: float
+
+
+def _tracker_params(values: Optional[Dict[str, Any]]) -> AssocParams:
+    """Build AssocParams from a launch-style parameter dictionary."""
+    params = AssocParams()
+    if not values:
+        return params
+    aliases = {"hist_s_min": "s_min", "hist_v_min": "v_min", "hist_v_max": "v_max"}
+    valid = {item.name: item for item in fields(params)}
+    for key, value in values.items():
+        name = aliases.get(key, key)
+        item = valid.get(name)
+        if item is None:
+            continue
+        default = getattr(params, name)
+        if isinstance(default, bool):
+            value = str(value).strip().lower() in ("1", "true", "yes", "on") if isinstance(value, str) else bool(value)
+        elif isinstance(default, int):
+            value = int(value)
+        elif isinstance(default, float):
+            value = float(value)
+        elif isinstance(default, str):
+            value = str(value)
+        setattr(params, name, value)
+    return params
 
 
 @dataclass
@@ -151,8 +176,8 @@ def _normalize_result(raw: Any) -> StepResult:
 
 
 class PythonAdapter:
-    def __init__(self) -> None:
-        self.tracker = AssocTracker(AssocParams())
+    def __init__(self, params: Optional[Dict[str, Any]] = None) -> None:
+        self.tracker = AssocTracker(_tracker_params(params))
 
     def step(self, frame: np.ndarray, detections: Sequence[Sequence[float]]) -> StepResult:
         records = [
@@ -167,7 +192,7 @@ class PythonAdapter:
 
 
 class CppAdapter:
-    def __init__(self, module_name: str, class_name: str = "AssocTracker") -> None:
+    def __init__(self, module_name: str, class_name: str = "AssocTracker", params: Optional[Dict[str, Any]] = None) -> None:
         module = importlib.import_module(module_name)
         factory = getattr(module, class_name, None)
         if factory is None:
@@ -178,7 +203,7 @@ class CppAdapter:
             )
         self.module = module
         self.detector_type = getattr(module, "Detection", None)
-        self.tracker = factory()
+        self.tracker = factory(params or None)
 
     def _convert_detection(self, d: Sequence[float]) -> Any:
         if self.detector_type is None:
@@ -411,6 +436,8 @@ def parse_args() -> argparse.Namespace:
     parser.add_argument("--cpp-module", default="", help="Optional importable pybind11 module")
     parser.add_argument("--cpp-class", default="AssocTracker")
     parser.add_argument("--detections-json", type=Path, default=None)
+    parser.add_argument("--params-json", type=Path, default=None,
+                        help="Launch-style tracker parameter JSON shared by Python and C++")
     parser.add_argument("--synthetic-profile", choices=("single", "moving_distractor"), default="moving_distractor")
     parser.add_argument("--drop-every", type=int, default=0, help="Synthetic target miss period; 0 disables misses")
     parser.add_argument("--max-frames", type=int, default=0, help="0 means the entire video")
@@ -428,9 +455,13 @@ def main() -> int:
     source_fps = float(capture.get(cv2.CAP_PROP_FPS) or 30.0)
     capture.release()
     detection_map = load_detection_json(args.detections_json) if args.detections_json else None
+    tracker_params = None
+    if args.params_json:
+        payload = json.loads(args.params_json.read_text(encoding="utf-8"))
+        tracker_params = payload.get("params", payload)
 
     python_stats = run_adapter(
-        "python", PythonAdapter(), video_path, args.output_dir, args.max_frames,
+        "python", PythonAdapter(tracker_params), video_path, args.output_dir, args.max_frames,
         args.synthetic_profile, args.drop_every, detection_map, source_fps,
     )
     summary: Dict[str, Any] = {
@@ -443,13 +474,15 @@ def main() -> int:
     cpp_stats: Optional[RunStats] = None
     if args.cpp_module:
         cpp_stats = run_adapter(
-            "cpp", CppAdapter(args.cpp_module, args.cpp_class), video_path,
+            "cpp", CppAdapter(args.cpp_module, args.cpp_class, tracker_params), video_path,
             args.output_dir, args.max_frames, args.synthetic_profile,
             args.drop_every, detection_map, source_fps,
         )
         summary["cpp"] = _stats_dict(cpp_stats)
         summary["comparison"] = _compare(python_stats.results, cpp_stats.results)
         _write_csv(args.output_dir / "per_frame_comparison.csv", python_stats.results, cpp_stats.results)
+    if tracker_params is not None:
+        summary["tracker_params"] = tracker_params
 
     with (args.output_dir / "summary.json").open("w", encoding="utf-8") as handle:
         json.dump(summary, handle, indent=2, ensure_ascii=True)

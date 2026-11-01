@@ -294,3 +294,6 @@ frame_zero_offset.json
 .tmp_tracker_*/
 /bench_9_*/
 /CMakeFiles/
+
+.tmp_actual_yolo_*/
+.tmp_actual_yolo_bench.py

@@ -37,6 +37,7 @@ install(PROGRAMS
   scripts/embedded_yolo.py
   scripts/multi_assoc_tracker_core.py
   scripts/offline_tracker_benchmark.py
+  scripts/offline_yolo_pt_detect.py
   scripts/bytetrack_tracker.py
   scripts/bytetrack_assoc_adapter.py
   scripts/background_context.py

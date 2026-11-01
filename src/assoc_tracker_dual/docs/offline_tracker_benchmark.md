@@ -18,6 +18,10 @@ The detection records are `[xmin, ymin, xmax, ymax, confidence, class_id]`.
 The adapter accepts a module `Detection` type, plain records, and tuple/dict
 tracker results.
 
+Use `--params-json` to pass the same launch-style tracker parameters to both
+implementations. Keys such as `hist_s_min`/`hist_v_min` are mapped to the
+corresponding `AssocParams` fields.
+
 From the repository root on a machine with Python and OpenCV:
 
 ```bash
