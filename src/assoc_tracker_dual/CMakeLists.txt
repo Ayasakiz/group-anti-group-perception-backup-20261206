@@ -74,6 +74,55 @@ else()
     "OpenCV and src/assoc_tracker.cpp to enable the native backend")
 endif()
 
+# Multi-target association tracker: same optional build contract as the
+# single-target module. The ROS node keeps the Python implementation as its
+# fallback, so a machine without the extension still launches unchanged.
+if(pybind11_FOUND AND OpenCV_FOUND AND Python3_Development.Module_FOUND
+   AND EXISTS "${CMAKE_CURRENT_SOURCE_DIR}/src/multi_assoc_tracker.cpp")
+  pybind11_add_module(multi_assoc_tracker_cpp MODULE
+    src/assoc_tracker.cpp
+    src/multi_assoc_tracker.cpp
+    src/multi_assoc_tracker_py.cpp
+  )
+  target_compile_features(multi_assoc_tracker_cpp PRIVATE cxx_std_14)
+  target_include_directories(multi_assoc_tracker_cpp PRIVATE
+    include
+    ${OpenCV_INCLUDE_DIRS}
+  )
+  target_link_libraries(multi_assoc_tracker_cpp PRIVATE ${OpenCV_LIBRARIES})
+  set_target_properties(multi_assoc_tracker_cpp PROPERTIES
+    LIBRARY_OUTPUT_DIRECTORY
+      "${CATKIN_DEVEL_PREFIX}/${CATKIN_PACKAGE_PYTHON_DESTINATION}"
+    RUNTIME_OUTPUT_DIRECTORY
+      "${CATKIN_DEVEL_PREFIX}/${CATKIN_PACKAGE_PYTHON_DESTINATION}"
+  )
+  install(TARGETS multi_assoc_tracker_cpp
+    LIBRARY DESTINATION ${CATKIN_PACKAGE_PYTHON_DESTINATION}
+    RUNTIME DESTINATION ${CATKIN_PACKAGE_PYTHON_DESTINATION}
+  )
+else()
+  message(STATUS
+    "multi_assoc_tracker_cpp disabled: install pybind11, Python development "
+    "headers, OpenCV and src/multi_assoc_tracker.cpp to enable the native backend")
+endif()
+
+# AutoTrack can also be linked directly from C++ ROS nodes. The standalone
+# native/CMakeLists.txt builds the offline video runner without catkin.
+if(OpenCV_FOUND)
+  add_library(autotrack_core
+    src/autotrack.cpp
+    third_party/fhog/gradient.cpp
+  )
+  target_compile_features(autotrack_core PUBLIC cxx_std_14)
+  target_include_directories(autotrack_core PUBLIC include ${OpenCV_INCLUDE_DIRS})
+  target_link_libraries(autotrack_core PUBLIC ${OpenCV_LIBRARIES})
+  install(TARGETS autotrack_core
+    ARCHIVE DESTINATION ${CATKIN_PACKAGE_LIB_DESTINATION}
+    LIBRARY DESTINATION ${CATKIN_PACKAGE_LIB_DESTINATION}
+  )
+  install(DIRECTORY assets/ DESTINATION ${CATKIN_PACKAGE_SHARE_DESTINATION}/assets)
+endif()
+
 install(DIRECTORY include/${PROJECT_NAME}/
   DESTINATION ${CATKIN_PACKAGE_INCLUDE_DESTINATION}
 )

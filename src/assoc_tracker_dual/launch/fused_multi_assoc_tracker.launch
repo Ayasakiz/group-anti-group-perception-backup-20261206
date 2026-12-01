@@ -222,8 +222,12 @@
     <arg name="candidate_max_idle" default="6" />
     <arg name="candidate_assoc_inflate" default="1.2" />
     <arg name="primary_strategy" default="confidence" />
-    <!-- Multi-target tracker backend: assoc (default) or bytetrack -->
-    <arg name="multi_tracker_backend" default="assoc" />
+    <!-- Multi-target tracker backend:
+         cpp   - native C++ association tracker (falls back to assoc when the
+                 extension is not built on this machine)
+         assoc - Python association tracker
+         bytetrack - ByteTrack adapter -->
+    <arg name="multi_tracker_backend" default="cpp" />
     <!-- Sky/ground background filter for track publishing -->
     <arg name="sky_filter_enable" default="false" />
     <arg name="sky_filter_min_sky_ratio" default="0.5" />

@@ -54,6 +54,13 @@ from multi_assoc_tracker_core import MultiAssocParams, MultiAssocTracker  # noqa
 from bytetrack_assoc_adapter import MultiAssocTrackerByteTrack  # noqa: E402
 from iff_accumulator import CLS_OURS  # noqa: E402
 
+try:  # Optional native multi-target backend; Python stays the fallback.
+    from multi_assoc_tracker_cpp import (  # noqa: E402
+        MultiAssocTracker as CppMultiAssocTracker,
+    )
+except Exception:  # pragma: no cover - extension is optional at runtime
+    CppMultiAssocTracker = None
+
 from embedded_yolo import (  # noqa: E402
     EmbeddedYolo,
     FastYoloInfer,
@@ -614,10 +621,22 @@ class MultiAssocTrackerNode:
         self._multi_tracker_backend = str(
             rospy.get_param("~multi_tracker_backend", "assoc")
         ).strip().lower()
+        self.tracker = None
         if self._multi_tracker_backend == "bytetrack":
             self.tracker = MultiAssocTrackerByteTrack(self.params)
             rospy.loginfo("[MultiAssocTracker] multi-target backend = bytetrack")
-        else:
+        elif self._multi_tracker_backend in ("cpp", "auto") and CppMultiAssocTracker is not None:
+            try:
+                self.tracker = CppMultiAssocTracker(vars(self.params))
+                self._multi_tracker_backend = "cpp"
+                rospy.loginfo("[MultiAssocTracker] multi-target backend = cpp")
+            except Exception as exc:
+                rospy.logwarn(
+                    "[MultiAssocTracker] C++ multi-target tracker unavailable (%s); "
+                    "falling back to the Python backend",
+                    exc,
+                )
+        if self.tracker is None:
             self.tracker = MultiAssocTracker(self.params)
             self._multi_tracker_backend = "assoc"
             rospy.loginfo("[MultiAssocTracker] multi-target backend = assoc")

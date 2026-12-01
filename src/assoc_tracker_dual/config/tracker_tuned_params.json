@@ -1,0 +1,62 @@
+{
+  "_comment": "关联跟踪器调优参数集（自包含：离线 assoc_tracker_benchmark 直接用它即可复现报告数值）。来源：vds/ 下 8 段实测视频，方法与过程见 docs/ASSOC_TRACKER_TUNING_REPORT.md。",
+  "detection_conf_min": 0.35,
+  "params": {
+    "hist_h_bins": 16,
+    "hist_s_bins": 16,
+    "hist_inner_ratio": 0.7,
+    "s_min": 20,
+    "v_min": 20,
+    "v_max": 240,
+
+    "gate_dist_ratio": 2.5,
+    "gate_dist_abs_min": 150.0,
+    "gate_area_ratio_min": 0.3,
+    "gate_area_ratio_max": 3.5,
+    "gate_iou_min": 0.0,
+    "gate_hist_dist": 0.85,
+
+    "w_dist": 0.5,
+    "w_area": 0.2,
+    "w_hist": 0.3,
+    "w_iou": 0.25,
+
+    "box_blend_alpha": 0.8,
+    "hist_blend_beta": 0.08,
+    "hist_update_cost_th": 0.35,
+
+    "max_missed_tracking": 5,
+    "max_lost_frames": 8,
+    "lost_gate_inflate": 1.25,
+    "lost_gate_iou_min": 0.0,
+    "lost_reacquire_confirm_frames": 3,
+    "lost_reacquire_iou_min": 0.05,
+    "miss_retry_inflate": 1.25,
+
+    "tracking_switch_confirm_frames": 5,
+    "tracking_switch_dist_ratio": 1.2,
+    "tracking_switch_dist_abs_min": 60.0,
+    "tracking_switch_iou_min": 0.03,
+    "tracking_switch_candidate_iou_min": 0.02,
+    "tracking_switch_candidate_dist_ratio": 6.0,
+    "tracking_switch_candidate_dist_abs_min": 240.0,
+    "tracking_far_candidate_enable": true,
+    "tracking_far_candidate_conf_min": 0.3,
+    "tracking_far_candidate_hist_dist": 1.0,
+
+    "init_strategy": "confidence",
+    "init_conf_threshold": 0.3,
+    "init_candidate_max_missed": 2,
+
+    "use_velocity": true,
+    "velocity_lr": 0.3
+  },
+  "_deployment": {
+    "note": "部署时等价于 assoc_dual_tracker_fused.launch 默认值 + 4 个覆盖：yolo_conf=0.35, gate_dist_abs_min=150, max_missed_tracking=5, max_lost_frames=8。见 launch/assoc_dual_tracker_fused_tuned.launch。",
+    "init_confirm_frames": 3,
+    "init_window_size": 6,
+    "init_required_hits": 3,
+    "_init_note": "初始化三项仅在离线基准中被固定为 1，以便所有参数组共用同一个首帧框；部署仍用 launch 的 3/6/3。",
+    "detection_conf_min": "对应 launch 参数 yolo_conf"
+  }
+}

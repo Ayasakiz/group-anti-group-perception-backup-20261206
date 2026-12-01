@@ -297,3 +297,7 @@ frame_zero_offset.json
 
 .tmp_actual_yolo_*/
 .tmp_actual_yolo_bench.py
+
+# AutoTrack local research cache and generated field videos
+/tmp/autotrack_research/
+/output/autotrack/

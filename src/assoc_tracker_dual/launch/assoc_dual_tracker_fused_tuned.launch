@@ -1,0 +1,23 @@
+<launch>
+    <!--
+         assoc_dual_tracker_fused.launch 的调优参数封装。
+
+         只覆盖 4 个参数，其余全部沿用原始 launch 的默认值：
+           yolo_conf            0.30 -> 0.35   低分误检不再进入关联
+           gate_dist_abs_min    100  -> 150 px 允许中等幅度的相机运动后重新关联
+           max_missed_tracking  15   -> 5      连续 5 帧漏检（30 FPS 下约 0.17 s）进入 LOST
+           max_lost_frames      20   -> 8      LOST 后约 0.27 s 重置并重新捕获
+
+         依据：docs/ASSOC_TRACKER_TUNING_REPORT.md（vds/ 下 8 段实测视频，19,248 帧）。
+         其它参数如需回退，直接改下面的 value 或使用原始 launch。
+
+         用法：
+           roslaunch assoc_tracker_dual assoc_dual_tracker_fused_tuned.launch
+    -->
+    <include file="$(find assoc_tracker_dual)/launch/assoc_dual_tracker_fused.launch">
+        <arg name="yolo_conf"            value="0.35" />
+        <arg name="gate_dist_abs_min"    value="150.0" />
+        <arg name="max_missed_tracking"  value="5" />
+        <arg name="max_lost_frames"      value="8" />
+    </include>
+</launch>
